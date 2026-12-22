@@ -1,12 +1,13 @@
-/* Controles: stick virtual, botões de chute e passe, e teclado (script clássico, global) */
+/* Controles: stick virtual, botões de chute, passe e drible, e teclado (script clássico, global) */
 (function () {
   'use strict';
 
   var RAIO = 36;        // deslocamento máximo da imagem do stick (px)
   var ZONA_MORTA = 0.15;
-  var CARGA_MAX = 0.6;  // segundos para força máxima
+  var CARGA_MAX = 0.9;  // segundos segurando para a força máxima
+  var FORCA_MIN = 0.15, FORCA_MAX = 1.2; // toque rápido e botão segurado até o fim
 
-  var tela, stick, img, botao, botaoPasse;
+  var tela, stick, img, botao, botaoPasse, botaoDrible;
   var iniciado = false;
 
   // estado do stick por toque
@@ -22,14 +23,18 @@
 
   // passe
   var passePronto = false;
+  // drible
+  var driblePronto = false;
 
   function agora() { return performance.now() / 1000; }
 
+  // quanto da força já carregou, de 0 a 1
+  function carga() { return chuteInicio ? Math.min((agora() - chuteInicio) / CARGA_MAX, 1) : 0; }
+
   function soltarChute() {
     if (!chuteInicio) return;
-    var t = agora() - chuteInicio;
+    chutePronto = FORCA_MIN + (FORCA_MAX - FORCA_MIN) * carga();
     chuteInicio = 0;
-    chutePronto = 0.35 + 0.65 * Math.min(t / CARGA_MAX, 1);
     if (botao) botao.classList.remove('apertado');
   }
 
@@ -76,6 +81,11 @@
       e.preventDefault();
       return;
     }
+    if (botaoDrible && botaoDrible.contains(e.target)) {
+      driblePronto = true;
+      e.preventDefault();
+      return;
+    }
     if (ehBotao(e.target)) return;
     var r = tela.getBoundingClientRect();
     if (e.clientX - r.left > r.width / 2) return; // só metade esquerda
@@ -119,6 +129,10 @@
       if (baixo && !e.repeat) passePronto = true;
       return;
     }
+    if (k === 'c' || k === 'C') {
+      if (baixo && !e.repeat) driblePronto = true;
+      return;
+    }
     var mapa = {
       ArrowLeft: 'e', a: 'e', A: 'e',
       ArrowRight: 'd', d: 'd', D: 'd',
@@ -137,6 +151,7 @@
       img = stick ? stick.querySelector('img') : null;
       botao = document.getElementById('chute');
       botaoPasse = document.getElementById('passe');
+      botaoDrible = document.getElementById('drible');
       if (!tela) return;
       iniciado = true;
       tela.addEventListener('pointerdown', aoDescer);
@@ -148,6 +163,7 @@
         botao.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       }
       if (botaoPasse) botaoPasse.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      if (botaoDrible) botaoDrible.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       window.addEventListener('keydown', function (e) { aoTecla(e, true); });
       window.addEventListener('keyup', function (e) { aoTecla(e, false); });
       window.addEventListener('blur', Controles.zerar);
@@ -171,7 +187,7 @@
       return { x: x, y: y };
     },
 
-    // força do chute (0.35..1) uma única vez, ou null
+    // força do chute (0.15..1.2) uma única vez, ou null
     pegarChute: function () {
       var f = chutePronto;
       chutePronto = null;
@@ -192,7 +208,16 @@
       return p;
     },
 
+    // pedido de drible, uma única vez
+    pegarDrible: function () {
+      var d = driblePronto;
+      driblePronto = false;
+      return d;
+    },
+
     carregando: function () { return chuteInicio !== 0; },
+
+    carga: carga,
 
     // solta tudo (pausa, troca de tela)
     zerar: function () {
@@ -203,6 +228,7 @@
       chutePronto = null;
       apertoPronto = false;
       passePronto = false;
+      driblePronto = false;
       if (botao) botao.classList.remove('apertado');
     }
   };

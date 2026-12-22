@@ -57,16 +57,27 @@
   const tharcisio = pessoa("vermelho", "atacante", "vermelho", "Pai do Feijão", { tipo: "curto", cor: "#231a16" });
   const gAzul = pessoa("azul", "goleiro", "gAzul", "Matheus", { tipo: "franja", cor: "#a8682a" });
   const gVermelho = pessoa("vermelho", "goleiro", "gVermelho", "Vovô Paulo", { tipo: "curto", cor: "#d9dce1" });
-  const linha = [azul, joao, vermelho, tharcisio];
-  const todos = [...linha, gAzul, gVermelho];
+  const elenco = [azul, joao, vermelho, tharcisio, gAzul, gVermelho];
+  let linha = elenco.slice(0, 4), todos = elenco; // quem está em campo
   azul.parceiro = joao; joao.parceiro = azul;
   vermelho.parceiro = tharcisio; tharcisio.parceiro = vermelho;
   let eu = azul; // quem a criança controla, escolhido na tela inicial
   let confete = [];
+  let porTime = 2; // jogadores de linha em cada time: 1 ou 2
+  azul.duelo = vermelho; vermelho.duelo = azul;
+  joao.duelo = tharcisio; tharcisio.duelo = joao;
+  // no 1 x 1 ficam só a criança, o rival dela e os goleiros
+  function escalar() {
+    const dupla = eu.papel === "goleiro" || porTime === 2;
+    linha = elenco.slice(0, 4).filter((p) => dupla || p === eu || p === eu.duelo);
+    todos = [...linha, gAzul, gVermelho];
+  }
+  const parceiroDe = (p) => linha.includes(p.parceiro) ? p.parceiro : null;
 
   function posicionar(saida) {
     // na frente de cada time sai o personagem escolhido, ou o titular
-    const a = linha.includes(eu) && eu.time === "azul" ? eu : azul, v = linha.includes(eu) && eu.time === "vermelho" ? eu : vermelho;
+    const titular = (time) => linha.includes(eu) && eu.time === time ? eu : linha.find((p) => p.time === time);
+    const a = titular("azul"), v = titular("vermelho");
     a.x = CENTRO.x - 130; a.y = CENTRO.y + 10;
     v.x = CENTRO.x + 130; v.y = CENTRO.y - 10;
     a.parceiro.x = CENTRO.x - 330; a.parceiro.y = CENTRO.y - 120;
@@ -74,7 +85,7 @@
     for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
     gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
-    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; }
+    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; }
     bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
     bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null;
     // quem sofreu o gol começa mais perto da bola
@@ -440,6 +451,7 @@
 
   // modo goleiro: o adversário ataca mais, para chegar chute no gol da criança o tempo todo
   const PRESSAO = { rouba: 0.6, perde: 0.03, chute: 520, vel: 25, contraAtaque: 7 };
+  const TOQUE = 18; // do pé ao centro da bola
   function disputa(dt) {
     bola.protegeT = Math.max(0, (bola.protegeT || 0) - dt);
     if (bola.z > 40 || bola.fora || bola.noGol) return;
@@ -449,12 +461,15 @@
       if (bola.reposicao && bola.reposicao.time !== p.time) continue; // a entrega do goleiro chega no time dele
       const d = Math.hypot(p.x + p.dir * 14 - bola.x, p.y - bola.y);
       if (d > 30) continue;
+      // o computador só toma a bola do pé de alguém encostando nela
+      if (bola.dono && p !== eu && Math.hypot(p.x + p.dir * 14 - bola.x, (p.y - bola.y) * 1.5) > TOQUE) continue;
+      if (!bola.dono && p.time !== eu.time && d > 22) continue; // nem pega de longe a bola solta
       if (!bola.dono) {
         bola.dono = p;
       } else if (bola.dono.time !== p.time && bola.dono.papel !== "goleiro" && !bola.protegeT) {
         // roubo: a criança rouba mais fácil que o computador
         const chance = eu.papel === "goleiro" ? (p.time === eu.time ? PRESSAO.perde : PRESSAO.rouba)
-          : p === eu ? 0.7 : p.time === eu.time ? 0.25 : 0.12;
+          : p === eu ? 0.7 : p.time === eu.time ? 0.25 : linha.length === 2 ? SOZINHO.rouba : MARCA.rouba;
         if (Math.random() < chance * dt * 6) {
           const perdeu = bola.dono;
           perdeu.roubo = 1;
@@ -539,8 +554,7 @@
   function repor(g) {
     const rivais = linha.filter((p) => p.time !== g.time);
     const folga = (p) => Math.min(...rivais.map((o) => dist(o, p)));
-    const [a, b] = linha.filter((p) => p.time === g.time);
-    passar(g, folga(a) >= folga(b) ? a : b);
+    passar(g, linha.filter((p) => p.time === g.time).reduce((a, b) => folga(a) >= folga(b) ? a : b));
     bola.reposicaoT = 1.8; // o recuo vale até a bola chegar
   }
 
@@ -594,12 +608,15 @@
   }
 
   // marcação: cerca a esta distância, entre a bola e o gol, e de tempos em tempos dá o bote para roubar
-  const MARCA = { longe: 110, espera: 1.7, bote: 0.4 };
+  const MARCA = { longe: 110, espera: 1.7, bote: 0.6, rouba: 0.4 };
+  // no 1 x 1 não há companheiro para ajudar a criança: o rival conduz mais devagar e erra mais o gol
+  const SOZINHO = { vel: 135, boa: 0.4, rouba: 0.6 };
   // todos os de linha que a criança não controla
   function ia(p, dt) {
     const frente = p.time === "azul" ? 1 : -1;
     const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
-    const par = p.parceiro;
+    if (p.tonto > 0) { p.tonto -= dt; mover(p, 0, 0, 0, dt); return; } // levou o drible
+    const par = parceiroDe(p); // no 1 x 1 não tem
     const rivais = linha.filter((o) => o.time !== p.time);
     const falta = Math.abs(gx - p.x);              // distância até a linha do gol
     const pressiona = eu.papel === "goleiro" && p.time !== eu.time;
@@ -624,28 +641,28 @@
       ay = (MEIO_GOL - p.y) / 120;
       const perto = rivais.find((o) => Math.abs(o.y - p.y) < 40 && (o.x - p.x) * frente > 0 && Math.abs(o.x - p.x) < 110);
       if (perto) ay += p.y > perto.y ? 1.2 : -1.2;
-      vel = 175 + (pressiona ? PRESSAO.vel : 0);
+      vel = (par ? 175 : SOZINHO.vel) + (pressiona ? PRESSAO.vel : 0);
       p.pensa -= dt;
       if (p.pensa <= 0) {
         p.pensa = 0.4;
         if (falta < (pressiona ? PRESSAO.chute : 380) && (Math.random() < 0.45 || falta < 230)) {
           // a maioria vai no gol, rasteira; algumas saem altas ou para fora
-          const boa = Math.random() < 0.75;
+          const boa = Math.random() < (par ? 0.75 : SOZINHO.boa);
           const mira = boa ? (Math.random() < 0.5 ? GOL.y1 + 18 + Math.random() * 40 : GOL.y2 - 18 - Math.random() * 40) : GOL.y1 - 40 + Math.random() * (GOL.y2 - GOL.y1 + 80);
           chutar(p, gx - p.x, mira - p.y, 0.45 + Math.random() * 0.4, boa);
           return;
         }
         // passa quando está marcado; o companheiro da criança devolve logo a bola para ela
-        const livre = !rivais.some((o) => dist(o, par) < 55);
+        const livre = par && !rivais.some((o) => dist(o, par) < 55);
         const marcado = rivais.some((o) => dist(o, p) < 75);
-        const quer = par === eu ? (marcado || p.comBola > 0.9) : (marcado && (par.x - p.x) * frente > -60);
+        const quer = !par ? false : par === eu ? (marcado || p.comBola > 0.9) : (marcado && (par.x - p.x) * frente > -60);
         if (livre && quer && dist(p, par) > 90 && dist(p, par) < 620 && Math.random() < 0.7) { passar(p, par); return; }
       }
     } else {
       p.comBola = 0;
       const nossa = bola.dono ? bola.dono.time === p.time : !!bola.reposicao && bola.reposicao.time === p.time;
       const espera = bola.reposicao && bola.reposicao.time !== p.time; // não corta a reposição
-      if (bola.dono?.papel !== "goleiro" && !espera && !bola.fora && !(bola.dono && nossa) && dist(p, bola) <= dist(par, bola)) {
+      if (bola.dono?.papel !== "goleiro" && !espera && !bola.fora && !(bola.dono && nossa) && (!par || dist(p, bola) <= dist(par, bola))) {
         // o mais perto do time vai na bola, prevendo um pouco o movimento dela
         ax = bola.x + bola.vx * 0.25 - frente * 18 - p.x;
         ay = bola.y + bola.vy * 0.25 - p.y;
@@ -661,7 +678,7 @@
       } else {
         // o outro abre do lado oposto: na frente se a bola é nossa, atrás se não é
         const x = limitar(bola.x + frente * (espera ? -RECUO - 60 : nossa ? 230 : -210), CAMPO.x1 + 120, CAMPO.x2 - 120);
-        const y = par.y < CENTRO.y ? CENTRO.y + 115 : CENTRO.y - 105;
+        const y = !par ? CENTRO.y : par.y < CENTRO.y ? CENTRO.y + 115 : CENTRO.y - 105;
         ax = (x - p.x) / 40; ay = (y - p.y) / 40;
         vel = 180;
       }
@@ -675,6 +692,7 @@
   function separar(p, dt) {
     for (const o of linha) {
       if (o === p || dist(p, o) > (o === p.parceiro ? 70 : 48)) continue;
+      if (o === bola.dono && o.time !== p.time && p.boteT <= 0) continue; // no bote chega junto
       p.y = limitar(p.y + (p.y >= o.y ? 1 : -1) * 90 * dt, CAMPO.y1, CAMPO.y2 + 6);
     }
   }
@@ -716,8 +734,31 @@
     ctx.restore();
   }
 
+  // drible: arrancada curta com a bola saltando no pé; quem marca de perto fica parado um instante
+  const DRIBLE = { vel: 470, tempo: 0.26, descanso: 1.8, perto: 125, tonto: 0.55 };
+  function driblar(e) {
+    let dx = e.x, dy = e.y;
+    if (Math.hypot(dx, dy) < 0.25) { dx = eu.dir; dy = 0; }
+    const m = Math.hypot(dx, dy);
+    eu.vx = dx / m * DRIBLE.vel; eu.vy = dy / m * DRIBLE.vel;
+    if (Math.abs(dx / m) > 0.2) eu.dir = dx > 0 ? 1 : -1;
+    eu.dribla = DRIBLE.tempo; eu.cansa = DRIBLE.descanso;
+    bola.vz = 210; bola.protegeT = Math.max(bola.protegeT || 0, DRIBLE.tempo + 0.25);
+    for (const o of linha) if (o.time !== eu.time && dist(o, eu) < DRIBLE.perto) o.tonto = DRIBLE.tonto;
+    Som.tocar("chute");
+  }
+
   function jogador(dt) {
     const e = Controles.eixo();
+    const drible = Controles.pegarDrible();
+    eu.cansa = Math.max(0, (eu.cansa || 0) - dt);
+    if (drible && bola.dono === eu && !eu.cansa) driblar(e);
+    if (eu.dribla > 0) {
+      eu.dribla = bola.dono === eu ? eu.dribla - dt : 0;
+      eu.x = limitar(eu.x + eu.vx * dt, CAMPO.x1 - 20, CAMPO.x2 + 20);
+      eu.y = limitar(eu.y + eu.vy * dt, CAMPO.y1, CAMPO.y2 + 6);
+      return;
+    }
     const frente = eu.time === "azul" ? 1 : -1;
     if (devolveEspaco(eu)) { // na bola do goleiro não se mexe: volta para trás
       mover(eu, -frente, e.y * 0.6, 240, dt);
@@ -731,9 +772,9 @@
     if (forca === null) atualizarMira(e, frente, dt); // no chute vale a mira que estava na tela
     if (forca !== null || passe) {
       const perto = !bola.fora && (bola.dono === eu || (!(bola.dono && bola.dono.papel === "goleiro") && dist(eu, bola) < 44 && bola.z < 30));
-      if (perto && passe) {
-        passar(eu, eu.parceiro);
-      } else if (perto) {
+      if (perto && passe && parceiroDe(eu)) {
+        passar(eu, parceiroDe(eu));
+      } else if (perto && forca !== null) {
         let dx = e.x, dy = e.y;
         if (Math.hypot(dx, dy) < 0.2) { dx = eu.dir; dy = 0; }
         // com a mira na tela a bola vai nela; sem mira, vai na direção apontada
@@ -1070,6 +1111,7 @@
   function desenhar() {
     if (!fundo) return;
     $("partida").classList.toggle("defendendo", eu.papel === "goleiro" && bola.dono !== eu);
+    $("drible").classList.toggle("cansado", bola.dono !== eu || eu.cansa > 0);
     ctx.setTransform(escala, 0, 0, escala, 0, 0);
     ctx.translate(-camera.x, 0);
     ctx.drawImage(fundo, 0, 0);
@@ -1094,15 +1136,21 @@
       ctx.restore();
     }
 
-    // carga do chute: anel em volta do jogador
-    if (estado.tela === "jogo" && Controles.carregando() && (eu.papel === "atacante" || (bola.dono === eu && eu.armou))) {
-      ctx.strokeStyle = "#fff7e8"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(eu.x, eu.y, 30, 10, 0, 0, Math.PI * 2); ctx.stroke();
+    // força do chute: barra embaixo do jogador, enche enquanto o botão está apertado
+    if (estado.tela === "jogo" && Controles.carregando() && bola.dono === eu && (eu.papel === "atacante" || eu.armou)) {
+      const c = Controles.carga(), w = 76, h = 13, x = eu.x - w / 2, y = Math.min(eu.y + 12, A - h - 4);
+      ctx.lineWidth = 3; ctx.strokeStyle = TINTA; ctx.fillStyle = "#fff7e8";
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = c < 0.45 ? "#3dae4a" : c < 0.85 ? "#f5c518" : "#dc2626";
+      ctx.fillRect(x, y, w * c, h);
+      ctx.restore();
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.stroke();
     }
   }
 
   // ---------- escolha do modo e do personagem ----------
-  // Jogar → atacante ou goleiro → personagem; tocar no personagem já começa a partida
+  // Jogar → atacante ou goleiro → 1 x 1 ou 2 x 2 (só atacante) → personagem; tocar no personagem já começa a partida
   function carta(p, texto, classe, onde, aoTocar) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "carta " + classe;
@@ -1114,25 +1162,35 @@
     return { p, b, c };
   }
   const modos = [["atacante", "Atacante", azul], ["goleiro", "Goleiro", gAzul]].map(([papel, texto, p]) =>
-    Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); escolherModo(papel); irPara("personagem"); }), { papel }));
-  const cartas = todos.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); comecar(); }));
-  let passoMenu = "titulo"; // titulo | modo | personagem
+    Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); escolherModo(papel); irPara(papel === "atacante" ? "tamanho" : "personagem"); }), { papel }));
+  // cada boneco do desenho da carta: quem, posição no canvas de 200×220, lado e tamanho
+  const tamanhos = [
+    [1, "1 x 1", [[azul, 52, 196, 1, 1.75], [vermelho, 148, 196, -1, 1.75]]],
+    [2, "2 x 2", [[joao, 34, 158, 1, 1.4], [tharcisio, 166, 158, -1, 1.4], [azul, 66, 204, 1, 1.4], [vermelho, 134, 204, -1, 1.4]]],
+  ].map(([n, texto, grupo]) => Object.assign(carta(grupo[0][0], texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }));
+  const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); comecar(); }));
+  let passoMenu = "titulo"; // titulo | modo | tamanho | personagem
   function irPara(passo) {
     passoMenu = passo;
     $("jogar").hidden = passo !== "titulo";
     $("modos").hidden = passo !== "modo";
+    $("tamanhos").hidden = passo !== "tamanho";
     $("escolha").hidden = passo !== "personagem";
     $("voltar").hidden = passo === "titulo";
     estado.tela = "inicio";
     mostrar("inicio");
   }
-  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(passoMenu === "personagem" ? "modo" : "titulo"); } };
+  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(passoMenu === "modo" ? "titulo" : passoMenu === "personagem" && eu.papel === "atacante" ? "tamanho" : "modo"); } };
   function escolher(p) {
     eu = p;
     mira.ativa = false;
     const marcar = (k, sim) => { k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); };
     for (const k of cartas) { marcar(k, k.p === p); k.b.hidden = k.p.papel !== p.papel; }
     for (const k of modos) marcar(k, k.papel === p.papel);
+  }
+  function escolherTamanho(n) {
+    porTime = n;
+    for (const k of tamanhos) { k.b.classList.toggle("escolhida", k.n === n); k.b.setAttribute("aria-pressed", String(k.n === n)); }
   }
   // troca o modo mantendo o personagem, se ele já for desse modo
   function escolherModo(papel) {
@@ -1142,13 +1200,15 @@
   function desenharCartas() {
     const campo = ctx, tela = estado.tela;
     estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
-    for (const { p, c } of [...modos, ...cartas]) {
-      const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy };
-      Object.assign(p, { dir: 1, m: null, vx: 0, vy: 0 });
+    for (const { p: um, c, grupo } of [...modos, ...tamanhos, ...cartas]) {
       ctx = c.getContext("2d");
-      ctx.setTransform(2.1, 0, 0, 2.1, 100 - p.x * 2.1, 204 - p.y * 2.1);
-      desenharPessoa(p);
-      Object.assign(p, guarda);
+      for (const [p, x, y, dir, k] of grupo || [[um, 100, 204, 1, 2.1]]) {
+        const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy };
+        Object.assign(p, { dir, m: null, vx: 0, vy: 0 });
+        ctx.setTransform(k, 0, 0, k, x - p.x * k, y - p.y * k);
+        desenharPessoa(p);
+        Object.assign(p, guarda);
+      }
     }
     ctx = campo; estado.tela = tela;
   }
@@ -1166,6 +1226,9 @@
     $("gols-azul").textContent = "0";
     $("gols-vermelho").textContent = "0";
     confete = [];
+    escalar();
+    $("partida").classList.toggle("sozinho", linha.length === 2);
+    $("partida").classList.toggle("no-gol", eu.papel === "goleiro");
     posicionar(null);
     Controles.zerar();
     mostrar("partida");
@@ -1238,11 +1301,11 @@
     e.preventDefault();
     if (e.repeat) return;
     if (estado.tela === "fim" || passoMenu === "titulo") { if (confirma) abrirModos(); return; }
-    const opcoes = passoMenu === "modo" ? modos : cartas.filter((k) => !k.b.hidden);
+    const opcoes = passoMenu === "modo" ? modos : passoMenu === "tamanho" ? tamanhos : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
-      if (passoMenu === "modo") escolherModo(k.papel); else escolher(k.p);
+      if (passoMenu === "modo") escolherModo(k.papel); else if (passoMenu === "tamanho") escolherTamanho(k.n); else escolher(k.p);
       return;
     }
     // Tab leva o foco para outra carta: vale a que está em foco
@@ -1250,9 +1313,10 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, linha, camera, VISTA, VAO, mira, PRESSAO, PULO };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE };
 
   escolher(azul);
+  escolherTamanho(2);
   posicionar(null);
   Controles.iniciar();
   redimensionar();
