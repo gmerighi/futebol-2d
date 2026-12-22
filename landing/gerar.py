@@ -1,5 +1,5 @@
 """Gera as imagens da landing a partir do próprio jogo.
-Uso: uv run --with playwright python landing/gerar.py folhas|fotos|antes [pasta das versões antigas]"""
+Uso: uv run --with playwright python landing/gerar.py folhas|fotos|natal|antes [pasta das versões antigas]"""
 import base64, functools, http.server, pathlib, sys, threading
 from playwright.sync_api import sync_playwright
 AQUI = pathlib.Path(__file__).resolve().parent
@@ -7,15 +7,15 @@ RAIZ, IMG = AQUI.parent, AQUI / "img"
 
 http.server.ThreadingHTTPServer.request_queue_size = 64
 
-def servir(pasta):
+def servir(pasta, natal=0):
     class H(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(pasta)))
     threading.Thread(target=s.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{s.server_port}/index.html?natal=0#teste"
+    return f"http://127.0.0.1:{s.server_port}/index.html?natal={natal}#teste"
 
 # abre as funções de desenho do jogo só para esta geração
-EXTRA = """window.__arte = { elenco, animarMembros, desenharPessoa, desenharLuzia, desenharBolinha, desenharGol, luzia, bolinha, estado, VAO,
+EXTRA = """window.__arte = { elenco, animarMembros, desenharPessoa, desenharLuzia, desenharBolinha, desenharGol, luzia, bolinha, estado, VAO, bola, desenharBola,
   get fundo() { return fundo; }, usar(c) { ctx = c; }, calar() { rotulo = () => {}; desenharFala = () => {}; } };"""
 
 FOLHAS = """() => {
@@ -37,7 +37,10 @@ FOLHAS = """() => {
     });
   });
   A.luzia.fumaca = []; A.luzia.dir = 1;
-  saida.luzia = folha(8, 520, 320, (i, x0, x) => { A.estado.t = i * .157; A.luzia.x = 0; A.luzia.y = 0; x.setTransform(3, 0, 0, 3, x0 + 260, 215); A.desenharLuzia(); });
+  if (__teste.NATAL) {
+    saida.noel = folha(8, 700, 310, (i, x0, x) => { A.estado.t = i * .0714; A.luzia.x = 0; A.luzia.y = 0; x.setTransform(2.4, 0, 0, 2.4, x0 + 196, 212); A.desenharLuzia(); });
+    saida['bola-neve'] = folha(1, 256, 256, (i, x0, x) => { Object.assign(A.bola, { x: 0, y: 0, z: 30, giro: 0 }); x.setTransform(7.6, 0, 0, 7.6, 128, 128 + 44 * 7.6); A.desenharBola(); });
+  } else saida.luzia = folha(8, 520, 320, (i, x0, x) => { A.estado.t = i * .157; A.luzia.x = 0; A.luzia.y = 0; x.setTransform(3, 0, 0, 3, x0 + 260, 215); A.desenharLuzia(); });
   Object.assign(A.bolinha, { x: 0, y: 0 });
   saida.bolinha = folha(8, 260, 260, (i, x0, x) => { A.estado.t = i * .262; x.setTransform(3, 0, 0, 3, x0 + 130, 225); A.desenharBolinha(); });
   const c = document.createElement('canvas'); c.width = 2260; c.height = 670; c.getContext('2d').drawImage(A.fundo, 0, 0); saida.campo = c.toDataURL('image/webp', .86);
@@ -49,7 +52,7 @@ LIMPO = "#tela-cheia,#dica,#voltar,#stick{display:none!important}*{transition:no
 SEM = LIMPO + "#chute,#passe,#drible{display:none!important}"
 INI = """window.requestAnimationFrame=()=>0;window.semear=s=>{Math.random=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}};semear(5);"""
 
-def pagina(b, pasta, css, gancho=False, ini=INI):
+def pagina(b, pasta, css, gancho=False, ini=INI, natal=0):
     pg = b.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     pg.on("pageerror", lambda e: print("ERRO", e))
     pg.add_init_script(ini)
@@ -62,7 +65,7 @@ def pagina(b, pasta, css, gancho=False, ini=INI):
     if gancho:
         i = js.rindex("})();")
         pg.route("**/jogo.js", lambda r: r.fulfill(body=js[:i] + EXTRA + js[i:], content_type="text/javascript"))
-    pg.goto(servir(pasta)); pg.wait_for_function("()=>window.__teste", polling=100); pg.wait_for_timeout(900)
+    pg.goto(servir(pasta, natal)); pg.wait_for_function("()=>window.__teste", polling=100); pg.wait_for_timeout(900)
     pg.add_style_tag(content=css)
     pg.evaluate("()=>window.dispatchEvent(new Event('resize'))")
     return pg
@@ -102,6 +105,16 @@ with sync_playwright() as p:
         pg.evaluate(CENA, {**jogo, "cx": 1300}); foto(pg, "modo-2x2")
         defesa = {"eu": "gAzul", "p": {"gAzul": [400, 375, 1, 0, 1], "vermelho": [690, 430, -1, -230], "tharcisio": [800, 300, -1, -230], "azul": [760, 540, 1, 0], "joao": [980, 420, 1, 0], "gVermelho": [1876, 440, -1]}, "b": [452, 350, 34], "cx": 640}
         pg = pagina(b, RAIZ, LIMPO); pg.evaluate(CENA, defesa); foto(pg, "modo-goleiro")
+    if oque == "natal":
+        (IMG / "natal").mkdir(exist_ok=True)
+        for nome, url in pagina(b, RAIZ, SEM, True, natal=1).evaluate(FOLHAS).items():
+            if nome not in ("campo", "gol"): gravar("natal/" + nome, url)
+        cena = {"p": {"azul": [1180, 420, 1, 230], "joao": [1330, 300, 1, 230], "vermelho": [1290, 520, -1, -230], "tharcisio": [1490, 380, -1, -200], "gVermelho": [1876, 440, -1], "gAzul": [384, 440, 1]}, "b": [1210, 422], "cx": 1230}
+        pg = pagina(b, RAIZ, SEM, natal=1); pg.evaluate(CENA, cena)
+        pg.evaluate("()=>{const T=__teste;Object.assign(T.luzia,{x:800,y:112,dir:1});T.desenhar()}"); foto(pg, "natal-depois")
+        cena["p"]["vermelho"] = [1238, 440, -1]
+        pg = pagina(b, RAIZ, SEM, natal=1); pg.evaluate(CENA, cena)
+        pg.evaluate("()=>{const T=__teste,x=T.camera.x;T.marcarFalta(T.vermelho,T.azul);for(let i=0;i<50;i++)T.atualizar(1/60);T.camera.x=x;T.desenhar()}"); foto(pg, "falta-depois")
     if oque == "antes":
         V = pathlib.Path(sys.argv[2])
         pg = pagina(b, V / "versao-antes", SEM); pg.evaluate(FILA, False); foto(pg, "cabelo-antes")

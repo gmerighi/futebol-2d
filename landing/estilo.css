@@ -79,6 +79,11 @@ a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset:
 .voo { aspect-ratio: 520 / 320; background: url("img/luzia.webp") 0 0 / 800% 100% no-repeat; }
 .luzia p { position: relative; width: max-content; margin: .3rem auto 0; padding: .3em .9em .35em; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-size: 1.05rem; }
 .luzia p::before { content: ""; position: absolute; left: 50%; top: -9px; width: 14px; height: 14px; translate: -50% 0; rotate: 45deg; background: #fff; border: solid var(--tinta); border-width: 3px 0 0 3px; }
+.natal .luzia { width: min(29rem, 96vw); }
+.natal .voo { aspect-ratio: 700 / 310; background-image: url("img/natal/noel.webp"); }
+.natal .cachorro { background-image: url("img/natal/bolinha.webp"); }
+.natal .jogador b { bottom: 116px; }
+.natal .cachorro b { bottom: 84px; }
 .cartas { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(.8rem, 1.6vw, 1.6rem); max-width: 92rem; margin-inline: auto; }
 .carta { position: relative; overflow: hidden; border: 5px solid var(--tinta); border-radius: 26px; background: var(--cor); isolation: isolate; }
 .carta::before { content: ""; position: absolute; z-index: -1; inset: 58% 0 0; background: var(--gramado); border-top: 4px solid var(--tinta); }
@@ -133,7 +138,7 @@ footer a:hover { color: var(--goleiro-azul); }
 /* com animação: cada cena fica presa na tela enquanto a rolagem conta a história */
 .anim .palco { position: sticky; top: 0; height: var(--alt); }
 .anim #abertura { height: calc(var(--alt) * 3.6); }
-.anim #pedidos { height: calc(var(--alt) * 7.5); }
+.anim #pedidos { height: calc(var(--alt) * 10.8); }
 .anim #gol { height: calc(var(--alt) * 4.5); }
 .anim .meio { position: absolute; inset: 0; padding: 0; display: block; visibility: hidden; }
 .anim .circulo { display: block; position: absolute; left: 50%; top: 66%; width: min(70vw, calc(var(--alt) * .72)); aspect-ratio: 110 / 60; translate: -50% -50%; border: .6vmin solid var(--linha); border-radius: 50%; }

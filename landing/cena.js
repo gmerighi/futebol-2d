@@ -5,6 +5,8 @@
     ['Ele queria mais jogadores.', 'jogadores-antes', 'campo-antes', 'narrado'],
     ['Tá muito caótico.', 'campo-antes', 'campo-depois'],
     ['Legal, mas...', 'goleiro-antes', 'modo-goleiro'],
+    ['Pai, Natal tá chegando.', 'campo-depois', 'natal-depois'],
+    ['E coloca falta no jogo.', 'campo-depois', 'falta-depois'],
   ];
   const TURMA = [ // nome, folha de quadros, cor da carta, goleiro
     ['Miguel', 'miguel', '#5b8cf5'], ['João', 'joao', '#5b8cf5'], ['Matheus', 'matheus', '#5b8cf5', 1],
@@ -25,6 +27,11 @@
   const boneco = quem => novo('div', { class: 'boneco', 'data-quem': quem });
 
   /* ---------- montagem ---------- */
+  const natal = raiz.classList.contains('natal'), PASTA = natal ? 'img/natal/' : 'img/';
+  if (natal) {
+    $$('img[src$="/bola.png"]').forEach(i => { i.src = 'img/natal/bola-neve.webp'; });
+    $('.voo').setAttribute('aria-label', 'Papai Noel no trono, puxado por dois alces'); $('.luzia p').textContent = 'HOO HOO HOO!';
+  }
   PEDIDOS.forEach(([fala, antes, depois, tipo = '']) => {
     const foto = (n, classe, rotulo) => novo('div', { class: classe }, novo('img', { src: `img/${n}.webp`, width: 1280, height: 720, alt: '', decoding: 'async' }), novo('span', {}, rotulo));
     $('.trilho').append(novo('li', { class: 'pedido' }, novo('p', { class: `balao ${tipo}` }, fala), novo('div', { class: 'telinha' }, foto(antes, 'antes', 'Antes'), foto(depois, 'depois', 'Depois'), novo('i'))));
@@ -45,7 +52,7 @@
     return b;
   });
   ['miguel', 'joao', 'matheus', 'guilherme', 'pai', 'paulo'].forEach(q => $('.turma').append(boneco(q)));
-  $$('.boneco').forEach(e => { e.style.backgroundImage = `url(img/${e.dataset.quem}.webp)`; quadro(e, 0); });
+  $$('.boneco').forEach(e => { e.style.backgroundImage = `url(${PASTA}${e.dataset.quem}.webp)`; quadro(e, 0); });
   if (!animado) $$('.turma .boneco').forEach(e => quadro(e, FESTA));
 
   // aberta como arquivo no Mac, a pasta do jogo precisa do nome da página
@@ -166,10 +173,10 @@
     b.corpo.style.transform = b.nome === 'Festa' ? `translateY(${-Math.abs(Math.sin(b.fixo * 7)) * 9}%)` : '';
   }));
   gsap.from('.carta', { y: 90, opacity: 0, duration: .6, stagger: .08, ease: 'back.out(1.4)', scrollTrigger: { trigger: '.cartas', start: 'top 85%' } });
-  gsap.fromTo('.luzia', { x: () => -300 }, { x: () => innerWidth + 40, duration: 15, repeat: -1, repeatDelay: 2, ease: 'none', repeatRefresh: true });
+  gsap.fromTo('.luzia', { x: () => -$('.luzia').offsetWidth - 20 }, { x: () => innerWidth + 40, duration: 15, repeat: -1, repeatDelay: 2, ease: 'none', repeatRefresh: true });
   gsap.to('.luzia', { y: 16, duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
   const voo = $('.voo'), cachorro = $('.cachorro');
-  gsap.ticker.add(seg => { voo.style.backgroundPosition = `${(seg * 8 | 0) % 8 / 7 * 100}% 0`; cachorro.style.backgroundPosition = `${(seg * (golK > FIM ? 16 : 7) | 0) % 8 / 7 * 100}% 0`; });
+  gsap.ticker.add(seg => { voo.style.backgroundPosition = `${(seg * (natal ? 14 : 8) | 0) % 8 / 7 * 100}% 0`; cachorro.style.backgroundPosition = `${(seg * (golK > FIM ? 16 : 7) | 0) % 8 / 7 * 100}% 0`; });
 
   /* ---------- gol ---------- */
   const lance = { k: 0 }; let marcou = false;
