@@ -18,6 +18,7 @@
   // chute
   var chuteInicio = 0;       // 0 = não carregando
   var chutePronto = null;    // força aguardando ser pega
+  var apertoPronto = false;  // botão acabou de descer (pulo do goleiro)
 
   // passe
   var passePronto = false;
@@ -35,6 +36,7 @@
   function iniciarChute() {
     if (chuteInicio) return;
     chuteInicio = agora();
+    apertoPronto = true;
     if (botao) botao.classList.add('apertado');
   }
 
@@ -176,6 +178,13 @@
       return f;
     },
 
+    // o botão de chute acabou de ser apertado, uma única vez
+    pegarAperto: function () {
+      var a = apertoPronto;
+      apertoPronto = false;
+      return a;
+    },
+
     // pedido de passe, uma única vez
     pegarPasse: function () {
       var p = passePronto;
@@ -192,6 +201,7 @@
       teclas = {};
       chuteInicio = 0;
       chutePronto = null;
+      apertoPronto = false;
       passePronto = false;
       if (botao) botao.classList.remove('apertado');
     }
