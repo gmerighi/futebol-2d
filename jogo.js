@@ -18,6 +18,14 @@
   const AREA = { larg: 230, y1: VAO.alto - 44, y2: VAO.baixo + 44 };
   const RECUO = AREA.larg + 70;   // distância que o adversário dá quando o goleiro está com a bola na mão
 
+  // Natal: de 1º de dezembro a 6 de janeiro o jogo se enfeita sozinho. "?natal=1" e "?natal=0" forçam, para teste e vídeo
+  const NATAL = (() => {
+    const forca = new URLSearchParams(location.search).get("natal");
+    if (forca !== null) return forca !== "0";
+    const d = new Date(), mes = d.getMonth() + 1;
+    return mes === 12 || (mes === 1 && d.getDate() <= 6);
+  })();
+
   const canvas = document.getElementById("campo");
   let ctx = canvas.getContext("2d");
   const $ = (id) => document.getElementById(id);
@@ -41,7 +49,7 @@
 
   // ---------- estado ----------
   const estado = {
-    tela: "inicio", // inicio | jogo | gol | fim
+    tela: "inicio", // inicio | jogo | gol | falta | fim
     tempo: DURACAO,
     gols: { azul: 0, vermelho: 0 },
     pausa: 0,
@@ -85,7 +93,7 @@
     for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
     gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
-    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; }
+    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; p.caido = false; }
     bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
     bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null;
     // quem sofreu o gol começa mais perto da bola
@@ -478,9 +486,48 @@
           Som.tocar("defesa");
         } else {
           p.roubo = 0.15;
+          // errou o bote correndo atrás de quem tem a bola: pode derrubar
+          if (p.dir === bola.dono.dir && Math.random() < (p === eu ? FALTA.minha : FALTA.deles)) { marcarFalta(p, bola.dono); return; }
         }
       }
     }
+  }
+
+  // falta: chance a cada bote errado por trás, tempo parado, distância que o time que fez dá e tempo de bola livre na cobrança
+  const FALTA = { minha: 0.02, deles: 0.35, pausa: 2.4, longe: 170, livre: 1.6 };
+  function marcarFalta(quem, vitima) {
+    estado.tela = "falta";
+    estado.pausa = FALTA.pausa;
+    estado.falta = { quem, vitima };
+    vitima.caido = true;
+    bola.dono = null; bola.vx = bola.vy = bola.vz = bola.z = 0;
+    mira.ativa = false;
+    Som.tocar("apito");
+  }
+  // quem sofreu a falta cobra do mesmo lugar, com os adversários afastados
+  function cobrarFalta() {
+    const { quem, vitima } = estado.falta;
+    vitima.caido = false;
+    for (const p of linha) {
+      p.vx = p.vy = 0; p.roubo = 0;
+      const dx = p.x - vitima.x, dy = p.y - vitima.y, d = Math.hypot(dx, dy) || 1;
+      if (p.time === vitima.time || d >= FALTA.longe) continue;
+      // afasta para o lado do próprio gol, sem sair do campo
+      const lado = p.time === "azul" ? -1 : 1;
+      p.x = limitar(vitima.x + lado * FALTA.longe, CAMPO.x1 + 60, CAMPO.x2 - 60);
+      if (Math.abs(p.x - vitima.x) < FALTA.longe * 0.6) p.y = vitima.y < CENTRO.y ? limitar(vitima.y + FALTA.longe, CAMPO.y1, CAMPO.y2) : limitar(vitima.y - FALTA.longe, CAMPO.y1, CAMPO.y2);
+      p.dir = -lado;
+    }
+    quem.tonto = quem === eu ? 0 : 0.6;
+    vitima.dir = vitima.time === "azul" ? 1 : -1;
+    bola.x = vitima.x + vitima.dir * 24; bola.y = vitima.y + 2;
+    bola.dono = vitima; bola.livreDe = null; bola.livreT = 0; bola.recebe = null; bola.reposicao = null;
+    bola.protegeT = FALTA.livre;
+    // o que foi apertado com o jogo parado não vale
+    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto();
+    estado.falta = null;
+    estado.tela = "jogo";
+    Som.tocar("apito");
   }
 
   const NIVEL = {
@@ -849,6 +896,10 @@
         estado.tela = "jogo";
         Som.tocar("apito");
       }
+    } else if (estado.tela === "falta") {
+      for (const p of todos) mover(p, 0, 0, 0, dt);
+      estado.pausa -= dt;
+      if (estado.pausa <= 0) cobrarFalta();
     } else if (estado.tela === "inicio" || estado.tela === "fim") {
       // os goleiros se mexem devagar no fundo
       gAzul.y = MEIO_GOL + 28 + Math.sin(estado.t * 0.8) * 30;
@@ -872,6 +923,40 @@
     ctx.lineWidth = linha; ctx.strokeStyle = TINTA; ctx.stroke();
   }
 
+  // frase grande no meio da tela, que entra crescendo; t é o tempo desde que apareceu
+  function frase(linhas, t, cor, tam, y) {
+    const e = Math.min(1, t / 0.18), k = e * (1 + Math.sin(e * Math.PI) * 0.25);
+    if (k <= 0) return;
+    ctx.save();
+    ctx.translate(VISTA / 2, y); ctx.scale(k, k); ctx.rotate(-0.03);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.font = "700 " + tam + 'px "Fredoka", "Trebuchet MS", sans-serif';
+    linhas.forEach((l, i) => {
+      const ly = (i - (linhas.length - 1) / 2) * tam * 1.12;
+      ctx.lineWidth = tam * 0.26; ctx.strokeStyle = TINTA; ctx.strokeText(l, 0, ly);
+      ctx.fillStyle = cor; ctx.fillText(l, 0, ly);
+    });
+    ctx.restore();
+  }
+  function desenharFrases() {
+    if (estado.tela === "gol" && NATAL) frase(["HOO HOO HOO!"], 1.6 - estado.pausa, "#ffffff", 118, 330);
+    if (estado.tela === "falta") {
+      const t = FALTA.pausa - estado.pausa;
+      if (NATAL) frase(["NA LISTA DOS MALVADOS", "QUE NÃO GANHARÃO PRESENTES!!"], t, "#ffd84d", 47, 250);
+      else frase(["Falta!"], t, "#ffd84d", 96, 250);
+    }
+  }
+
+  // gorro de Natal: x e y no meio da barra branca, largura da cabeça, linha do contorno
+  function gorro(x, y, larg, linha) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(larg / 100, larg / 100); ctx.lineJoin = "round";
+    forma(() => { ctx.moveTo(-46, 0); ctx.bezierCurveTo(-44, -40, -18, -62, 6, -56); ctx.bezierCurveTo(30, -48, 42, -26, 46, 0); ctx.closePath(); }, "#dc2626", linha);
+    forma(() => { ctx.moveTo(4, -56); ctx.bezierCurveTo(-34, -70, -66, -52, -66, -22); ctx.bezierCurveTo(-52, -36, -36, -38, -22, -34); }, "#dc2626", linha);
+    forma(() => ctx.arc(-66, -16, 13, 0, Math.PI * 2), "#ffffff", linha);
+    forma(() => ctx.roundRect(-53, -10, 106, 21, 10), "#ffffff", linha);
+    ctx.restore();
+  }
+
   // Vovó Luzia (posição na tela, não no campo): atravessa o céu montada num cigarro gigante, deixando fumaça
   const luzia = { x: -140, y: 70, dir: 1, espera: 2, fumaca: [] };
   function atualizarLuzia(dt) {
@@ -879,14 +964,15 @@
     luzia.fumaca = luzia.fumaca.filter((f) => f.vida > 0);
     if (luzia.espera > 0) { luzia.espera -= dt; return; }
     luzia.x += luzia.dir * 95 * dt;
-    luzia.y = 96 + Math.sin(estado.t * 1.7) * 12;
+    luzia.y = (NATAL ? 112 : 96) + Math.sin(estado.t * 1.7) * 12;
     // fumacinha sai da brasa, atrás
     luzia.acum = (luzia.acum || 0) + dt;
     while (luzia.acum > 0.07) {
       luzia.acum -= 0.07;
       luzia.fumaca.push({ x: luzia.x - luzia.dir * 66, y: luzia.y + 8, vx: -luzia.dir * 20 + (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 10, r: 5, vida: 1.6 });
     }
-    if (luzia.x > VISTA + 160 || luzia.x < -160) {
+    const some = NATAL ? 270 : 160; // o trono com os alces é mais comprido
+    if (luzia.x > VISTA + some || luzia.x < -some) {
       luzia.dir *= -1;
       luzia.espera = 5 + Math.random() * 6;
     }
@@ -906,7 +992,76 @@
     ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = TINTA;
     ctx.fillText(FALA_LUZIA, x, topo + h / 2 + 1);
   }
+  function desenharAlce(x, y, fase, nariz) {
+    const t = estado.t * 11 + fase, pelo = "#a8713f";
+    ctx.save(); ctx.translate(x, y + Math.sin(t) * 2.5);
+    // pernas no galope
+    for (const [px, f] of [[-12, 0], [-8, 0.9], [9, 2.6], [13, 3.4]]) {
+      ctx.save(); ctx.translate(px, 6); ctx.rotate(Math.sin(t + f) * 0.75);
+      forma(() => ctx.roundRect(-2.5, 0, 5, 19, 2), pelo, 2);
+      ctx.fillStyle = TINTA; ctx.fillRect(-2.5, 15, 5, 4); ctx.restore();
+    }
+    forma(() => ctx.ellipse(-20, -5, 5, 3.5, -0.6, 0, Math.PI * 2), "#f5e6cf", 2);
+    forma(() => ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2), pelo, 2.5);
+    forma(() => { ctx.moveTo(8, -5); ctx.lineTo(17, -24); ctx.lineTo(27, -20); ctx.lineTo(19, 3); }, pelo, 2.5);
+    // chifres largos, de alce
+    for (const [ox, inc] of [[19, -0.45], [24, 0.2]]) {
+      ctx.save(); ctx.translate(ox, -31); ctx.rotate(inc);
+      forma(() => { ctx.moveTo(-2, 0); ctx.lineTo(-3, -8); ctx.lineTo(-12, -11); ctx.lineTo(-9, -15); ctx.lineTo(-10, -22); ctx.lineTo(-4, -17); ctx.lineTo(0, -24); ctx.lineTo(4, -17); ctx.lineTo(10, -21); ctx.lineTo(8, -12); ctx.lineTo(3, -8); ctx.lineTo(2, 0); ctx.closePath(); }, "#ecd2a0", 2);
+      ctx.restore();
+    }
+    forma(() => ctx.ellipse(26, -25, 11, 8, 0.3, 0, Math.PI * 2), pelo, 2.5);
+    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(26, -28, 1.7, 0, 7); ctx.fill();
+    forma(() => ctx.arc(36, -21, nariz ? 4.5 : 3, 0, Math.PI * 2), nariz ? "#ef4444" : "#4a2c17", 2);
+    // coleira
+    ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(10, -9); ctx.lineTo(23, -4); ctx.stroke();
+    ctx.restore();
+  }
+  function desenharNoel() {
+    for (const f of luzia.fumaca) { // brilho de neve atrás do trono
+      ctx.globalAlpha = Math.max(0, f.vida / 1.6);
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(1, 5 - f.r * 0.18), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (luzia.x < -260 || luzia.x > VISTA + 260) return;
+    const t = estado.t;
+    ctx.save();
+    ctx.translate(luzia.x, luzia.y - 8); ctx.scale(luzia.dir, 1);
+    // cordas da mão até a coleira de cada alce
+    for (const [x, y, f] of [[98, 8, 0], [158, 2, 1.7]]) {
+      const cy = y + Math.sin(t * 11 + f) * 2.5;
+      for (const [cor, l] of [[TINTA, 4.5], ["#c98a3a", 2]]) { ctx.strokeStyle = cor; ctx.lineWidth = l; ctx.beginPath(); ctx.moveTo(-8, -10); ctx.quadraticCurveTo((x - 8) / 2, 10, x + 16, cy - 6); ctx.stroke(); }
+    }
+    desenharAlce(98, 8, 0, false); desenharAlce(158, 2, 1.7, true);
+    ctx.translate(-36, 0); ctx.rotate(Math.sin(t * 1.7 + 1) * 0.04);
+    // trono: encosto alto dourado com estofado vermelho, sobre esquis
+    forma(() => { ctx.moveTo(-34, 30); ctx.lineTo(34, 30); ctx.quadraticCurveTo(46, 30, 44, 18); }, null, 7);
+    ctx.strokeStyle = "#f5c518"; ctx.lineWidth = 3; ctx.stroke();
+    for (const x of [-20, 18]) forma(() => ctx.rect(x - 2.5, 16, 5, 13), "#f5c518", 2);
+    forma(() => { ctx.moveTo(-34, 14); ctx.lineTo(-32, -52); ctx.quadraticCurveTo(-24, -66, -14, -54); ctx.lineTo(-12, 14); ctx.closePath(); }, "#f5c518", 3);
+    forma(() => ctx.roundRect(-28, -46, 12, 50, 5), "#b91c1c", 2);
+    forma(() => ctx.arc(-24, -64, 5, 0, Math.PI * 2), "#ef4444", 2);
+    forma(() => ctx.roundRect(-34, 4, 64, 15, 6), "#f5c518", 3);
+    // Papai Noel sentado
+    forma(() => { ctx.moveTo(4, -4); ctx.lineTo(24, -4); ctx.lineTo(25, 12); ctx.lineTo(16, 12); ctx.lineTo(15, 5); ctx.lineTo(2, 5); ctx.closePath(); }, "#dc2626", 2.5);
+    forma(() => ctx.roundRect(14, 10, 17, 9, 4), TINTA, 2);
+    forma(() => ctx.ellipse(-1, -11, 17, 17, 0, 0, Math.PI * 2), "#dc2626", 3);
+    ctx.fillStyle = TINTA; ctx.fillRect(-17, -7, 32, 5);
+    forma(() => ctx.rect(4, -9, 8, 8), "#f5c518", 1.5);
+    forma(() => ctx.arc(1, -36, 13, 0, Math.PI * 2), "#f1c27d", 3);
+    forma(() => { ctx.moveTo(-11, -38); ctx.quadraticCurveTo(-13, -14, 5, -11); ctx.quadraticCurveTo(19, -14, 15, -32); ctx.quadraticCurveTo(8, -28, 2, -31); ctx.quadraticCurveTo(-6, -30, -11, -38); }, "#ffffff", 2.5);
+    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(7, -38, 1.7, 0, 7); ctx.fill();
+    forma(() => ctx.arc(14, -34, 3, 0, Math.PI * 2), "#f0a58a", 1.8);
+    gorro(1, -46, 30, 8);
+    // braço com a corda
+    ctx.lineCap = "round";
+    for (const [cor, l] of [[TINTA, 11], ["#dc2626", 6.5]]) { ctx.strokeStyle = cor; ctx.lineWidth = l; ctx.beginPath(); ctx.moveTo(-3, -18); ctx.lineTo(23, -11); ctx.stroke(); }
+    forma(() => ctx.arc(27, -10, 5, 0, Math.PI * 2), "#ffffff", 2);
+    ctx.restore();
+    rotulo("Papai Noel", luzia.x - luzia.dir * 36, luzia.y - 82, "#ffffff");
+  }
   function desenharLuzia() {
+    if (NATAL) { desenharNoel(); return; }
     for (const f of luzia.fumaca) {
       ctx.globalAlpha = Math.max(0, f.vida / 1.6) * 0.7;
       ctx.fillStyle = "#e9e9ee";
@@ -970,7 +1125,11 @@
     // corpo peludo
     forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#f7f6f0");
     ctx.strokeStyle = "#cfcbbf"; ctx.lineWidth = 2;
-    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 7, -20); ctx.quadraticCurveTo(i * 7 + 3, -8, i * 7, 2); ctx.stroke(); }
+    if (NATAL) {
+      forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#dc2626");
+      forma(() => ctx.roundRect(-25, -11, 50, 8, 4), TINTA, 1);
+      forma(() => ctx.rect(-5, -13, 10, 11), "#f5c518", 2);
+    } else for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 7, -20); ctx.quadraticCurveTo(i * 7 + 3, -8, i * 7, 2); ctx.stroke(); }
     // rabinho abanando
     const abana = Math.sin(t * (festa ? 22 : 9)) * 0.5;
     ctx.save(); ctx.translate(22, -24); ctx.rotate(-0.6 + abana);
@@ -986,6 +1145,7 @@
     forma(() => ctx.ellipse(0, 0, 19, 17, 0, 0, Math.PI * 2), "#fbfaf5");
     // topete branco arrepiado
     forma(() => { ctx.moveTo(-8, -14); ctx.quadraticCurveTo(-4, -26, 0, -16); ctx.quadraticCurveTo(4, -27, 8, -14); }, "#fbfaf5", 2);
+    if (NATAL) gorro(0, -13, 36, 7);
     // olhos e focinho
     ctx.fillStyle = TINTA;
     ctx.beginPath(); ctx.arc(-7, -2, 3, 0, 7); ctx.arc(7, -2, 3, 0, 7); ctx.fill();
@@ -997,7 +1157,7 @@
     forma(() => ctx.ellipse(1, 10 + lingua / 2, 4, lingua / 2 + 2, Math.sin(t * 6) * 0.15, 0, Math.PI * 2), "#fb7185", 2);
     ctx.strokeStyle = "#be123c"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1, 12); ctx.lineTo(1, 10 + lingua); ctx.stroke();
     ctx.restore();
-    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - 60, "#ffffff");
+    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (NATAL ? 74 : 60), "#ffffff");
   }
 
   // ---------- cabelo ----------
@@ -1007,6 +1167,9 @@
     const { tipo, cor, barba } = p.cabelo;
     ctx.save();
     ctx.translate(...CABECA[p.papel]);
+    if (NATAL) { // o gorro tapa o cabelo de cima
+      ctx.save(); ctx.beginPath(); ctx.rect(-90, -34, 180, 130); ctx.clip();
+    }
     ctx.lineJoin = "round";
     if (barba) {
       forma(() => {
@@ -1043,6 +1206,7 @@
     // brilho
     ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 5; ctx.lineCap = "round";
     ctx.beginPath(); ctx.arc(-4, -4, 38, Math.PI * 1.2, Math.PI * 1.45); ctx.stroke();
+    if (NATAL) { ctx.restore(); ctx.rotate(-0.08); gorro(-3, -34, 96, 4); }
     ctx.restore();
   }
 
@@ -1069,7 +1233,7 @@
     ctx.scale(k, k);
     ctx.translate(-128, -300);                  // pés do quadro de arte na origem
     // corpo inclina a partir dos pés
-    const inc = m ? m.corpo.a : 0;
+    const inc = p.caido ? -1.35 : m ? m.corpo.a : 0;
     ctx.translate(128, 300); ctx.rotate(inc); ctx.translate(-128, -300);
     if (!rig || !m) {
       ctx.drawImage(s, 0, 0);
@@ -1088,7 +1252,7 @@
     ctx.restore();
     // nome de cada jogador acima da cabeça
     if (estado.tela !== "inicio") {
-      const y = p.y - PES - 14 - pulo;
+      const y = p.y - PES - (NATAL ? 26 : 14) - pulo;
       const cor = p.time === "azul" ? "#bcd3ff" : "#ffc4c4";
       if (p.apelido) rotulo(p.apelido, p.x, y, cor, 15);
       rotulo(p.nome, p.x, y - (p.apelido ? 16 : 0), cor, 19);
@@ -1104,7 +1268,16 @@
     ctx.translate(bola.x, bola.y - RAIO_BOLA - bola.z);
     ctx.rotate(bola.giro);
     const d = RAIO_BOLA * 2 * sc;
-    if (s.naturalWidth) ctx.drawImage(s, -d / 2, -d / 2, d, d);
+    if (NATAL) {
+      const q = d / 28;
+      ctx.scale(q, q);
+      // contorno irregular, de neve apertada na mão
+      forma(() => {
+        for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, b = (i + 0.5) / 9 * Math.PI * 2; if (!i) ctx.moveTo(12.6, 0); ctx.quadraticCurveTo(Math.cos(b) * 15.2, Math.sin(b) * 15.2, Math.cos(a + Math.PI * 2 / 9) * 12.6, Math.sin(a + Math.PI * 2 / 9) * 12.6); }
+      }, "#ffffff", 2.4);
+      ctx.fillStyle = "#c4e2f7";
+      for (const [x, y, t] of [[-5, 4, 3.4], [5, 5, 2.4], [3, -6, 2.8], [-6, -5, 1.8], [8, -1, 1.5]]) { ctx.beginPath(); ctx.arc(x, y, t, 0, Math.PI * 2); ctx.fill(); }
+    } else if (s.naturalWidth) ctx.drawImage(s, -d / 2, -d / 2, d, d);
     ctx.restore();
   }
 
@@ -1128,6 +1301,8 @@
     for (const c of coisas) c.f();
 
     if (estado.tela === "jogo" && mira.ativa && bola.dono === eu) desenharMira();
+
+    ctx.save(); ctx.translate(camera.x, 0); desenharFrases(); ctx.restore();
 
     for (const c of confete) {
       ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
@@ -1202,7 +1377,7 @@
     estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
     for (const { p: um, c, grupo } of [...modos, ...tamanhos, ...cartas]) {
       ctx = c.getContext("2d");
-      for (const [p, x, y, dir, k] of grupo || [[um, 100, 204, 1, 2.1]]) {
+      for (const [p, x, y, dir, k] of grupo || [[um, 100, 204, 1, NATAL ? 1.8 : 2.1]]) {
         const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy };
         Object.assign(p, { dir, m: null, vx: 0, vy: 0 });
         ctx.setTransform(k, 0, 0, k, x - p.x * k, y - p.y * k);
@@ -1313,7 +1488,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol };
 
   escolher(azul);
   escolherTamanho(2);
