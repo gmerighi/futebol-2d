@@ -1,0 +1,187 @@
+@import url("jogar/estilo.css"); /* cores e fonte do jogo */
+
+:root {
+  --margem: clamp(1.25rem, 5vw, 5rem);
+  --alt: 100vh;
+  --alt: 100svh;
+  --gramado: linear-gradient(90deg, rgb(20 80 30 / .16) 50%, transparent 0) 0 0 / 22vmin 100%, url("jogar/design/ancoras/grama.jpg") 0 0 / 520px;
+  --traco: .16em var(--tinta);
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { background: #143024; color: var(--tinta); -webkit-text-size-adjust: 100%; }
+body { font: 700 clamp(1.125rem, 1rem + .5vw, 1.375rem)/1.35 var(--fonte); overflow-x: clip; }
+img { display: block; max-width: none; }
+h1, h2, .fala { font: 700 1em/1 var(--fonte); color: #fff; -webkit-text-stroke: var(--traco); paint-order: stroke fill; text-wrap: balance; }
+h2, .fala { font-size: clamp(2.5rem, 1.2rem + 5vw, 6rem); line-height: 1.04; }
+
+#confete { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 8; pointer-events: none; }
+section { position: relative; }
+.palco { position: relative; min-height: var(--alt); overflow: clip; isolation: isolate; }
+.estadio { position: absolute; inset: 0 0 18%; background: url("jogar/design/ancoras/arquibancada.jpg") 50% 0 / cover; }
+.chao { position: absolute; inset: 78% 0 0; background: var(--gramado); border-top: 5px solid var(--tinta); box-shadow: inset 0 1.6rem 1.6rem -1rem rgb(0 0 0 / .35); }
+
+/* folha de quadros: 18 por personagem (parado, 8 correndo, 8 de chute ou pulo, festa) */
+.boneco { aspect-ratio: 480 / 440; height: 100%; background-size: 1800% 100%; background-repeat: no-repeat; }
+
+.botao {
+  display: inline-block; padding: .62em 1.5em .68em; border: 4px solid var(--tinta); border-radius: 18px;
+  background: var(--goleiro-azul); color: var(--tinta); font-size: 1.1em; text-decoration: none;
+  box-shadow: 0 6px 0 var(--tinta); transition: transform .12s, box-shadow .12s, background .2s;
+}
+.botao:hover { background: #ffdc4f; transform: translateY(-2px); box-shadow: 0 8px 0 var(--tinta); }
+.botao:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--tinta); }
+.botao.vazado { background: var(--creme); }
+.botao.vazado:hover { background: #fff; }
+a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+
+.som { position: fixed; z-index: 10; top: calc(1rem + env(safe-area-inset-top)); right: calc(1rem + env(safe-area-inset-right)); width: 3.3rem; height: 3.3rem; padding: .6rem; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); color: var(--tinta); cursor: pointer; }
+.som[hidden] { display: none; }
+.som svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.som .caixa { fill: currentColor; }
+.som .onda, .som[aria-pressed=true] .mudo { display: none; }
+.som[aria-pressed=true] .onda { display: block; }
+.som[aria-pressed=true] { background: var(--goleiro-azul); }
+
+/* abertura */
+.capa { position: absolute; z-index: 6; left: var(--margem); top: 50%; translate: 0 -54%; }
+.capa h1 { font-size: clamp(4.4rem, 1rem + 12vw, 13rem); line-height: .95; -webkit-text-stroke-width: .11em; }
+.capa p { width: max-content; max-width: 88vw; margin: .9rem 0 1.5rem; padding: .5em 1em .55em; border: 4px solid var(--tinta); border-radius: 18px; background: #fff; }
+.capa .acoes { justify-content: flex-start; }
+.craque { position: absolute; z-index: 2; right: -3vw; bottom: calc(var(--alt) * .015); height: calc(var(--alt) * .92); }
+.bola { position: absolute; z-index: 4; left: 0; top: 0; width: calc(var(--alt) * .17); height: auto; }
+.meio { position: relative; z-index: 3; padding: 4rem var(--margem); background: var(--gramado); text-align: center; display: grid; gap: 1.5rem; }
+.circulo { display: none; }
+
+/* pedidos: antes e depois */
+#pedidos .palco { background: var(--gramado); }
+.trilho { list-style: none; padding: 0; }
+.pedido { display: grid; gap: 2rem; padding: 3rem var(--margem); align-content: center; justify-items: center; }
+.pedido.titulo h2 { max-width: 13ch; text-align: center; }
+.balao { position: relative; isolation: isolate; max-width: 15ch; padding: .55em .8em .6em; border: 5px solid var(--tinta); border-radius: 28px; background: #fff; font-size: clamp(1.7rem, 1rem + 2.5vw, 3.4rem); line-height: 1.08; text-wrap: balance; }
+.balao.narrado { background: var(--goleiro-azul); }
+.balao:not(.narrado)::after { content: ""; z-index: -1; position: absolute; left: 2.2rem; bottom: -23px; width: 34px; height: 34px; background: #fff; border: solid var(--tinta); border-width: 0 5px 5px 0; transform: skewY(38deg); }
+.telinha { position: relative; width: min(100%, calc(var(--alt) * 1.05)); aspect-ratio: 16 / 9; overflow: hidden; border: 6px solid var(--tinta); border-radius: 26px; background: var(--grama-clara); }
+.telinha > div { position: absolute; inset: 0; }
+.telinha img { width: 100%; height: 100%; object-fit: cover; }
+.telinha .depois { clip-path: inset(0 0 0 var(--corte, 50%)); }
+.telinha i { position: absolute; inset: 0 auto 0 var(--corte, 50%); width: 6px; margin-left: -3px; background: var(--tinta); }
+.telinha span { position: absolute; top: 5%; padding: .15em .7em .2em; border: 3px solid var(--tinta); border-radius: 12px; font-size: clamp(.95rem, .7rem + .7vw, 1.35rem); }
+.antes span { left: 3%; background: var(--creme); }
+.depois span { right: 3%; background: var(--goleiro-azul); }
+.condutor { display: none; }
+
+/* personagens */
+#personagens { padding: calc(var(--alt) * .07) var(--margem) calc(var(--alt) * .12); background: linear-gradient(#36a9f0, #8fd5fb); border-block: 6px solid var(--tinta); overflow: clip; }
+#personagens h2 { margin-bottom: .55em; }
+.luzia { position: relative; width: 17rem; margin-bottom: 1.5rem; }
+.voo { aspect-ratio: 520 / 320; background: url("img/luzia.webp") 0 0 / 800% 100% no-repeat; }
+.luzia p { position: relative; width: max-content; margin: .3rem auto 0; padding: .3em .9em .35em; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; font-size: 1.05rem; }
+.luzia p::before { content: ""; position: absolute; left: 50%; top: -9px; width: 14px; height: 14px; translate: -50% 0; rotate: 45deg; background: #fff; border: solid var(--tinta); border-width: 3px 0 0 3px; }
+.cartas { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(.8rem, 1.6vw, 1.6rem); max-width: 92rem; margin-inline: auto; }
+.carta { position: relative; overflow: hidden; border: 5px solid var(--tinta); border-radius: 26px; background: var(--cor); isolation: isolate; }
+.carta::before { content: ""; position: absolute; z-index: -1; inset: 58% 0 0; background: var(--gramado); border-top: 4px solid var(--tinta); }
+.carta h3 { padding: .5em .5em 0; font-size: clamp(1.35rem, 1rem + 1.2vw, 2.3rem); line-height: 1; text-align: center; color: #fff; -webkit-text-stroke: var(--traco); paint-order: stroke fill; }
+.carta .boneco { height: min(calc(var(--alt) * .4), 27vw); margin-inline: auto; }
+.movs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding: 0 .7rem .8rem; }
+.movs button { min-height: 2.9rem; padding: 0 .2rem; border: 3px solid var(--tinta); border-radius: 12px; background: var(--creme); color: var(--tinta); font: 700 clamp(.85rem, .7rem + .4vw, 1.1rem)/1 var(--fonte); cursor: pointer; }
+.movs button:hover { background: #fff; }
+.movs button[aria-pressed=true] { background: var(--goleiro-azul); }
+
+/* gol: o campo do jogo, com a câmera andando */
+#gol .palco { height: var(--alt); background: #4aa3d8; }
+.mundo { position: absolute; left: 0; top: 0; width: 2260px; height: 670px; transform-origin: 0 0; }
+.mundo > * { position: absolute; left: 0; top: 0; }
+.rede { z-index: 2; left: 1904px; top: 264px; }
+.redonda { z-index: 1; }
+.jogador { width: 0; height: 0; }
+.jogador .boneco { position: absolute; left: -66px; top: -121.5px; height: 132px; transform-origin: 66px 50%; }
+.jogador b, .cachorro b { position: absolute; left: 0; translate: -50% 0; bottom: 104px; font-size: 19px; line-height: 1; white-space: nowrap; color: #bcd3ff; -webkit-text-stroke: 5px var(--tinta); paint-order: stroke fill; }
+#g-guilherme b, #g-paulo b { color: #ffc4c4; }
+.cachorro { left: 1480px; top: 100px; width: 78px; height: 78px; background: url("img/bolinha.webp") 0 0 / 800% 100% no-repeat; }
+.cachorro b { left: 50%; bottom: 76px; font-size: 16px; color: #fff; }
+.placar { position: absolute; z-index: 5; top: 2.5%; left: 50%; width: clamp(9rem, 17vw, 15rem); translate: -50% 0; }
+.placar img { width: 100%; height: auto; }
+.placar span { position: absolute; top: 18%; left: 12%; width: 32%; text-align: center; font-size: clamp(1.7rem, 3.2vw, 2.8rem); line-height: 1; color: var(--azul); }
+.placar span:last-child { left: auto; right: 12%; color: var(--vermelho); }
+#gol .fala { position: absolute; z-index: 6; left: var(--margem); right: var(--margem); bottom: calc(var(--alt) * .07); text-align: center; }
+#gol .fala-2 { font-size: clamp(4.5rem, 1.5rem + 13vw, 14rem); }
+html:not(.anim) #gol .fala-1 { bottom: auto; }
+
+/* jeitos de jogar */
+#jogo { padding: calc(var(--alt) * .12) var(--margem); background: var(--gramado); border-block: 6px solid var(--tinta); text-align: center; }
+#jogo h2 { margin-bottom: .6em; }
+.fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1rem, 2vw, 2rem); max-width: 96rem; margin: 0 auto 3rem; }
+.fotos figure { min-width: 0; border: 5px solid var(--tinta); border-radius: 26px; overflow: hidden; background: var(--creme); }
+.fotos img { width: 100%; height: auto; border-bottom: 5px solid var(--tinta); }
+.fotos figcaption { padding: .4em 0 .5em; font-size: clamp(1.4rem, 1rem + 1vw, 2.1rem); line-height: 1; }
+
+/* final */
+#final { min-height: max(var(--alt), 40rem); overflow: clip; isolation: isolate; }
+#final .estadio, #final .chao { z-index: -1; }
+.chamado { padding: calc(var(--alt) * .13) var(--margem) 0; text-align: center; }
+.chamado h2 { max-width: 14ch; margin: 0 auto .6em; }
+.turma { position: absolute; left: 50%; bottom: calc(var(--alt) * .03); translate: -50% 0; display: flex; align-items: flex-end; }
+.turma .boneco { height: min(calc(var(--alt) * .42), 19vw); margin-inline: min(-2.2vw, -.6rem); }
+.turma .boneco:nth-child(n + 4) { scale: -1 1; }
+
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2.5rem; padding: 1.8rem var(--margem) calc(1.8rem + env(safe-area-inset-bottom)); border-top: 6px solid var(--tinta); }
+footer a { color: var(--creme); text-underline-offset: .3em; text-decoration-color: rgb(255 247 232 / .4); padding: .4rem 0; }
+footer a:hover { color: var(--goleiro-azul); }
+
+/* com animação: cada cena fica presa na tela enquanto a rolagem conta a história */
+.anim .palco { position: sticky; top: 0; height: var(--alt); }
+.anim #abertura { height: calc(var(--alt) * 3.6); }
+.anim #pedidos { height: calc(var(--alt) * 7.5); }
+.anim #gol { height: calc(var(--alt) * 4.5); }
+.anim .meio { position: absolute; inset: 0; padding: 0; display: block; visibility: hidden; }
+.anim .circulo { display: block; position: absolute; left: 50%; top: 66%; width: min(70vw, calc(var(--alt) * .72)); aspect-ratio: 110 / 60; translate: -50% -50%; border: .6vmin solid var(--linha); border-radius: 50%; }
+.anim .circulo::before { content: ""; position: absolute; left: 50%; top: -100vh; height: 200vh; border-left: .6vmin solid var(--linha); translate: -50% 0; }
+.anim .meio .fala { position: absolute; left: var(--margem); right: var(--margem); top: calc(var(--alt) * .2); }
+.anim .trilho { display: flex; width: max-content; height: 100%; will-change: transform; }
+.anim .pedido { width: 100vw; height: 100%; padding-block: calc(var(--alt) * .05) calc(var(--alt) * .24); grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); align-items: center; gap: 4vw; }
+.anim .pedido.titulo { grid-template-columns: 1fr; }
+.anim .condutor { display: block; position: absolute; z-index: 3; left: 9vw; bottom: calc(var(--alt) * .01); height: calc(var(--alt) * .27); }
+.condutor img { position: absolute; left: 60%; bottom: 7%; width: 20%; height: auto; }
+.anim .luzia { position: absolute; left: 0; top: calc(var(--alt) * .04); margin: 0; }
+.anim #personagens { padding-top: calc(17rem + var(--alt) * .06); }
+
+@media (max-aspect-ratio: 1 / 1) {
+  .capa { top: calc(var(--alt) * .09); translate: none; }
+  .capa h1 { font-size: 23vw; }
+  .capa p { font-size: 1.05rem; }
+  .craque { right: -14vw; height: calc(var(--alt) * .56); }
+  .bola { width: calc(var(--alt) * .105); }
+  .estadio { background-size: auto 100%; }
+  .anim .pedido { grid-template-columns: 1fr; align-content: center; gap: 2.6rem; padding-block: 4.8rem calc(var(--alt) * .24); }
+  .telinha { width: 100%; }
+  .condutor img { width: 19%; }
+  .cartas { grid-template-columns: 1fr 1fr; }
+  .carta { border-width: 4px; border-radius: 20px; }
+  .carta .boneco { height: 38vw; margin-left: 50%; translate: -48% 0; }
+  .movs { grid-template-columns: 1fr 1fr; padding: 0 .5rem .6rem; }
+  .fotos { grid-template-columns: 1fr; }
+  .turma { flex-wrap: wrap; justify-content: center; width: 100vw; bottom: calc(var(--alt) * .01); }
+  .turma .boneco { height: min(31vw, calc(var(--alt) * .17)); margin: 0 -1vw -2vw; }
+}
+@media (max-height: 520px) {
+  .capa h1 { font-size: 26vh; }
+  .capa p { margin: .5rem 0 .8rem; font-size: 1rem; }
+  h2, .fala { font-size: 2.3rem; }
+  .carta .boneco { height: 20vw; }
+}
+
+/* sem animação: a abertura vira uma tela parada e as falas vêm logo abaixo */
+html:not(.anim) #abertura .estadio { bottom: auto; height: calc(var(--alt) * .82); }
+html:not(.anim) #abertura .chao { top: calc(var(--alt) * .78); }
+html:not(.anim) .craque { top: calc(var(--alt) * .065); bottom: auto; }
+html:not(.anim) .bola { left: auto; right: 7vw; top: calc(var(--alt) * .73); }
+html:not(.anim) .capa { top: calc(var(--alt) * .5); }
+html:not(.anim) #abertura .palco { padding-top: var(--alt); }
+html:not(.anim) #gol .fala-1 { top: calc(var(--alt) * .16); font-size: clamp(1.5rem, 1rem + 1.6vw, 2.4rem); }
+@media (max-aspect-ratio: 1 / 1) {
+  html:not(.anim) .capa { top: calc(var(--alt) * .09); }
+  html:not(.anim) .craque { top: calc(var(--alt) * .425); }
+  html:not(.anim) .bola { top: calc(var(--alt) * .82); }
+}

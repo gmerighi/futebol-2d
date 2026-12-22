@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Futebol</title>
+<meta name="description" content="Meu filho pediu um jogo de futebol.">
+<meta name="theme-color" content="#143024">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Futebol">
+<meta property="og:description" content="Meu filho pediu um jogo de futebol.">
+<meta property="og:url" content="https://futebol.glamos.online/">
+<meta property="og:image" content="https://futebol.glamos.online/img/compartilhar.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://futebol.glamos.online/">
+<!-- imagens, fonte e som do jogo vêm de jogar/: no servidor é a pasta do jogo; aqui, um atalho para a raiz do projeto -->
+<link rel="icon" href="jogar/design/ancoras/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="jogar/design/ancoras/icone-180.png">
+<link rel="preload" as="image" href="jogar/design/ancoras/arquibancada.jpg">
+<link rel="preload" as="image" href="img/miguel.webp">
+<link rel="stylesheet" href="estilo.css">
+<script src="inicio.js"></script>
+</head>
+<body>
+<canvas id="confete" aria-hidden="true"></canvas>
+
+<button class="som" type="button" aria-pressed="false" aria-label="Som da torcida" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path class="caixa" d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="onda" d="M15 9.200a4 4 0 0 1 0 5.600M17.600 6.600a7.600 7.600 0 0 1 0 10.800"/><path class="mudo" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg>
+</button>
+
+<main>
+  <section id="abertura">
+    <div class="palco">
+      <div class="estadio"></div>
+      <div class="chao"></div>
+      <div class="craque">
+        <div class="boneco" data-quem="miguel" role="img" aria-label="Miguel, de camisa azul, com a bola no pé"></div>
+      </div>
+      <div class="meio">
+        <i class="circulo"></i>
+        <p class="fala fala-1">Eu não sabia fazer.</p>
+        <p class="fala fala-2">Então chamei duas IAs.</p>
+      </div>
+      <img class="bola" src="jogar/design/ancoras/bola.png" width="256" height="256" alt="">
+      <header class="capa">
+        <h1>Futebol</h1>
+        <p>Meu filho pediu um jogo de futebol.</p>
+        <div class="acoes">
+          <a class="botao" href="jogar/">Jogar</a>
+          <a class="botao vazado" href="https://youtube.com/shorts/-4q0x9tmlQo" target="_blank" rel="noopener">Ver o vídeo</a>
+        </div>
+      </header>
+    </div>
+  </section>
+
+  <section id="pedidos">
+    <div class="palco">
+      <ol class="trilho">
+        <li class="pedido titulo"><h2>Aí ele voltou com uma lista de reclamações.</h2></li>
+      </ol>
+      <div class="condutor" aria-hidden="true"><div class="boneco" data-quem="miguel"></div><img src="jogar/design/ancoras/bola.png" alt=""></div>
+    </div>
+  </section>
+
+  <section id="personagens">
+    <div class="luzia"><div class="voo" role="img" aria-label="Vovó Luzia voando"></div><p>Comprem minhas marmitas!</p></div>
+    <h2>Personagens</h2>
+    <div class="cartas"></div>
+  </section>
+
+  <section id="gol">
+    <div class="palco">
+      <div class="mundo">
+        <img class="campo" src="img/campo.webp" width="2260" height="670" alt="">
+        <div class="cachorro"><b>Bolinha</b></div>
+        <img class="rede" src="img/gol.webp" width="130" height="310" alt="">
+        <img class="redonda" src="jogar/design/ancoras/bola.png" width="28" height="28" alt="">
+        <div class="jogador" id="g-paulo"><div class="boneco" data-quem="paulo"></div><b>Vovô Paulo</b></div>
+        <div class="jogador" id="g-guilherme"><div class="boneco" data-quem="guilherme"></div><b>Guilherme</b></div>
+        <div class="jogador" id="g-miguel"><div class="boneco" data-quem="miguel"></div><b>Miguel</b></div>
+      </div>
+      <div class="placar" aria-hidden="true"><img src="jogar/design/ancoras/placar.png" alt=""><span>0</span><span>0</span></div>
+      <p class="fala fala-1">Agora ele joga contra mim.</p>
+      <p class="fala fala-2">E ganha.</p>
+    </div>
+  </section>
+
+  <section id="jogo">
+    <h2>Jeitos de jogar</h2>
+    <div class="fotos">
+      <figure><img src="img/modo-1x1.webp" width="1280" height="720" loading="lazy" alt="Miguel com a bola, de frente para o Guilherme e o gol"><figcaption>1 x 1</figcaption></figure>
+      <figure><img src="img/modo-2x2.webp" width="1280" height="720" loading="lazy" alt="Miguel e João contra Guilherme e o Pai do Feijão"><figcaption>2 x 2</figcaption></figure>
+      <figure><img src="img/modo-goleiro.webp" width="1280" height="720" loading="lazy" alt="Matheus pulando na bola"><figcaption>Goleiro</figcaption></figure>
+    </div>
+    <div class="acoes"><a class="botao" href="jogar/">Jogar</a></div>
+  </section>
+
+  <section id="final">
+    <div class="estadio"></div>
+    <div class="chao"></div>
+    <div class="chamado">
+      <h2>E você, o que colocaria nesse jogo?</h2>
+      <div class="acoes">
+        <a class="botao" href="https://youtube.com/shorts/UAKiLi5D96M" target="_blank" rel="noopener">Comentar</a>
+        <a class="botao vazado" href="https://github.com/gmerighi/futebol-2d" target="_blank" rel="noopener">Código no GitHub</a>
+      </div>
+    </div>
+    <div class="turma" aria-hidden="true"></div>
+  </section>
+</main>
+
+<footer>
+  <a href="https://plataforma.glamos.com.br">Plataforma</a>
+  <a href="https://glamos.com.br">Site</a>
+  <a href="https://www.instagram.com/glam_ocaradaia">Instagram</a>
+  <a href="https://github.com/gmerighi/futebol-2d">GitHub</a>
+</footer>
+
+<script src="lib/gsap.min.js"></script>
+<script src="lib/ScrollTrigger.min.js"></script>
+<script src="lib/SplitText.min.js"></script>
+<script src="jogar/som.js"></script>
+<script src="cena.js"></script>
+</body>
+</html>
