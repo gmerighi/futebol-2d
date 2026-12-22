@@ -161,6 +161,8 @@
     deslize(700, 160, t, 0.14, 0.22, 0.25);
     ruido('lowpass', 900, 0.8, t, 0.08, 0.25);
   };
+  // flash da torcida: dois cliques de câmera
+  efeitos.foto = function (t) { ruido('highpass', 3500, 0.8, t, 0.03, 0.3); ruido('highpass', 2200, 0.8, t + 0.07, 0.05, 0.25); };
   efeitos.toque = function (t) { nota(84, t, 0.05, 0.12, 0.5); nota(91, t + 0.05, 0.07, 0.12, 0.5); };
   var golAntigo = efeitos.gol;
   efeitos.gol = function (t) {

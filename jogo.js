@@ -872,6 +872,7 @@
     confete = confete.filter((c) => c.vida > 0);
     atualizarLuzia(dt);
     atualizarCamera(dt);
+    atualizarFlash(dt);
 
     if (estado.tela === "jogo") {
       estado.tempo -= dt;
@@ -1114,6 +1115,67 @@
     if (luzia.x > -40 && luzia.x < VISTA + 40) desenharFala();
   }
 
+  // torcida tirando foto: brilhos pequenos o tempo todo e, com perigo de gol, celulares para cima e um clarão que atrapalha.
+  // Um clarão por vez e com intervalo longo: tela piscando rápido é perigosa para quem tem epilepsia fotossensível
+  const FLASH = { perto: 560, aviso: 0.55, dura: 1.3, espera: 7, forca: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.3 : 0.9 };
+  const flash = { t: 0, ativo: false, espera: 4, x: 0, lado: 1, brilhos: [], prox: 0 };
+  function zerarFlash() { flash.ativo = false; flash.espera = 4; }
+  function atualizarFlash(dt) {
+    for (const b of flash.brilhos) b.vida -= dt;
+    flash.brilhos = flash.brilhos.filter((b) => b.vida > 0);
+    flash.prox -= dt;
+    if (flash.prox <= 0) {
+      flash.prox = 0.35 + Math.random() * 0.5;
+      flash.brilhos.push({ x: camera.x + Math.random() * VISTA, y: 70 + Math.random() * 85, r: 9 + Math.random() * 7, vida: 0.3 });
+    }
+    if (flash.ativo) {
+      const antes = flash.t;
+      flash.t += dt;
+      if (antes < FLASH.aviso && flash.t >= FLASH.aviso) Som.tocar("foto");
+      if (flash.t > FLASH.aviso + FLASH.dura) { flash.ativo = false; flash.espera = FLASH.espera + Math.random() * 5; }
+      return;
+    }
+    flash.espera -= dt;
+    if (flash.espera > 0 || estado.tela !== "jogo" || !bola.dono || bola.dono.papel === "goleiro") return;
+    // atacando, é no gol do rival; de goleiro, é no próprio gol
+    const direita = (eu.papel === "goleiro") !== (eu.time === "azul"), gx = direita ? CAMPO.x2 : CAMPO.x1;
+    const perigo = eu.papel === "goleiro" ? bola.dono.time !== eu.time : bola.dono === eu;
+    if (perigo && Math.abs(gx - bola.x) < FLASH.perto) Object.assign(flash, { ativo: true, t: 0, x: gx, lado: direita ? -1 : 1 });
+  }
+  function estrela(x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = i % 2 ? r * 0.22 : r; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    ctx.closePath(); ctx.fillStyle = "#ffffff"; ctx.fill();
+  }
+  // brilhos e celulares, na arquibancada
+  function desenharFotos() {
+    for (const b of flash.brilhos) estrela(b.x, b.y, b.r * Math.sin(b.vida / 0.3 * Math.PI));
+    if (!flash.ativo) return;
+    const fim = FLASH.aviso + FLASH.dura;
+    for (let i = 0; i < 7; i++) {
+      const sobe = limitar(Math.min((flash.t - i * 0.04) / 0.25, (fim - flash.t) / 0.25), 0, 1);
+      const x = flash.x + flash.lado * (i * 62 - 70), y = 182 - sobe * (58 + (i * 5 % 3) * 9);
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 60, 0, 120, 180); ctx.clip();
+      forma(() => ctx.roundRect(x - 5, y + 10, 10, 90, 5), ["#f1c27d", "#8d5524", "#e0ac69"][i % 3], 2.5);
+      forma(() => ctx.roundRect(x - 11, y - 18, 22, 36, 5), "#334155", 2.5);
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y - 9, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      const luz = flash.t - FLASH.aviso;
+      if (luz > 0 && luz < 0.5) estrela(x, y - 9, 34 * (1 - luz / 0.5));
+    }
+  }
+  // o clarão, por cima dos jogadores: acende rápido e some devagar
+  function desenharClarao() {
+    const luz = flash.t - FLASH.aviso;
+    if (!flash.ativo || luz <= 0) return;
+    const a = FLASH.forca * Math.min(1, luz / 0.1) * Math.min(1, (FLASH.dura - luz) / (FLASH.dura * 0.7));
+    if (a <= 0) return;
+    const x = flash.x + flash.lado * 130, y = 400, r = 420;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,245,${a})`); g.addColorStop(0.45, `rgba(255,255,245,${a * 0.75})`); g.addColorStop(1, "rgba(255,255,245,0)");
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
   // Bolinha: lhasa apso branco (macho) na arquibancada, com a língua de fora; pula quando sai gol
   const bolinha = { x: 1280, y: 168 };
   function desenharBolinha() {
@@ -1290,6 +1352,7 @@
     ctx.drawImage(fundo, 0, 0);
 
     // ordem de profundidade: quem está mais embaixo na tela fica na frente
+    desenharFotos();
     desenharBolinha();
     ctx.save(); ctx.translate(camera.x, 0); desenharLuzia(); ctx.restore();
 
@@ -1299,6 +1362,7 @@
     coisas.push({ y: -1, f: () => { desenharGol("esquerda"); desenharGol("direita"); } });
     coisas.sort((a, b) => a.y - b.y);
     for (const c of coisas) c.f();
+    desenharClarao();
 
     if (estado.tela === "jogo" && mira.ativa && bola.dono === eu) desenharMira();
 
@@ -1401,6 +1465,7 @@
     $("gols-azul").textContent = "0";
     $("gols-vermelho").textContent = "0";
     confete = [];
+    zerarFlash();
     escalar();
     $("partida").classList.toggle("sozinho", linha.length === 2);
     $("partida").classList.toggle("no-gol", eu.papel === "goleiro");
@@ -1488,7 +1553,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash };
 
   escolher(azul);
   escolherTamanho(2);
