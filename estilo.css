@@ -1,0 +1,34 @@
+/* Tokens do futebol. O guia e o jogo leem daqui. */
+:root {
+  --ceu: #7ec8f0;
+  --ceu-fundo: #4aa3d8;
+  --grama-clara: #3dae4a;
+  --grama-escura: #2f8f3c;
+  --linha: rgba(255, 255, 255, 0.9);
+  --trave: #f7f4ef;
+  --rede: rgba(255, 255, 255, 0.55);
+  --azul: #2563eb;
+  --azul-escuro: #1e3a8a;
+  --vermelho: #dc2626;
+  --vermelho-escuro: #7f1d1d;
+  --goleiro-azul: #f5c518;
+  --goleiro-vermelho: #1f2937;
+  --pele: #f1c27d;
+  --tinta: #1a1a1a;
+  --creme: #fff7e8;
+  --creme-press: #f3e2c4;
+  --madeira: #c4a574;
+  --toque: 64px;
+  --personagem: 96px;
+  --fonte: "Fredoka", "Trebuchet MS", "Segoe UI", sans-serif;
+  --campo-largura: 960;
+  --campo-altura: 540;
+}
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("fontes/Fredoka-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

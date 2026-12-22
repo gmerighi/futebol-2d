@@ -1,0 +1,22 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+      - id: check-json
+      - id: check-yaml
+      - id: detect-private-key
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (segredos)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --verbose
+        language: system
+        pass_filenames: false
+      - id: semgrep
+        name: semgrep (segurança do código)
+        entry: semgrep scan --config p/default --error --severity ERROR --metrics off --quiet --disable-version-check
+        language: system
+        files: \.(ts|tsx|js|jsx|py|php|sql)$

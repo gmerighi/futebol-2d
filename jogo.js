@@ -1,0 +1,1166 @@
+// Futebol 2D: laço, física, IA e desenho. O campo é maior que a tela e a câmera acompanha a bola.
+(function () {
+  "use strict";
+
+  const L = 2260, A = 670;        // tamanho do mundo
+  const ZOOM = 540 / A;           // a altura do mundo cabe inteira na tela; a largura rola
+  const VISTA = 960 / ZOOM;       // quanto da largura aparece de cada vez
+  const DURACAO = 120;            // segundos de partida
+  const CAMPO = { x1: 340, x2: 1920, y1: 205, y2: 652 };
+  const CENTRO = { x: (CAMPO.x1 + CAMPO.x2) / 2, y: (CAMPO.y1 + CAMPO.y2) / 2 };
+  const ALT_PESSOA = 96, PES = ALT_PESSOA * 300 / 320;
+  const RAIO_BOLA = 14;
+  // vão do gol como aparece na tela: altura do centro da bola desenhada entre uma trave e a outra
+  const VAO = { alto: 296, baixo: 540, ferro: 18 };
+  const FUNDO_GOL = 94;           // profundidade da rede, na proporção de um gol de verdade (7,32 m por 2,44 m)
+  const GOL = { y1: VAO.alto + RAIO_BOLA, y2: VAO.baixo + RAIO_BOLA }; // o mesmo vão com a bola no chão
+  const MEIO_GOL = (GOL.y1 + GOL.y2) / 2;
+  const AREA = { larg: 230, y1: VAO.alto - 44, y2: VAO.baixo + 44 };
+  const RECUO = AREA.larg + 70;   // distância que o adversário dá quando o goleiro está com a bola na mão
+
+  const canvas = document.getElementById("campo");
+  let ctx = canvas.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- imagens ----------
+  const nomes = {
+    azul: "azul-parado.png", vermelho: "vermelho-parado.png",
+    gAzul: "goleiro-azul-parado.png", gVermelho: "goleiro-vermelho-parado.png",
+    bola: "bola.png", grama: "grama.jpg", arquibancada: "arquibancada.jpg",
+  };
+  const img = {};
+  let faltam = Object.keys(nomes).length;
+  for (const k in nomes) {
+    const i = new Image();
+    i.onload = i.onerror = () => { faltam--; if (!faltam) prontoImagens(); };
+    i.src = "design/ancoras/" + nomes[k];
+    img[k] = i;
+  }
+  let padraoGrama = null;
+  let fundo = null; // cenário estático pré-desenhado
+
+  // ---------- estado ----------
+  const estado = {
+    tela: "inicio", // inicio | jogo | gol | fim
+    tempo: DURACAO,
+    gols: { azul: 0, vermelho: 0 },
+    pausa: 0,
+    t: 0,
+  };
+  const bola = { x: CENTRO.x, y: CENTRO.y, vx: 0, vy: 0, z: 0, vz: 0, giro: 0, dono: null, livreDe: null, livreT: 0, fora: null, foraT: 0, noGol: null };
+  function pessoa(time, papel, sprite, nome, cabelo, apelido) {
+    return { time, papel, sprite, nome, cabelo, apelido, x: 0, y: 0, vx: 0, vy: 0, dir: time === "azul" ? 1 : -1, passo: 0, roubo: 0, pensa: 0, erro: 0, alvoY: CENTRO.y };
+  }
+  const azul = pessoa("azul", "atacante", "azul", "Miguel", { tipo: "espetado", cor: "#6b3f1d" });
+  const joao = pessoa("azul", "atacante", "azul", "João", { tipo: "cacheado", cor: "#3b2314" }, "Pé de Feijão");
+  const vermelho = pessoa("vermelho", "atacante", "vermelho", "Guilherme", { tipo: "topete", cor: "#4a2c17", barba: true });
+  const tharcisio = pessoa("vermelho", "atacante", "vermelho", "Pai do Feijão", { tipo: "curto", cor: "#231a16" });
+  const gAzul = pessoa("azul", "goleiro", "gAzul", "Matheus", { tipo: "franja", cor: "#a8682a" });
+  const gVermelho = pessoa("vermelho", "goleiro", "gVermelho", "Vovô Paulo", { tipo: "curto", cor: "#d9dce1" });
+  const linha = [azul, joao, vermelho, tharcisio];
+  const todos = [...linha, gAzul, gVermelho];
+  azul.parceiro = joao; joao.parceiro = azul;
+  vermelho.parceiro = tharcisio; tharcisio.parceiro = vermelho;
+  let eu = azul; // quem a criança controla, escolhido na tela inicial
+  let confete = [];
+
+  function posicionar(saida) {
+    // na frente de cada time sai o personagem escolhido, ou o titular
+    const a = eu.time === "azul" ? eu : azul, v = eu.time === "vermelho" ? eu : vermelho;
+    a.x = CENTRO.x - 130; a.y = CENTRO.y + 10;
+    v.x = CENTRO.x + 130; v.y = CENTRO.y - 10;
+    a.parceiro.x = CENTRO.x - 330; a.parceiro.y = CENTRO.y - 120;
+    v.parceiro.x = CENTRO.x + 330; v.parceiro.y = CENTRO.y + 120;
+    for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
+    gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
+    gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
+    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.chuteT = 0; }
+    bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
+    bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null;
+    // quem sofreu o gol começa mais perto da bola
+    if (saida === "azul") a.x = CENTRO.x - 30;
+    if (saida === "vermelho") v.x = CENTRO.x + 30;
+  }
+
+  // ---------- câmera ----------
+  const camera = { x: CENTRO.x - VISTA / 2 };
+  function atualizarCamera(dt) {
+    let x = bola.x + limitar(bola.vx * 0.25, -110, 110) - VISTA / 2;
+    // quem a criança controla nunca sai da tela
+    if (estado.tela === "jogo") x = limitar(x, eu.x - VISTA + 110, eu.x - 110);
+    x = limitar(x, 0, L - VISTA);
+    camera.x += (x - camera.x) * (1 - Math.exp(-4.5 * dt));
+  }
+
+  // ---------- tamanho do canvas ----------
+  let escala = 1;
+  function redimensionar() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    escala = canvas.width / VISTA;
+  }
+  window.addEventListener("resize", redimensionar);
+
+  // ---------- esqueleto: corta cada sprite em tronco, pernas e braços ----------
+  // coordenadas no quadro de arte 256×320. piv = ponto de giro (quadril, ombro, cotovelo).
+  // enche: de que lado o buraco do braço no tronco puxa a cor (+ esquerda, - direita, 0 não enche)
+  const RIG = {
+    atacante: {
+      corte: 224,
+      pernas: [
+        { poly: [[123, 221], [143, 221], [143, 262], [162, 272], [162, 302], [123, 302]], piv: [131, 212] },
+        { poly: [[88, 221], [124, 221], [123, 266], [148, 278], [148, 302], [86, 302]], piv: [110, 212] },
+      ],
+      bracos: [
+        { poly: [[90, 104], [121, 104], [126, 146], [119, 150], [119, 178], [128, 186], [128, 215], [96, 215], [90, 190]], piv: [108, 118], enche: -3 },
+      ],
+    },
+    goleiro: {
+      corte: 224,
+      pernas: [
+        { poly: [[112, 221], [150, 221], [150, 262], [172, 272], [172, 302], [114, 302], [118, 262]], piv: [130, 212] },
+        { poly: [[66, 221], [113, 221], [110, 262], [122, 276], [122, 302], [64, 302]], piv: [100, 212] },
+      ],
+      bracos: [
+        { poly: [[140, 146], [190, 146], [190, 194], [140, 194]], piv: [134, 152], enche: 0 },
+        { poly: [[86, 146], [118, 150], [142, 152], [150, 168], [150, 200], [116, 204], [98, 190], [84, 162]], piv: [96, 150], enche: 3 },
+      ],
+    },
+  };
+
+  function tela(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function caminho(c, poly) { c.beginPath(); poly.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); }
+
+  // monta as partes só com operações de canvas (sem getImageData, que o file:// bloqueia)
+  function montarRig(fonte, def) {
+    const W = fonte.naturalWidth, H = fonte.naturalHeight;
+    const parte = (poly) => { const c = tela(W, H), x = c.getContext("2d"); x.save(); caminho(x, poly); x.clip(); x.drawImage(fonte, 0, 0); x.restore(); return c; };
+    const pernas = def.pernas.map((p) => ({ c: parte(p.poly), piv: p.piv }));
+    const bracos = def.bracos.map((b) => ({ c: parte(b.poly), piv: b.piv }));
+
+    // tronco: tudo acima do corte, sem os braços
+    const t = tela(W, H), tc = t.getContext("2d");
+    tc.drawImage(fonte, 0, 0, W, def.corte, 0, 0, W, def.corte);
+    tc.globalCompositeOperation = "destination-out";
+    for (const b of def.bracos) { caminho(tc, b.poly); tc.fill(); }
+    tc.globalCompositeOperation = "source-over";
+
+    // silhueta original, para o enchimento não vazar para fora do corpo
+    const sil = tela(W, H), sc = sil.getContext("2d");
+    sc.drawImage(fonte, 0, 0, W, def.corte, 0, 0, W, def.corte);
+
+    for (const b of def.bracos) {
+      if (!b.enche) continue;
+      // arrasta a cor vizinha para dentro do buraco, alguns pixels por passada
+      for (let i = 0; i < 16; i++) {
+        const tmp = tela(W, H), x = tmp.getContext("2d");
+        caminho(x, b.poly); x.clip();
+        x.drawImage(t, b.enche, 0);
+        x.globalCompositeOperation = "destination-in";
+        x.drawImage(sil, 0, 0);
+        tc.globalCompositeOperation = "destination-over";
+        tc.drawImage(tmp, 0, 0);
+        tc.globalCompositeOperation = "source-over";
+      }
+      // contorno novo na borda que o braço cobria
+      const cont = tela(W, H), x = cont.getContext("2d");
+      for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) x.drawImage(t, ox, oy);
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = "#1a1a1a"; x.fillRect(0, 0, W, H);
+      x.globalCompositeOperation = "destination-in";
+      caminho(x, b.poly); x.fill();
+      tc.globalCompositeOperation = "destination-over";
+      tc.drawImage(cont, 0, 0);
+      tc.globalCompositeOperation = "source-over";
+    }
+    return { tronco: t, pernas, bracos };
+  }
+  const rigs = {};
+
+  // mola amortecida: cada membro segue o ângulo-alvo com inércia (balança e passa do ponto)
+  function mola(m, alvo, dt, k = 260, c = 20) {
+    m.v += (k * (alvo - m.a) - c * m.v) * dt;
+    m.a += m.v * dt;
+  }
+
+  function animarMembros(p, dt) {
+    if (!p.m) p.m = { pernas: [{ a: 0, v: 0 }, { a: 0, v: 0 }], bracos: [{ a: 0, v: 0 }, { a: 0, v: 0 }], fase: 0, corpo: { a: 0, v: 0 } };
+    const m = p.m;
+    const vel = Math.hypot(p.vx, p.vy);
+    const amp = Math.min(1, vel / 230);
+    m.fase += dt * (4 + vel * 0.045);
+    const sw = Math.sin(m.fase) * amp;
+    p.chuteT = Math.max(0, (p.chuteT || 0) - dt);
+
+    // pernas: alternadas; perna da frente chuta
+    let pA = 0.62 * sw, pB = -0.62 * sw;
+    if (p.chuteT > 0) {
+      const f = 1 - p.chuteT / 0.32;           // 0 → 1
+      pB = f < 0.35 ? 0.7 : -1.25;             // arma para trás e solta para a frente
+      pA = 0.15;
+    }
+    mola(m.pernas[0], pA, dt);
+    mola(m.pernas[1], pB, dt, p.chuteT > 0 ? 520 : 260, 22);
+
+    // braços: contrários às pernas, um pouco atrasados pela mola
+    if (p.papel === "goleiro") {
+      const g = p.mergulho > 0;
+      const base = g ? -2.1 : -0.15 + Math.sin(estado.t * 2.2 + p.x) * 0.06;
+      mola(m.bracos[0], base + (g ? -0.2 : 0.35 * sw), dt, g ? 420 : 200, 18);
+      mola(m.bracos[1], base + (g ? 0 : -0.35 * sw), dt, g ? 420 : 200, 18);
+      // corpo estica no mergulho
+      mola(m.corpo, g ? -0.6 : 0, dt, 300, 22);
+    } else {
+      let bA = -0.75 * sw;
+      if (p.chuteT > 0) bA = 0.9;              // braço equilibra o chute
+      mola(m.bracos[0], bA, dt, 180, 14);
+      mola(m.corpo, p.chuteT > 0 ? 0.12 : amp * 0.1, dt, 200, 20);
+    }
+  }
+
+  // ---------- cenário ----------
+  function prontoImagens() {
+    redimensionar();
+    for (const k of ["azul", "vermelho", "gAzul", "gVermelho"]) {
+      if (img[k].naturalWidth) rigs[k] = montarRig(img[k], k[0] === "g" ? RIG.goleiro : RIG.atacante);
+    }
+    fundo = document.createElement("canvas");
+    fundo.width = L; fundo.height = A;
+    const f = fundo.getContext("2d");
+    // céu + arquibancada (faixa de cima)
+    f.fillStyle = "#4aa3d8"; f.fillRect(0, 0, L, A);
+    const arq = img.arquibancada;
+    if (arq.naturalWidth) {
+      // duas metades espelhadas, para a emenda não aparecer
+      const w = L / 2, h = w * arq.naturalHeight / arq.naturalWidth;
+      for (const lado of [-1, 1]) {
+        f.save(); f.translate(w, 0); f.scale(lado, 1);
+        f.drawImage(arq, 0, 0, arq.naturalWidth, arq.naturalHeight * 0.62, 0, -h * 0.1, w, h * 0.62);
+        f.restore();
+      }
+    }
+    // gramado
+    const topo = 180;
+    if (img.grama.naturalWidth) {
+      padraoGrama = f.createPattern(img.grama, "repeat");
+      f.save();
+      f.translate(0, topo);
+      f.scale(0.22, 0.22);
+      f.fillStyle = padraoGrama;
+      f.fillRect(0, 0, L / 0.22, (A - topo) / 0.22);
+      f.restore();
+    } else {
+      f.fillStyle = "#3dae4a"; f.fillRect(0, topo, L, A - topo);
+    }
+    // faixas claras/escuras
+    for (let i = 0; i * 80 < L; i++) {
+      if (i % 2) { f.fillStyle = "rgba(20,80,30,0.13)"; f.fillRect(i * 80, topo, 80, A - topo); }
+    }
+    // sombra da arquibancada no gramado
+    const g = f.createLinearGradient(0, topo, 0, topo + 26);
+    g.addColorStop(0, "rgba(0,0,0,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    f.fillStyle = g; f.fillRect(0, topo, L, 26);
+    // linhas
+    f.strokeStyle = "rgba(255,255,255,0.9)"; f.lineWidth = 4;
+    f.strokeRect(CAMPO.x1, CAMPO.y1, CAMPO.x2 - CAMPO.x1, CAMPO.y2 - CAMPO.y1);
+    f.beginPath(); f.moveTo(CENTRO.x, CAMPO.y1); f.lineTo(CENTRO.x, CAMPO.y2); f.stroke();
+    f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 110, 76, 0, 0, Math.PI * 2); f.stroke();
+    f.fillStyle = "white"; f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 5, 4, 0, 0, Math.PI * 2); f.fill();
+    f.strokeRect(CAMPO.x1, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
+    f.strokeRect(CAMPO.x2 - AREA.larg, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
+    f.beginPath(); f.ellipse(CAMPO.x1 + 150, MEIO_GOL - RAIO_BOLA, 3, 3, 0, 0, 7); f.ellipse(CAMPO.x2 - 150, MEIO_GOL - RAIO_BOLA, 3, 3, 0, 0, 7); f.fill();
+    desenhar();
+    desenharCartas();
+  }
+
+  // gol visto de cima: as duas traves na linha, o travessão entre elas e a rede reta para trás
+  function desenharGol(lado) {
+    const y1 = VAO.alto - VAO.ferro / 2, y2 = VAO.baixo + VAO.ferro / 2, f = FUNDO_GOL;
+    const teto = 36; // até aqui a rede é o teto; depois ela desce até o chão
+    ctx.save();
+    ctx.translate(lado === "direita" ? CAMPO.x2 : CAMPO.x1, 0);
+    if (lado === "esquerda") ctx.scale(-1, 1);
+    ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.fillRect(0, y1, f, y2 - y1);
+    // malha
+    ctx.beginPath();
+    for (let x = 12; x < f; x += 12) { ctx.moveTo(x, y1); ctx.lineTo(x, y2); }
+    const n = Math.round((y2 - y1) / 12);
+    for (let i = 1; i < n; i++) { const y = y1 + (y2 - y1) * i / n; ctx.moveTo(0, y); ctx.lineTo(f, y); }
+    ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(0, y1, teto, y2 - y1);
+    // armação: contorno escuro por baixo e branco por cima
+    ctx.lineCap = ctx.lineJoin = "round";
+    const barra = (larg, desenho) => {
+      for (const [cor, l] of [[TINTA, larg + 5], ["#ffffff", larg]]) {
+        ctx.beginPath(); desenho(); ctx.strokeStyle = cor; ctx.lineWidth = l; ctx.stroke();
+      }
+    };
+    barra(4, () => { ctx.moveTo(0, y1); ctx.lineTo(f, y1); ctx.lineTo(f, y2); ctx.lineTo(0, y2); });
+    barra(9, () => { ctx.moveTo(0, y1); ctx.lineTo(0, y2); });
+    for (const y of [y1, y2]) forma(() => ctx.arc(0, y, 9, 0, Math.PI * 2), "#ffffff");
+    ctx.restore();
+  }
+
+  // ---------- física ----------
+  const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function mover(p, ax, ay, vel, dt) {
+    const m = Math.hypot(ax, ay);
+    if (m > 1) { ax /= m; ay /= m; }
+    // aceleração suave
+    const k = 1 - Math.exp(-12 * dt);
+    p.vx += (ax * vel - p.vx) * k;
+    p.vy += (ay * vel - p.vy) * k;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.x = limitar(p.x, CAMPO.x1 - 20, CAMPO.x2 + 20);
+    p.y = limitar(p.y, CAMPO.y1, CAMPO.y2 + 6);
+    if (Math.abs(p.vx) > 15) p.dir = p.vx > 0 ? 1 : -1;
+    const sp = Math.hypot(p.vx, p.vy);
+    p.passo += sp * dt * 0.06;
+    if (sp < 10) p.passo = 0;
+  }
+
+  // rasteiro: chute baixo, que não sobe acima do travessão
+  function chutar(p, dx, dy, forca, rasteiro) {
+    const m = Math.hypot(dx, dy) || 1;
+    const v = 380 + 560 * forca;
+    bola.vx = dx / m * v; bola.vy = dy / m * v;
+    bola.vz = rasteiro ? 80 + 60 * forca : 120 + 260 * forca;
+    bola.dono = null; bola.livreDe = p; bola.livreT = 0.35; bola.recebe = null;
+    p.chuteT = 0.32;
+    Som.tocar("chute");
+  }
+
+  // passe: força na medida da distância até o companheiro
+  function passar(p, alvo) {
+    const dx = alvo.x + alvo.vx * 0.3 - p.x, dy = alvo.y + alvo.vy * 0.3 - p.y;
+    const m = Math.hypot(dx, dy) || 1;
+    const v = m * 1.15 + 190;
+    bola.vx = dx / m * v; bola.vy = dy / m * v; bola.vz = 70;
+    bola.dono = null; bola.livreDe = p; bola.livreT = 0.45;
+    bola.recebe = alvo; bola.recebeT = 2; // o companheiro vai buscar
+    p.chuteT = 0.32;
+    Som.tocar("chute");
+  }
+
+  // o goleiro ficou com a bola na mão: os adversários recuam até ele repor
+  function agarrar(g) {
+    bola.dono = g; bola.livreDe = null; bola.livreT = 0;
+    bola.vx = bola.vy = 0;
+    bola.reposicao = g; bola.reposicaoT = 0;
+    g.segura = 0;
+  }
+  // está perto demais do goleiro adversário que tem a bola na mão?
+  function devolveEspaco(p) {
+    const g = bola.reposicao;
+    return !!g && g.time !== p.time && Math.abs(p.x - g.x) < RECUO;
+  }
+
+  function atualizarBola(dt) {
+    if (bola.livreT > 0) { bola.livreT -= dt; if (bola.livreT <= 0) bola.livreDe = null; }
+    if (bola.recebe && ((bola.recebeT -= dt) <= 0 || bola.dono || bola.fora || bola.noGol)) bola.recebe = null;
+    // posse: a bola rola colada à frente do dono
+    if (bola.dono) {
+      const p = bola.dono;
+      const nasMaos = p.papel === "goleiro";
+      const alvoX = p.x + p.dir * (nasMaos ? 22 : 24), alvoY = p.y + (nasMaos ? 1 : 2);
+      if (nasMaos) { bola.z = 34; bola.vz = 0; }
+      const k = 1 - Math.exp(-18 * dt);
+      bola.vx = (alvoX - bola.x) / Math.max(dt, 0.001) * k;
+      bola.vy = (alvoY - bola.y) / Math.max(dt, 0.001) * k;
+    } else {
+      const atr = Math.exp(-1.15 * dt);
+      bola.vx *= atr; bola.vy *= atr;
+    }
+    const x0 = bola.x;
+    bola.x += bola.vx * dt; bola.y += bola.vy * dt;
+    bola.giro += bola.vx * dt / RAIO_BOLA;
+    // altura (só visual + passa por cima do goleiro se estiver alta)
+    bola.vz -= 900 * dt; bola.z += bola.vz * dt;
+    if (bola.z < 0) { bola.z = 0; bola.vz = Math.abs(bola.vz) > 60 ? -bola.vz * 0.45 : 0; }
+
+    // saiu pela linha de fundo: segue até parar e o goleiro daquele lado repõe
+    if (bola.fora) {
+      bola.x = limitar(bola.x, -60, L + 60);
+      bola.foraT -= dt;
+      if (bola.foraT <= 0 && estado.tela === "jogo") {
+        const g = bola.fora === "esq" ? gAzul : gVermelho;
+        bola.fora = null;
+        bola.x = g.x; bola.y = g.y; bola.vx = bola.vy = 0;
+        agarrar(g); g.mergulho = 0;
+      }
+      return;
+    }
+    // já entrou: a rede segura a bola
+    if (bola.noGol) {
+      const esq = bola.noGol === "esq", gx = esq ? CAMPO.x1 : CAMPO.x2;
+      const a = esq ? gx - FUNDO_GOL + 18 : gx + 20, b = esq ? gx - 20 : gx + FUNDO_GOL - 18;
+      if (bola.x < a || bola.x > b) { bola.x = limitar(bola.x, a, b); bola.vx *= -0.2; }
+      bola.y = limitar(bola.y, GOL.y1, GOL.y2);
+      return;
+    }
+
+    // laterais
+    if (bola.y < CAMPO.y1 + 4) { bola.y = CAMPO.y1 + 4; bola.vy = Math.abs(bola.vy) * 0.7; soltarDono(); }
+    if (bola.y > CAMPO.y2 - 2) { bola.y = CAMPO.y2 - 2; bola.vy = -Math.abs(bola.vy) * 0.7; soltarDono(); }
+
+    // linha de fundo: vale o que se vê, a bola desenhada dentro ou fora do vão da trave
+    for (const lado of ["esq", "dir"]) {
+      const gx = lado === "esq" ? CAMPO.x1 : CAMPO.x2;
+      const volta = lado === "esq" ? 1 : -1;
+      if (lado === "esq" ? bola.x >= gx : bola.x <= gx) continue;
+      const cy = bola.y - RAIO_BOLA - bola.z;
+      if (cy > VAO.alto && cy < VAO.baixo) {
+        bola.dono = null; bola.noGol = lado;
+        if (estado.tela === "jogo") marcarGol(lado === "dir" ? "azul" : "vermelho");
+      } else if (cy > VAO.alto - VAO.ferro && cy < VAO.baixo + VAO.ferro) {
+        bola.x = gx + volta * 2;
+        bola.vx = -bola.vx * 0.6; bola.vy += (Math.random() - 0.5) * 120;
+        soltarDono(); Som.tocar("trave");
+      } else if (bola.dono) {
+        // conduzindo, a linha segura a bola em campo
+        bola.x = gx + volta;
+        bola.vx = -bola.vx * 0.6;
+        soltarDono();
+      } else {
+        bola.fora = lado; bola.foraT = 0.9;
+      }
+      break;
+    }
+  }
+
+  function soltarDono() {
+    if (bola.dono) { bola.livreDe = bola.dono; bola.livreT = 0.25; bola.dono = null; }
+  }
+
+  function disputa(dt) {
+    bola.protegeT = Math.max(0, (bola.protegeT || 0) - dt);
+    if (bola.z > 40 || bola.fora || bola.noGol) return;
+    for (const p of linha) {
+      p.roubo = Math.max(0, p.roubo - dt);
+      if (bola.livreDe === p || p.roubo > 0) continue;
+      if (bola.reposicao && bola.reposicao.time !== p.time) continue; // a entrega do goleiro chega no time dele
+      const d = Math.hypot(p.x + p.dir * 14 - bola.x, p.y - bola.y);
+      if (d > 30) continue;
+      if (!bola.dono) {
+        bola.dono = p;
+      } else if (bola.dono.time !== p.time && bola.dono.papel !== "goleiro" && !bola.protegeT) {
+        // roubo: a criança rouba mais fácil que o computador
+        const chance = p === eu ? 0.7 : p.time === eu.time ? 0.25 : 0.12;
+        if (Math.random() < chance * dt * 6) {
+          const perdeu = bola.dono;
+          perdeu.roubo = 1;
+          bola.protegeT = 0.9; // quem roubou tem um instante para sair jogando
+          bola.dono = p;
+          Som.tocar("defesa");
+        } else {
+          p.roubo = 0.15;
+        }
+      }
+    }
+  }
+
+  const NIVEL = {
+    rival: { vel: 80, salto: 130, reflexo: 0.2, erro: 80 },
+    nosso: { vel: 120, salto: 210, reflexo: 0.27, erro: 60 },
+  };
+  // goleiro: lê a trajetória, sai um pouco para fechar o ângulo, mergulha e agarra tudo que encosta nele
+  function goleiro(g, dt, gx) {
+    const lado = g === gAzul ? 1 : -1;          // para onde o goleiro olha
+    const nivel = g.time !== eu.time ? NIVEL.rival : NIVEL.nosso; // o goleiro contra a criança é mais fácil
+    g.dir = lado;
+    g.mergulho = Math.max(0, (g.mergulho || 0) - dt);
+
+    // segurando a bola: espera os adversários recuarem e entrega para alguém do time
+    if (bola.dono === g) {
+      g.segura += dt;
+      mover(g, 0, 0, 0, dt);
+      const rivais = linha.filter((p) => p.time !== g.time);
+      if (g.segura > 1 && (!rivais.some(devolveEspaco) || g.segura > 3)) {
+        // o companheiro mais livre recebe
+        const folga = (p) => Math.min(...rivais.map((o) => dist(o, p)));
+        const [a, b] = linha.filter((p) => p.time === g.time);
+        passar(g, folga(a) >= folga(b) ? a : b);
+        bola.reposicaoT = 1.8; // o recuo vale até a bola chegar
+      }
+      return;
+    }
+
+    const indoPraGol = !bola.fora && (lado === 1 ? bola.vx < -60 : bola.vx > 60);
+    const distGol = Math.abs(bola.x - gx);
+    g.pensa -= dt;
+    if (g.pensa <= 0) {
+      g.pensa = 0.1;
+      let alvoY = MEIO_GOL + (bola.y - MEIO_GOL) * 0.35;
+      let saida = 0;
+      if (indoPraGol && Math.abs(bola.vx) > 1) {
+        // onde a bola cruza a linha do goleiro
+        const t = (g.x - bola.x) / bola.vx;
+        if (t > 0) alvoY = bola.y + bola.vy * t + g.erro;
+        g.tChega = t;
+      } else {
+        g.tChega = 99;
+        g.erro = (Math.random() - 0.5) * 2 * nivel.erro; // cada chute ele lê com um erro diferente
+        if (distGol < 420) {
+          alvoY = bola.y;
+          // sai do gol para fechar o ângulo quando o atacante vem com a bola
+          if (bola.dono && bola.dono.time !== g.time) saida = limitar((420 - distGol) * 0.2, 0, 70);
+        }
+      }
+      g.alvoY = limitar(alvoY + 28, GOL.y1 + 40, GOL.y2 + 4); // o meio do corpo na altura da bola
+      g.alvoX = gx + lado * saida;
+    }
+
+    if (g.mergulho > 0) {
+      // durante o mergulho o corpo vai no embalo
+      g.y += g.vy * dt; g.vy *= Math.exp(-3 * dt);
+      g.y = limitar(g.y, GOL.y1 + 40, GOL.y2 + 8);
+    } else {
+      const dy = g.alvoY - g.y;
+      mover(g, 0, limitar(dy / 18, -1, 1), nivel.vel, dt);
+      // mergulha quando a bola vai chegar logo e longe do corpo
+      if (indoPraGol && g.tChega < nivel.reflexo && Math.abs(dy) > 16) {
+        g.mergulho = 0.5;
+        g.vy = limitar(dy / 0.3, -nivel.salto, nivel.salto);
+      }
+    }
+    g.x += ((g.alvoX ?? gx) - g.x) * Math.min(1, dt * 5);
+    g.dir = lado;
+
+    // defesa: a bola desenhada encostou no goleiro, é dele
+    const cy = bola.y - RAIO_BOLA - bola.z;
+    if (bola.livreDe !== g && !bola.fora && !bola.noGol &&
+        Math.abs(bola.x - g.x) < 32 && cy > g.y - PES - 8 && cy < g.y + 6) {
+      agarrar(g);
+      Som.tocar("defesa");
+    }
+  }
+
+  // todos os de linha que a criança não controla
+  function ia(p, dt) {
+    const frente = p.time === "azul" ? 1 : -1;
+    const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
+    const par = p.parceiro;
+    const rivais = linha.filter((o) => o.time !== p.time);
+    const falta = Math.abs(gx - p.x);              // distância até a linha do gol
+    let ax = 0, ay = 0, vel = p.time !== eu.time && p !== tharcisio ? 205 : 195;
+
+    if (devolveEspaco(p)) {
+      // goleiro adversário com a bola na mão: volta para trás
+      p.comBola = 0;
+      mover(p, -frente, (p.y < CENTRO.y ? CENTRO.y - 90 - p.y : CENTRO.y + 90 - p.y) / 60, 230, dt);
+      return;
+    }
+    if (!bola.dono && bola.recebe === p) {
+      // o passe é para ele: vai ao encontro da bola
+      p.comBola = 0;
+      mover(p, (bola.x - p.x) / 40, (bola.y + bola.vy * 0.15 - p.y) / 14, 225, dt);
+      return;
+    }
+    if (bola.dono === p) {
+      p.comBola = (p.comBola || 0) + dt;
+      // conduz para o gol, desviando de quem está no caminho
+      ax = frente;
+      ay = (MEIO_GOL - p.y) / 120;
+      const perto = rivais.find((o) => Math.abs(o.y - p.y) < 40 && (o.x - p.x) * frente > 0 && Math.abs(o.x - p.x) < 110);
+      if (perto) ay += p.y > perto.y ? 1.2 : -1.2;
+      vel = 175;
+      p.pensa -= dt;
+      if (p.pensa <= 0) {
+        p.pensa = 0.4;
+        if (falta < 380 && (Math.random() < 0.45 || falta < 230)) {
+          // a maioria vai no gol, rasteira; algumas saem altas ou para fora
+          const boa = Math.random() < 0.75;
+          const mira = boa ? (Math.random() < 0.5 ? GOL.y1 + 18 + Math.random() * 40 : GOL.y2 - 18 - Math.random() * 40) : GOL.y1 - 40 + Math.random() * (GOL.y2 - GOL.y1 + 80);
+          chutar(p, gx - p.x, mira - p.y, 0.45 + Math.random() * 0.4, boa);
+          return;
+        }
+        // passa quando está marcado; o companheiro da criança devolve logo a bola para ela
+        const livre = !rivais.some((o) => dist(o, par) < 55);
+        const marcado = rivais.some((o) => dist(o, p) < 75);
+        const quer = par === eu ? (marcado || p.comBola > 0.9) : (marcado && (par.x - p.x) * frente > -60);
+        if (livre && quer && dist(p, par) > 90 && dist(p, par) < 620 && Math.random() < 0.7) { passar(p, par); return; }
+      }
+    } else {
+      p.comBola = 0;
+      const nossa = bola.dono ? bola.dono.time === p.time : !!bola.reposicao && bola.reposicao.time === p.time;
+      const espera = bola.reposicao && bola.reposicao.time !== p.time; // não corta a reposição
+      if (bola.dono?.papel !== "goleiro" && !espera && !bola.fora && !(bola.dono && nossa) && dist(p, bola) <= dist(par, bola)) {
+        // o mais perto do time vai na bola, prevendo um pouco o movimento dela
+        ax = bola.x + bola.vx * 0.25 - frente * 18 - p.x;
+        ay = bola.y + bola.vy * 0.25 - p.y;
+        if (bola.dono) vel -= 15;
+      } else {
+        // o outro abre do lado oposto: na frente se a bola é nossa, atrás se não é
+        const x = limitar(bola.x + frente * (espera ? -RECUO - 60 : nossa ? 230 : -210), CAMPO.x1 + 120, CAMPO.x2 - 120);
+        const y = par.y < CENTRO.y ? CENTRO.y + 115 : CENTRO.y - 105;
+        ax = (x - p.x) / 40; ay = (y - p.y) / 40;
+        vel = 180;
+      }
+    }
+    mover(p, ax, ay, vel, dt);
+    // perto da bola, vira de frente para ela
+    if (bola.dono !== p && dist(p, bola) < 44 && Math.abs(bola.x - p.x) > 4) p.dir = bola.x > p.x ? 1 : -1;
+  }
+
+  // os bonecos controlados pelo computador não ficam em cima do companheiro
+  function separar(p, dt) {
+    const o = p.parceiro, d = dist(p, o);
+    if (d > 44) return;
+    p.y = limitar(p.y + (p.y >= o.y ? 1 : -1) * 90 * dt, CAMPO.y1, CAMPO.y2 + 6);
+  }
+
+  // mira do chute: aparece perto do gol, com a bola no pé e de frente para ele.
+  // Correndo, acompanha a direção; segurando o chute, cima e baixo movem a mira, inclusive para fora.
+  const mira = { ativa: false, y: MEIO_GOL };
+  const ALCANCE_MIRA = 760;
+  function atualizarMira(e, frente, dt) {
+    const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
+    const antes = mira.ativa;
+    mira.ativa = bola.dono === eu && Math.abs(gx - bola.x) < ALCANCE_MIRA && eu.dir === frente && e.x * frente > -0.3;
+    if (!mira.ativa) return;
+    if (antes && Controles.carregando()) {
+      mira.y = limitar(mira.y + e.y * 270 * dt, GOL.y1 - 50, GOL.y2 + 50);
+      return;
+    }
+    const alvo = Math.abs(e.y) > 0.25 ? (e.y < 0 ? GOL.y1 + 20 : GOL.y2 - 16) : limitar(bola.y, GOL.y1 + 16, GOL.y2 - 12);
+    mira.y = antes ? mira.y + (alvo - mira.y) * (1 - Math.exp(-12 * dt)) : alvo;
+  }
+  function desenharMira() {
+    const x = eu.time === "azul" ? CAMPO.x2 : CAMPO.x1, y = mira.y - RAIO_BOLA;
+    const dentro = y > VAO.alto && y < VAO.baixo;
+    const cor = dentro ? "#f5c518" : "#ffffff";
+    ctx.save();
+    ctx.globalAlpha = dentro ? 1 : 0.7;
+    ctx.lineCap = "round";
+    ctx.setLineDash([2, 14]); ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath(); ctx.moveTo(bola.x, bola.y - RAIO_BOLA); ctx.lineTo(x, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.translate(x, y);
+    for (const [c, l] of [[TINTA, 9], [cor, 4.5]]) {
+      ctx.strokeStyle = c; ctx.lineWidth = l;
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(a * 11, b * 11); ctx.lineTo(a * 25, b * 25); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function jogador(dt) {
+    const e = Controles.eixo();
+    const frente = eu.time === "azul" ? 1 : -1;
+    if (devolveEspaco(eu)) { // na bola do goleiro não se mexe: volta para trás
+      mover(eu, -frente, e.y * 0.6, 240, dt);
+      Controles.pegarChute(); Controles.pegarPasse();
+      mira.ativa = false;
+      return;
+    }
+    // mirando, cima e baixo vão para a mira e o boneco quase não sai do lugar
+    mover(eu, e.x, mira.ativa && Controles.carregando() ? e.y * 0.2 : e.y, 240, dt);
+    const forca = Controles.pegarChute(), passe = Controles.pegarPasse();
+    if (forca === null) atualizarMira(e, frente, dt); // no chute vale a mira que estava na tela
+    if (forca !== null || passe) {
+      const perto = !bola.fora && (bola.dono === eu || (!(bola.dono && bola.dono.papel === "goleiro") && dist(eu, bola) < 44 && bola.z < 30));
+      if (perto && passe) {
+        passar(eu, eu.parceiro);
+      } else if (perto) {
+        let dx = e.x, dy = e.y;
+        if (Math.hypot(dx, dy) < 0.2) { dx = eu.dir; dy = 0; }
+        // com a mira na tela a bola vai nela; sem mira, vai na direção apontada
+        const comMira = mira.ativa && bola.dono === eu;
+        if (comMira) { dx = (frente === 1 ? CAMPO.x2 : CAMPO.x1) - bola.x; dy = mira.y - bola.y; }
+        mira.ativa = false;
+        chutar(eu, dx, dy, forca, comMira);
+      }
+    }
+  }
+
+  function marcarGol(time) {
+    estado.gols[time]++;
+    estado.tela = "gol";
+    estado.pausa = 1.6;
+    estado.ultimoGol = time;
+    $("gols-azul").textContent = estado.gols.azul;
+    $("gols-vermelho").textContent = estado.gols.vermelho;
+    Som.tocar("gol");
+    const gx = time === "azul" ? CAMPO.x2 : CAMPO.x1;
+    const cores = ["#f5c518", "#ffffff", "#2563eb", "#dc2626", "#3dae4a"];
+    for (let i = 0; i < 90; i++) {
+      confete.push({
+        x: gx + (Math.random() - 0.5) * 80, y: CENTRO.y - 60,
+        vx: (Math.random() - 0.5) * 520, vy: -200 - Math.random() * 380,
+        r: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
+        c: cores[i % cores.length], vida: 1.6 + Math.random(),
+      });
+    }
+  }
+
+  // ---------- laço ----------
+  let ultimo = 0;
+  function quadro(ts) {
+    const dt = Math.min(0.033, (ts - ultimo) / 1000 || 0);
+    ultimo = ts;
+    if (!pausadoRetrato()) atualizar(dt);
+    desenhar();
+    requestAnimationFrame(quadro);
+  }
+
+  function atualizar(dt) {
+    estado.t += dt;
+    for (const p of todos) animarMembros(p, dt);
+    for (const c of confete) {
+      c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.99; c.r += c.vr * dt; c.vida -= dt;
+    }
+    confete = confete.filter((c) => c.vida > 0);
+    atualizarLuzia(dt);
+    atualizarCamera(dt);
+
+    if (estado.tela === "jogo") {
+      estado.tempo -= dt;
+      jogador(dt);
+      for (const p of linha) if (p !== eu) { ia(p, dt); separar(p, dt); }
+      goleiro(gAzul, dt, CAMPO.x1 + 44);
+      goleiro(gVermelho, dt, CAMPO.x2 - 44);
+      disputa(dt);
+      if (bola.reposicao && bola.dono !== bola.reposicao) {
+        bola.reposicaoT -= dt;
+        if (bola.dono || bola.reposicaoT <= 0) bola.reposicao = null;
+      }
+      atualizarBola(dt);
+      if (estado.tempo <= 0) terminar();
+    } else if (estado.tela === "gol") {
+      atualizarBola(dt);
+      for (const p of todos) mover(p, 0, 0, 0, dt);
+      estado.pausa -= dt;
+      if (estado.pausa <= 0) {
+        if (estado.tempo <= 0) { terminar(); return; }
+        posicionar(estado.ultimoGol === "azul" ? "vermelho" : "azul");
+        estado.tela = "jogo";
+        Som.tocar("apito");
+      }
+    } else if (estado.tela === "inicio" || estado.tela === "fim") {
+      // os goleiros se mexem devagar no fundo
+      gAzul.y = MEIO_GOL + 28 + Math.sin(estado.t * 0.8) * 30;
+      gVermelho.y = MEIO_GOL + 28 + Math.sin(estado.t * 0.7 + 1) * 30;
+    }
+  }
+
+
+  // ---------- personagens da arquibancada e do céu ----------
+  const TINTA = "#1a1a1a";
+  function rotulo(texto, x, y, cor, tam = 16) {
+    ctx.font = '700 ' + tam + 'px "Fredoka", "Trebuchet MS", sans-serif';
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = TINTA;
+    ctx.strokeText(texto, x, y);
+    ctx.fillStyle = cor; ctx.fillText(texto, x, y);
+  }
+  function forma(desenho, cor, linha = 3) {
+    ctx.beginPath(); desenho();
+    if (cor) { ctx.fillStyle = cor; ctx.fill(); }
+    ctx.lineWidth = linha; ctx.strokeStyle = TINTA; ctx.stroke();
+  }
+
+  // Vovó Luzia (posição na tela, não no campo): atravessa o céu montada num cigarro gigante, deixando fumaça
+  const luzia = { x: -140, y: 70, dir: 1, espera: 2, fumaca: [] };
+  function atualizarLuzia(dt) {
+    for (const f of luzia.fumaca) { f.x += f.vx * dt; f.y += f.vy * dt; f.r += 10 * dt; f.vida -= dt; }
+    luzia.fumaca = luzia.fumaca.filter((f) => f.vida > 0);
+    if (luzia.espera > 0) { luzia.espera -= dt; return; }
+    luzia.x += luzia.dir * 95 * dt;
+    luzia.y = 96 + Math.sin(estado.t * 1.7) * 12;
+    // fumacinha sai da brasa, atrás
+    luzia.acum = (luzia.acum || 0) + dt;
+    while (luzia.acum > 0.07) {
+      luzia.acum -= 0.07;
+      luzia.fumaca.push({ x: luzia.x - luzia.dir * 66, y: luzia.y + 8, vx: -luzia.dir * 20 + (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 10, r: 5, vida: 1.6 });
+    }
+    if (luzia.x > VISTA + 160 || luzia.x < -160) {
+      luzia.dir *= -1;
+      luzia.espera = 5 + Math.random() * 6;
+    }
+  }
+  const FALA_LUZIA = "Comprem minhas marmitas!";
+  // balão embaixo dela, para o placar não cobrir; não sai da tela enquanto ela aparece
+  function desenharFala() {
+    const w = 226, h = 32, topo = 136;
+    const x = limitar(luzia.x, w / 2 + 8, VISTA - w / 2 - 8);
+    const bico = limitar(luzia.x, x - w / 2 + 22, x + w / 2 - 22);
+    forma(() => {
+      ctx.roundRect(x - w / 2, topo, w, h, 14);
+    }, "#ffffff");
+    forma(() => { ctx.moveTo(bico - 9, topo + 1); ctx.lineTo(bico, topo - 11); ctx.lineTo(bico + 9, topo + 1); }, "#ffffff");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(bico - 8, topo, 16, 4);
+    ctx.font = '700 16px "Fredoka", "Trebuchet MS", sans-serif';
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = TINTA;
+    ctx.fillText(FALA_LUZIA, x, topo + h / 2 + 1);
+  }
+  function desenharLuzia() {
+    for (const f of luzia.fumaca) {
+      ctx.globalAlpha = Math.max(0, f.vida / 1.6) * 0.7;
+      ctx.fillStyle = "#e9e9ee";
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (luzia.x < -150 || luzia.x > VISTA + 150) return;
+    const t = estado.t;
+    ctx.save();
+    ctx.translate(luzia.x, luzia.y);
+    ctx.rotate(Math.sin(t * 1.7 + 1) * 0.06);
+    ctx.scale(luzia.dir, 1);
+    // perninhas balançando
+    for (const [px, fase] of [[-6, 0], [6, 1.4]]) {
+      const a = Math.sin(t * 5 + fase) * 0.35;
+      ctx.save(); ctx.translate(px, 4); ctx.rotate(a);
+      forma(() => ctx.rect(-3, 0, 6, 18), "#f1c27d", 2.5);
+      forma(() => ctx.ellipse(3, 20, 7, 4, 0, 0, Math.PI * 2), "#7c3aed", 2.5);
+      ctx.restore();
+    }
+    // cigarro: brasa atrás, papel branco, filtro laranja na frente
+    forma(() => ctx.roundRect(-62, -2, 124, 15, 7), "#ffffff");
+    forma(() => ctx.roundRect(34, -2, 28, 15, [0, 7, 7, 0]), "#f59e0b");
+    ctx.fillStyle = "#b45309"; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(40 + i * 6, 3 + (i % 2) * 5, 1.3, 0, 7); ctx.fill(); }
+    forma(() => ctx.roundRect(-66, -2, 9, 15, [7, 0, 0, 7]), "#9ca3af");
+    const brilho = 0.6 + Math.sin(t * 9) * 0.4;
+    ctx.fillStyle = `rgba(255,${80 + brilho * 80},40,1)`;
+    ctx.beginPath(); ctx.ellipse(-66, 5.5, 3, 6, 0, 0, Math.PI * 2); ctx.fill();
+    // vestido
+    forma(() => { ctx.moveTo(-16, 2); ctx.quadraticCurveTo(-18, -26, 0, -30); ctx.quadraticCurveTo(18, -26, 16, 2); ctx.closePath(); }, "#db2777");
+    ctx.fillStyle = "#fbcfe8"; for (const [bx, by] of [[-7, -12], [5, -18], [7, -4], [-3, -22]]) { ctx.beginPath(); ctx.arc(bx, by, 2.2, 0, 7); ctx.fill(); }
+    // xale ao vento
+    const ondula = Math.sin(t * 8) * 4;
+    forma(() => { ctx.moveTo(-10, -28); ctx.quadraticCurveTo(-26, -30 + ondula, -40, -22 - ondula); ctx.lineTo(-34, -16); ctx.quadraticCurveTo(-22, -22, -8, -20); ctx.closePath(); }, "#a78bfa", 2.5);
+    // braço segurando o cigarro
+    forma(() => { ctx.moveTo(6, -22); ctx.quadraticCurveTo(18, -12, 24, 0); }, null, 7);
+    ctx.strokeStyle = "#db2777"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(6, -22); ctx.quadraticCurveTo(18, -12, 24, 0); ctx.stroke();
+    forma(() => ctx.arc(24, 1, 4.5, 0, Math.PI * 2), "#f1c27d", 2.5);
+    // cabeça, coque e óculos
+    forma(() => ctx.arc(-11, -50, 8, 0, Math.PI * 2), "#d1d5db");
+    forma(() => ctx.arc(0, -44, 14, 0, Math.PI * 2), "#f1c27d");
+    forma(() => { ctx.arc(-1, -47, 14, Math.PI * 1.05, Math.PI * 1.95); ctx.quadraticCurveTo(4, -52, -14, -44); }, "#e5e7eb", 2.5);
+    ctx.lineWidth = 2; ctx.strokeStyle = TINTA;
+    ctx.beginPath(); ctx.arc(6, -44, 4, 0, 7); ctx.moveTo(14, -44); ctx.arc(12, -44, 2.5, 0, 7); ctx.stroke();
+    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(6.5, -44, 1.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(7, -38, 4, 0.2, Math.PI - 0.6); ctx.stroke();
+    ctx.fillStyle = "rgba(244,114,182,0.6)"; ctx.beginPath(); ctx.arc(1, -38, 3, 0, 7); ctx.fill();
+    ctx.restore();
+    rotulo("Vovó Luzia", luzia.x, luzia.y - 64, "#fbcfe8");
+    if (luzia.x > -40 && luzia.x < VISTA + 40) desenharFala();
+  }
+
+  // Bolinha: lhasa apso branco (macho) na arquibancada, com a língua de fora; pula quando sai gol
+  const bolinha = { x: 1280, y: 168 };
+  function desenharBolinha() {
+    const t = estado.t;
+    const festa = estado.tela === "gol";
+    const pulo = festa ? Math.abs(Math.sin(t * 12)) * 16 : Math.abs(Math.sin(t * 2.5)) * 2;
+    ctx.save();
+    ctx.translate(bolinha.x, bolinha.y - pulo);
+    // corpo peludo
+    forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#f7f6f0");
+    ctx.strokeStyle = "#cfcbbf"; ctx.lineWidth = 2;
+    for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 7, -20); ctx.quadraticCurveTo(i * 7 + 3, -8, i * 7, 2); ctx.stroke(); }
+    // rabinho abanando
+    const abana = Math.sin(t * (festa ? 22 : 9)) * 0.5;
+    ctx.save(); ctx.translate(22, -24); ctx.rotate(-0.6 + abana);
+    forma(() => ctx.ellipse(8, 0, 12, 7, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
+    // patinhas no parapeito
+    forma(() => ctx.ellipse(-10, 2, 7, 5, 0, 0, Math.PI * 2), "#ffffff", 2.5);
+    forma(() => ctx.ellipse(10, 2, 7, 5, 0, 0, Math.PI * 2), "#ffffff", 2.5);
+    // cabeça com franja e orelhas compridas
+    const inclina = Math.sin(t * 1.3) * 0.12;
+    ctx.translate(0, -36); ctx.rotate(inclina);
+    forma(() => ctx.ellipse(-18, 8, 8, 17, 0.25, 0, Math.PI * 2), "#e7e4da");
+    forma(() => ctx.ellipse(18, 8, 8, 17, -0.25, 0, Math.PI * 2), "#e7e4da");
+    forma(() => ctx.ellipse(0, 0, 19, 17, 0, 0, Math.PI * 2), "#fbfaf5");
+    // topete branco arrepiado
+    forma(() => { ctx.moveTo(-8, -14); ctx.quadraticCurveTo(-4, -26, 0, -16); ctx.quadraticCurveTo(4, -27, 8, -14); }, "#fbfaf5", 2);
+    // olhos e focinho
+    ctx.fillStyle = TINTA;
+    ctx.beginPath(); ctx.arc(-7, -2, 3, 0, 7); ctx.arc(7, -2, 3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-6, -3, 1, 0, 7); ctx.arc(8, -3, 1, 0, 7); ctx.fill();
+    forma(() => ctx.ellipse(0, 6, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2);
+    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.ellipse(0, 4, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    // língua de fora, balançando
+    const lingua = 7 + Math.sin(t * (festa ? 18 : 6)) * 2;
+    forma(() => ctx.ellipse(1, 10 + lingua / 2, 4, lingua / 2 + 2, Math.sin(t * 6) * 0.15, 0, Math.PI * 2), "#fb7185", 2);
+    ctx.strokeStyle = "#be123c"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1, 12); ctx.lineTo(1, 10 + lingua); ctx.stroke();
+    ctx.restore();
+    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - 60, "#ffffff");
+  }
+
+  // ---------- cabelo ----------
+  // desenhado no quadro de arte 256×320, com a cabeça olhando para a direita
+  const CABECA = { atacante: [124, 60], goleiro: [117, 61] };
+  function desenharCabelo(p) {
+    const { tipo, cor, barba } = p.cabelo;
+    ctx.save();
+    ctx.translate(...CABECA[p.papel]);
+    ctx.lineJoin = "round";
+    if (barba) {
+      forma(() => {
+        ctx.moveTo(-10, 14); ctx.quadraticCurveTo(-8, 38, 12, 46);
+        ctx.quadraticCurveTo(32, 44, 41, 26); ctx.quadraticCurveTo(34, 32, 24, 30);
+        ctx.quadraticCurveTo(8, 26, 0, 12); ctx.closePath();
+      }, cor, 4);
+    }
+    // nuca e costeleta, iguais em todos; o que muda é o contorno de cima
+    const base = (topo) => forma(() => {
+      ctx.moveTo(-30, 35); ctx.quadraticCurveTo(-52, 14, -47, -12);
+      topo();
+      ctx.quadraticCurveTo(14, -22, 0, -20); ctx.quadraticCurveTo(-1, -6, -6, 2);
+      ctx.quadraticCurveTo(-14, -10, -26, -4); ctx.quadraticCurveTo(-30, 14, -30, 35);
+      ctx.closePath();
+    }, cor, 4);
+    if (tipo === "espetado") {
+      base(() => {
+        for (const [x, y] of [[-58, -30], [-40, -34], [-42, -54], [-22, -47], [-16, -66], [-3, -50], [10, -66], [17, -47], [35, -54], [33, -34], [46, -30]]) ctx.lineTo(x, y);
+      });
+    } else if (tipo === "topete") {
+      base(() => { ctx.bezierCurveTo(-42, -52, -10, -62, 8, -58); ctx.bezierCurveTo(30, -70, 54, -52, 40, -28); });
+    } else if (tipo === "franja") {
+      base(() => { ctx.bezierCurveTo(-44, -66, 36, -72, 44, -14); });
+    } else if (tipo === "cacheado") {
+      base(() => { ctx.bezierCurveTo(-40, -50, 20, -64, 36, -28); });
+      const cachos = [[-44, 6], [-47, -12], [-40, -30], [-27, -44], [-10, -52], [8, -52], [24, -44], [34, -30]];
+      for (const [x, y] of cachos) forma(() => ctx.arc(x, y, 11, 0, Math.PI * 2), cor, 4);
+      ctx.fillStyle = cor;
+      ctx.beginPath(); ctx.ellipse(-6, -34, 34, 14, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      base(() => { ctx.bezierCurveTo(-42, -58, 24, -66, 37, -28); });
+    }
+    // brilho
+    ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(-4, -4, 38, Math.PI * 1.2, Math.PI * 1.45); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- desenho ----------
+  function desenharPessoa(p) {
+    const s = img[p.sprite];
+    if (!s.naturalWidth) return;
+    const rig = rigs[p.sprite];
+    const m = p.m;
+    const corre = Math.hypot(p.vx, p.vy) > 20;
+    let pulo = corre ? Math.abs(Math.sin(m ? m.fase : p.passo * Math.PI)) * 5 : Math.sin(estado.t * 3 + p.x) * 0.8;
+    if (p.mergulho > 0) pulo += Math.sin((1 - p.mergulho / 0.5) * Math.PI) * 10;
+    // sombra
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(12, 24 - pulo * 0.4), 7, 0, 0, Math.PI * 2); ctx.fill();
+    if (p === eu && estado.tela !== "inicio") { // marca quem a criança controla
+      ctx.strokeStyle = "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 25, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(p.x, p.y - pulo);
+    ctx.scale(p.dir, 1);
+    const k = ALT_PESSOA / 320;
+    ctx.scale(k, k);
+    ctx.translate(-128, -300);                  // pés do quadro de arte na origem
+    // corpo inclina a partir dos pés
+    const inc = m ? m.corpo.a : 0;
+    ctx.translate(128, 300); ctx.rotate(inc); ctx.translate(-128, -300);
+    if (!rig || !m) {
+      ctx.drawImage(s, 0, 0);
+      desenharCabelo(p);
+    } else {
+      const membro = (c, piv, a) => {
+        ctx.save(); ctx.translate(piv[0], piv[1]); ctx.rotate(a); ctx.translate(-piv[0], -piv[1]);
+        ctx.drawImage(c, 0, 0); ctx.restore();
+      };
+      membro(rig.pernas[0].c, rig.pernas[0].piv, m.pernas[0].a);
+      membro(rig.pernas[1].c, rig.pernas[1].piv, m.pernas[1].a);
+      ctx.drawImage(rig.tronco, 0, 0);
+      desenharCabelo(p);
+      rig.bracos.forEach((b, i) => membro(b.c, b.piv, m.bracos[i].a));
+    }
+    ctx.restore();
+    // nome de cada jogador acima da cabeça
+    if (estado.tela !== "inicio") {
+      const y = p.y - PES - 14 - pulo;
+      const cor = p.time === "azul" ? "#bcd3ff" : "#ffc4c4";
+      if (p.apelido) rotulo(p.apelido, p.x, y, cor, 15);
+      rotulo(p.nome, p.x, y - (p.apelido ? 16 : 0), cor, 19);
+    }
+  }
+
+  function desenharBola() {
+    const s = img.bola;
+    const sc = 1 + bola.z / 400;
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(bola.x, bola.y + 2, RAIO_BOLA * (1 - bola.z / 300), 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(bola.x, bola.y - RAIO_BOLA - bola.z);
+    ctx.rotate(bola.giro);
+    const d = RAIO_BOLA * 2 * sc;
+    if (s.naturalWidth) ctx.drawImage(s, -d / 2, -d / 2, d, d);
+    ctx.restore();
+  }
+
+  function desenhar() {
+    if (!fundo) return;
+    ctx.setTransform(escala, 0, 0, escala, 0, 0);
+    ctx.translate(-camera.x, 0);
+    ctx.drawImage(fundo, 0, 0);
+
+    // ordem de profundidade: quem está mais embaixo na tela fica na frente
+    desenharBolinha();
+    ctx.save(); ctx.translate(camera.x, 0); desenharLuzia(); ctx.restore();
+
+    const coisas = todos.map((p) => ({ y: p.y, f: () => desenharPessoa(p) }));
+    // o gol fica embaixo dos jogadores; a bola que entrou fica embaixo da rede
+    coisas.push({ y: bola.noGol ? -2 : bola.y + 1, f: desenharBola });
+    coisas.push({ y: -1, f: () => { desenharGol("esquerda"); desenharGol("direita"); } });
+    coisas.sort((a, b) => a.y - b.y);
+    for (const c of coisas) c.f();
+
+    if (estado.tela === "jogo" && mira.ativa && bola.dono === eu) desenharMira();
+
+    for (const c of confete) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
+      ctx.fillStyle = c.c; ctx.fillRect(-6, -4, 12, 8);
+      ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 1.5; ctx.strokeRect(-6, -4, 12, 8);
+      ctx.restore();
+    }
+
+    // carga do chute: anel em volta do jogador
+    if (estado.tela === "jogo" && Controles.carregando()) {
+      ctx.strokeStyle = "#fff7e8"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(eu.x, eu.y, 30, 10, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // ---------- escolha do personagem ----------
+  const escolha = $("escolha");
+  const cartas = linha.map((p) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "carta " + p.time;
+    const c = document.createElement("canvas"); c.width = 200; c.height = 220;
+    const nome = document.createElement("span"); nome.textContent = p.nome;
+    b.append(c, nome);
+    b.addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); escolher(p); });
+    escolha.append(b);
+    return { p, b, c };
+  });
+  function escolher(p) {
+    eu = p;
+    for (const k of cartas) {
+      k.b.classList.toggle("escolhida", k.p === p);
+      k.b.setAttribute("aria-pressed", String(k.p === p));
+    }
+  }
+  // usa o mesmo desenho do campo, trocando o canvas por um instante
+  function desenharCartas() {
+    const campo = ctx, tela = estado.tela;
+    estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
+    for (const { p, c } of cartas) {
+      const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy };
+      Object.assign(p, { dir: 1, m: null, vx: 0, vy: 0 });
+      ctx = c.getContext("2d");
+      ctx.setTransform(2.1, 0, 0, 2.1, 100 - p.x * 2.1, 204 - p.y * 2.1);
+      desenharPessoa(p);
+      Object.assign(p, guarda);
+    }
+    ctx = campo; estado.tela = tela;
+  }
+
+  // ---------- telas ----------
+  function mostrar(id) {
+    // a mesma escolha aparece no começo e no fim, antes do botão de jogar
+    if (id === "fim") $("de-novo").before(escolha);
+    for (const t of document.querySelectorAll(".tela")) t.classList.toggle("ativa", t.id === id);
+  }
+
+  function comecar() {
+    Som.ligar();
+    Som.tocar("toque");
+    estado.gols.azul = estado.gols.vermelho = 0;
+    estado.tempo = DURACAO;
+    $("gols-azul").textContent = "0";
+    $("gols-vermelho").textContent = "0";
+    confete = [];
+    posicionar(null);
+    Controles.zerar();
+    mostrar("partida");
+    estado.tela = "jogo";
+    // aviso de controle por toque: some no primeiro toque ou em alguns segundos
+    if (matchMedia("(pointer: coarse)").matches) {
+      const dica = $("dica");
+      dica.classList.add("visivel");
+      clearTimeout(comecar.dicaT);
+      comecar.dicaT = setTimeout(() => dica.classList.remove("visivel"), 5000);
+      $("partida").addEventListener("pointerdown", () => dica.classList.remove("visivel"), { once: true });
+    }
+    Som.tocar("apito");
+    Som.torcida(true);
+    Som.musica(true, 0.32);
+    try {
+      const el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement && matchMedia("(pointer: coarse)").matches) {
+        el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
+      }
+    } catch (e) { /* tela cheia é opcional */ }
+  }
+
+  function terminar() {
+    estado.tela = "fim";
+    Controles.zerar();
+    Som.tocar("apito-fim");
+    Som.torcida(false);
+    Som.musica(false);
+    $("fim-azul").textContent = estado.gols.azul;
+    $("fim-vermelho").textContent = estado.gols.vermelho;
+    bola.dono = null;
+    mostrar("fim");
+  }
+
+  const retrato = matchMedia("(orientation: portrait) and (pointer: coarse)");
+  function pausadoRetrato() { return retrato.matches; }
+  retrato.addEventListener("change", () => { if (retrato.matches) Controles.zerar(); });
+
+  // botão de tela cheia (some onde o navegador não deixa, como no iPhone)
+  const botaoTela = $("tela-cheia");
+  const podeTelaCheia = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (!podeTelaCheia) botaoTela.hidden = true;
+  botaoTela.addEventListener("click", () => {
+    const el = document.documentElement;
+    const aberto = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (aberto) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+        if (p && p.then) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {})).catch(() => {});
+      }
+    } catch (e) { /* tela cheia é opcional */ }
+  });
+  const marcarTela = () => botaoTela.classList.toggle("aberta", !!(document.fullscreenElement || document.webkitFullscreenElement));
+  document.addEventListener("fullscreenchange", marcarTela);
+  document.addEventListener("webkitfullscreenchange", marcarTela);
+
+  $("jogar").addEventListener("click", comecar);
+  $("de-novo").addEventListener("click", comecar);
+  document.addEventListener("keydown", (e) => {
+    const naEscolha = estado.tela === "inicio" || estado.tela === "fim";
+    if (naEscolha && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const i = linha.indexOf(eu) + (e.key === "ArrowRight" ? 1 : -1);
+      escolher(linha[(i + linha.length) % linha.length]);
+      return;
+    }
+    const focada = cartas.find((k) => k.b === document.activeElement);
+    if (naEscolha && focada && focada.p !== eu && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); escolher(focada.p); return; }
+    if ((e.key === "Enter" || e.key === " ") && (estado.tela === "inicio" || estado.tela === "fim")) { e.preventDefault(); comecar(); }
+  });
+
+  // gancho para o teste automático (só com #teste na URL)
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, linha, camera, VISTA, VAO, mira };
+
+  escolher(azul);
+  posicionar(null);
+  Controles.iniciar();
+  redimensionar();
+  requestAnimationFrame(quadro);
+})();
