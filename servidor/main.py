@@ -98,12 +98,15 @@ def endereco(p):
     return email
 
 
+def conferir_teto(con):
+    """Antes de qualquer consulta pelo e-mail: no limite, todo endereço recebe a mesma resposta."""
+    if con.execute("SELECT count(*) FROM envios WHERE em > datetime('now', '-1 day')").fetchone()[0] >= TETO:
+        raise HTTPException(503, 'Muitos pedidos hoje')
+
+
 def registrar(con, email, jogador=None):
     """Conta o envio e devolve o token do link, ou None quando a caixa já recebeu os de hoje."""
-    total, dele = con.execute("SELECT count(*), coalesce(sum(caixa = ?), 0) FROM envios WHERE em > datetime('now', '-1 day')", (caixa_de(email),)).fetchone()
-    if total >= TETO:
-        raise HTTPException(503, 'Muitos pedidos hoje')
-    if dele >= POR_PESSOA:
+    if con.execute("SELECT count(*) FROM envios WHERE caixa = ? AND em > datetime('now', '-1 day')", (caixa_de(email),)).fetchone()[0] >= POR_PESSOA:
         return None
     token = secrets.token_urlsafe(32)
     con.execute('INSERT INTO envios (caixa) VALUES (?)', (caixa_de(email),))
@@ -124,6 +127,7 @@ def inscrever(p: Novidades, depois: BackgroundTasks):
     conferir_envio()
     with closing(abrir()) as con, con:
         con.execute('BEGIN IMMEDIATE')
+        conferir_teto(con)
         ja = con.execute('SELECT 1 FROM inscritos WHERE email = ?', (email,)).fetchone()
         token = None if ja else registrar(con, email)
     if token:
@@ -142,9 +146,11 @@ def jogador(p: Jogador, depois: BackgroundTasks):
     token = None
     with closing(abrir()) as con, con:
         con.execute('BEGIN IMMEDIATE')
+        conferir_teto(con)
         if con.execute('SELECT count(*) FROM jogadores WHERE email = ? AND confirmado_em IS NOT NULL', (email,)).fetchone()[0] < POR_EMAIL:
-            novo = con.execute('INSERT INTO jogadores (email, codigo, nome, posicao, numero, pele, cabelo, cor, novidades) VALUES (?,?,?,?,?,?,?,?,?)',
-                               (email, secrets.token_urlsafe(24), nome, p.posicao, p.numero, p.pele, p.cabelo, p.cor, p.novidades)).lastrowid
+            # número sorteado: o de um cadastro apagado não volta em outro, e a aprovação vale só para quem foi visto
+            novo = con.execute('INSERT INTO jogadores (id, email, codigo, nome, posicao, numero, pele, cabelo, cor, novidades) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                               (10**8 + secrets.randbelow(9 * 10**8), email, secrets.token_urlsafe(24), nome, p.posicao, p.numero, p.pele, p.cabelo, p.cor, p.novidades)).lastrowid
             token = registrar(con, email, novo)
             if not token:
                 con.execute('DELETE FROM jogadores WHERE id = ?', (novo,))  # sem link não há como confirmar: não guarda
@@ -186,5 +192,5 @@ def cancelar(c: Chave):
 def jogadores():
     """Lista pública: só os aprovados, sem e-mail."""
     with closing(abrir()) as con:
-        r = con.execute("SELECT id, nome, posicao, numero, pele, cabelo, cor FROM jogadores WHERE situacao = 'aprovado' AND confirmado_em IS NOT NULL ORDER BY id").fetchall()
+        r = con.execute("SELECT id, nome, posicao, numero, pele, cabelo, cor FROM jogadores WHERE situacao = 'aprovado' AND confirmado_em IS NOT NULL ORDER BY confirmado_em, id").fetchall()
     return [dict(zip(('id', 'nome', 'posicao', 'numero', 'pele', 'cabelo', 'cor'), x)) for x in r]

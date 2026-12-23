@@ -55,8 +55,10 @@ assert t not in str(sql('SELECT * FROM pedidos'))
 assert chave('confirmar', 'x' * 43) == 410 and chave('confirmar', t) == 200 and chave('confirmar', t) == 410
 assert publica() == [] and not sql('SELECT * FROM inscritos')  # confirmado não é aprovado; sem a caixa marcada não entra nas novidades
 assert 'Bryan' in subprocess.run([sys.executable, 'aprovar.py'], cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True, check=True).stdout
-subprocess.run([sys.executable, 'aprovar.py', 'sim', '1'], cwd=os.path.dirname(os.path.abspath(__file__)), check=True, capture_output=True)
-assert publica() == [dict(id=1, nome='Bryan', posicao='goleiro', numero=1, pele=2, cabelo='curto', cor=1)]  # sem e-mail
+ID = sql('SELECT id FROM jogadores')[0][0]
+assert ID >= 10**8
+subprocess.run([sys.executable, 'aprovar.py', 'sim', str(ID)], cwd=os.path.dirname(os.path.abspath(__file__)), check=True, capture_output=True)
+assert publica() == [dict(id=ID, nome='Bryan', posicao='goleiro', numero=1, pele=2, cabelo='curto', cor=1)]  # sem e-mail
 assert caixa[-1][2] == 'cancelar' and chave('cancelar', caixa[-1][3]) == 200 and publica() == [] and not sql('SELECT * FROM jogadores')
 
 # com novidades: um link confirma os dois; limite de três por dia na mesma caixa, sem guardar o que passou
@@ -74,5 +76,6 @@ assert c.post('/api/inscrever', json={'email': 'tia@exemplo.com'}).status_code =
 n = len(caixa)
 assert c.post('/api/inscrever', json={'email': 'tia@exemplo.com'}).status_code == 200 and len(caixa) == n
 main.TETO = 1
-assert c.post('/api/inscrever', json={'email': 'outra@exemplo.com'}).status_code == 503 and c.get('/docs').status_code == 404
+assert c.post('/api/inscrever', json={'email': 'outra@exemplo.com'}).status_code == 503 and c.post('/api/inscrever', json={'email': 'tia@exemplo.com'}).status_code == 503 and pede() == 503  # inscrito ou não, a mesma resposta
+assert c.get('/docs').status_code == 404
 print('servidor: ok')
