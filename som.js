@@ -6,6 +6,7 @@
   var bufRuido = null;
   var torcidaNo = null;   // { ganho, fonte, lfo }
   var torcidaQuer = false;
+  var zunido = null;      // ganho do som de carga do super chute
 
   function ok() { return ctx && ctx.state !== 'closed'; }
 
@@ -75,6 +76,45 @@
     chute: function (t) {
       osc('sine', 170, 55, t, 0.14, 0.9);
       ruido('lowpass', 500, 1, t, 0.05, 0.35);
+    },
+    raio: function (t) {
+      [660, 880, 1320].forEach(function (f, i) { osc('square', f, f, t + i * 0.07, 0.12, 0.14); });
+    },
+    // sobe enquanto a força do super chute carrega; "carga-fim" corta
+    carga: function (t) {
+      var o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.Q.value = 6;
+      o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(720, t + 0.95);
+      o2.frequency.setValueAtTime(91.5, t); o2.frequency.exponentialRampToValueAtTime(1090, t + 0.95);
+      f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(4200, t + 0.95);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.95);
+      o.connect(f); o2.connect(f); f.connect(g); g.connect(master);
+      o.start(t); o2.start(t); o.stop(t + 6); o2.stop(t + 6);
+      zunido = g;
+    },
+    'carga-fim': function (t) {
+      if (!zunido) return;
+      zunido.gain.cancelScheduledValues(t);
+      zunido.gain.setTargetAtTime(0, t, 0.02);
+      zunido = null;
+    },
+    // explosão: estalo, grave que desce e o vento da bola passando
+    super: function (t) {
+      ruido('highpass', 2500, 0.7, t, 0.09, 1);
+      osc('sine', 190, 28, t, 1.1, 1.8);
+      osc('triangle', 95, 24, t, 0.8, 1.2);
+      osc('sawtooth', 1500, 60, t, 0.5, 0.35);
+      ruido('lowpass', 420, 0.8, t, 0.9, 1.5);
+      ruido('bandpass', 1500, 1.2, t + 0.12, 0.9, 0.7, 0.25);
+    },
+    // a bola leva o goleiro: pancada e um assobio de desenho animado caindo
+    pancada: function (t) {
+      ruido('highpass', 1800, 0.7, t, 0.07, 0.9);
+      osc('sine', 240, 38, t, 0.45, 1.8);
+      osc('square', 320, 60, t, 0.16, 0.4);
+      ruido('lowpass', 700, 0.8, t, 0.35, 1.2);
+      osc('triangle', 1900, 260, t + 0.1, 0.75, 0.4);
+      [1568, 2093, 1760, 2349].forEach(function (f, i) { osc('sine', f, f, t + 0.95 + i * 0.11, 0.16, 0.18); });
     },
     trave: function (t) {
       // parciais inarmônicas de metal
