@@ -186,6 +186,29 @@
   var BPM = 138, COLCHEIA = 60 / BPM / 2;
   var musica = { quer: false, ganho: null, passo: 0, prox: 0, timer: null };
 
+  // trilha gravada (Google Flow Music), repetida sem emenda: o arquivo tem 0,25 s de folga em cada ponta.
+  // A melodia sintetizada acima fica de reserva, para quando o arquivo não carrega (página aberta direto do disco)
+  var base = (document.currentScript && document.currentScript.src) || location.href;
+  var faixa = { url: new URL('musica/flash-da-torcida.mp3', base).href, inicio: 0.25, dura: 30, volume: 0.8, pedida: false, falhou: false, buf: null, fonte: null };
+  function carregarFaixa() {
+    if (faixa.pedida) return;
+    faixa.pedida = true;
+    var falhou = function () { faixa.falhou = true; if (musica.quer) aplicarMusica(volMusica); };
+    fetch(faixa.url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function (a) { return new Promise(function (sim, nao) { ctx.decodeAudioData(a, sim, nao); }); })
+      .then(function (b) { faixa.buf = b; if (musica.quer) aplicarMusica(volMusica); })
+      .catch(falhou);
+  }
+  function tocarFaixa() {
+    var s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = faixa.buf; s.loop = true;
+    s.loopStart = faixa.inicio; s.loopEnd = faixa.inicio + faixa.dura;
+    g.gain.value = faixa.volume;
+    s.connect(g); g.connect(musica.ganho);
+    s.start(ctx.currentTime + 0.02, faixa.inicio);
+    faixa.fonte = s;
+  }
+
   function agendar() {
     if (!ok() || !musica.quer) return;
     while (musica.prox < ctx.currentTime + 0.15) {
@@ -218,6 +241,12 @@
     var g = musica.ganho.gain, t = ctx.currentTime;
     g.cancelScheduledValues(t); g.setValueAtTime(Math.max(g.value, 0.0001), t);
     g.linearRampToValueAtTime(musica.quer ? vol : 0.0001, t + 0.4);
+    if (faixa.buf) {
+      if (musica.quer && !faixa.fonte) tocarFaixa();
+      if (!musica.quer && faixa.fonte) { faixa.fonte.stop(t + 0.5); faixa.fonte = null; }
+      return;
+    }
+    if (musica.quer && !faixa.falhou) return; // ainda carregando: entra assim que chegar
     if (musica.quer && !musica.timer) {
       musica.passo = 0; musica.prox = t + 0.05;
       musica.timer = setInterval(agendar, 40);
@@ -263,6 +292,7 @@
           master.gain.value = 0.5;
           master.connect(comp); comp.connect(ctx.destination);
           bufRuido = criarRuido();
+          carregarFaixa();
         }
         if (ctx.state === 'suspended') ctx.resume();
         if (torcidaQuer) aplicarTorcida();

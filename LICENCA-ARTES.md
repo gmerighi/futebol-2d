@@ -5,6 +5,7 @@ Copyright (c) 2026 Guilherme Merighi. Todos os direitos reservados.
 A licença MIT deste repositório vale só para o código. Ela **não** cobre:
 
 - as imagens em `design/ancoras/` e `landing/img/`;
+- as músicas em `musica/`;
 - os personagens, seus nomes e suas falas;
 - os textos do site em `landing/`.
 
