@@ -31,8 +31,12 @@
     }
     #jogo {
       position: relative;
-      width: min(100vw, calc(100dvh * 16 / 9));
-      aspect-ratio: 16 / 9;
+      /* de 16:9 para cima ocupa a tela toda (celular é mais comprido); a câmera mostra mais campo dos lados */
+      --u: min(1vw, 100dvh * 16 / 900); /* 1% da largura em 16:9: botões e placar não crescem com o palco */
+      --esq: env(safe-area-inset-left, 0px);
+      --dir: env(safe-area-inset-right, 0px);
+      width: min(100vw, calc(100dvh * 2.6));
+      height: min(100dvh, calc(100vw * 9 / 16));
       overflow: hidden;
       background: var(--ceu);
     }
@@ -45,7 +49,7 @@
       position: absolute;
       top: 1.2%;
       left: 50%;
-      width: 26%;
+      width: calc(26 * var(--u));
       max-width: 240px;
       transform: translateX(-50%);
       pointer-events: none;
@@ -82,9 +86,9 @@
     #dica.visivel { opacity: 1; }
     #stick {
       position: absolute;
-      left: 2.5%;
+      left: calc(var(--esq) + 2.5 * var(--u));
       bottom: 4%;
-      width: max(var(--toque), 11%);
+      width: max(var(--toque), 11 * var(--u));
       pointer-events: none;
     }
     #stick img { display: block; width: 100%; height: auto; transition: transform 0.08s; }
@@ -99,25 +103,25 @@
     }
     #chute {
       position: absolute;
-      right: 2.5%;
+      right: calc(var(--dir) + 2.5 * var(--u));
       bottom: 4%;
-      width: max(80px, 13%);
+      width: max(80px, 13 * var(--u));
       aspect-ratio: 1;
       font-size: clamp(16px, 2.6vw, 26px);
     }
     #passe {
       position: absolute;
-      right: 3.5%;
-      bottom: calc(6.5% + max(80px, 13 * min(1vw, 100dvh * 16 / 900))); /* logo acima do chute */
-      width: max(70px, 10.5%);
+      right: calc(var(--dir) + 3.5 * var(--u));
+      bottom: calc(6.5% + max(80px, 13 * var(--u))); /* logo acima do chute */
+      width: max(70px, 10.5 * var(--u));
       aspect-ratio: 1;
       font-size: clamp(15px, 2.2vw, 22px);
     }
     #drible {
       position: absolute;
-      right: 3.5%;
-      bottom: calc(9% + max(80px, 13 * min(1vw, 100dvh * 16 / 900)) + max(70px, 10.5 * min(1vw, 100dvh * 16 / 900))); /* logo acima do passe */
-      width: max(70px, 10.5%);
+      right: calc(var(--dir) + 3.5 * var(--u));
+      bottom: calc(9% + max(80px, 13 * var(--u)) + max(70px, 10.5 * var(--u))); /* logo acima do passe */
+      width: max(70px, 10.5 * var(--u));
       aspect-ratio: 1;
       font-size: clamp(15px, 2.2vw, 22px);
       transition: opacity 0.15s;
@@ -125,7 +129,7 @@
     #drible.cansado { opacity: 0.45; }
     /* 1 x 1 não tem para quem passar: o drible desce para o lugar do passe */
     .sozinho #passe, .no-gol #drible { display: none; }
-    .sozinho #drible { bottom: calc(6.5% + max(80px, 13 * min(1vw, 100dvh * 16 / 900))); }
+    .sozinho #drible { bottom: calc(6.5% + max(80px, 13 * var(--u))); }
     #passe:active, #drible:active { transform: scale(0.94); }
     #chute.apertado, #chute:active, #passe:active, #drible:active, .acao:active { background-image: url("design/ancoras/botao-press.png"); }
     #chute.apertado { transform: scale(0.94); }
@@ -167,7 +171,7 @@
     #modos .carta, #tamanhos .carta { width: clamp(140px, 22vw, 230px); font-size: clamp(20px, 3vw, 32px); }
     #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32vh, 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
-    #escolha { max-width: 96vw; padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
+    #escolha { max-width: calc(96vw - var(--esq) - var(--dir)); padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
     #escolha .carta { flex: none; }
     #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8vw, 10px); }
     #times .carta { width: clamp(52px, 8.4vw, 104px); padding: 3px 2px 4px; border-width: 3px; border-radius: 12px; font-size: clamp(12px, 1.6vw, 18px); }
@@ -181,7 +185,7 @@
     #voltar {
       position: absolute;
       top: 2%;
-      left: 1.5%;
+      left: calc(var(--esq) + 1.5 * var(--u));
       width: var(--toque);
       height: var(--toque);
       border: 0;
@@ -208,7 +212,7 @@
       position: absolute;
       z-index: 8;
       top: 2%;
-      right: 1.5%;
+      right: calc(var(--dir) + 1.5 * var(--u));
       width: var(--toque);
       height: var(--toque);
       border: 0;

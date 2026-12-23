@@ -4,7 +4,7 @@
 
   const L = 2260, A = 670;        // tamanho do mundo
   const ZOOM = 540 / A;           // a altura do mundo cabe inteira na tela; a largura rola
-  const VISTA = 960 / ZOOM;       // quanto da largura aparece de cada vez
+  let VISTA = 960 / ZOOM;         // quanto da largura aparece de cada vez: 16:9 aqui, e mais em tela comprida (redimensionar)
   const DURACAO = 120;            // segundos de partida
   const CAMPO = { x1: 340, x2: 1920, y1: 205, y2: 652 };
   const CENTRO = { x: (CAMPO.x1 + CAMPO.x2) / 2, y: (CAMPO.y1 + CAMPO.y2) / 2 };
@@ -109,17 +109,20 @@
     if (estado.tela === "jogo") x = limitar(x, eu.x - VISTA + (eu === gVermelho ? 340 : 110), eu.x - 110); // no gol da direita, folga para o botão não cobrir a trave
     // o goleiro fica no gol: se a bola vai longe, a câmera vai com ela
     if (eu.papel === "goleiro") x = limitar(x, bola.x - VISTA + 120, bola.x - 120);
-    x = limitar(x, 0, L - VISTA);
+    x = limitar(x, 0, L - VISTA + folga);
     camera.x += (x - camera.x) * (1 - Math.exp(-4.5 * dt));
   }
 
   // ---------- tamanho do canvas ----------
-  let escala = 1;
+  let escala = 1, folga = 0;      // folga: em tela comprida a câmera passa um pouco do fim do cenário, para os botões não cobrirem o gol da direita
   function redimensionar() {
     const r = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
+    if (r.width && r.height) VISTA = Math.min(L, A * r.width / r.height);
+    folga = limitar(VISTA - 960 / ZOOM, 0, 50);
+    camera.x = limitar(camera.x, 0, L - VISTA + folga);
     escala = canvas.width / VISTA;
   }
   window.addEventListener("resize", redimensionar);
@@ -1470,6 +1473,7 @@
     ctx.setTransform(escala, 0, 0, escala, 0, 0);
     ctx.translate(-camera.x, 0);
     ctx.drawImage(fundo, 0, 0);
+    if (folga) { ctx.save(); ctx.translate(2 * L, 0); ctx.scale(-1, 1); ctx.drawImage(fundo, L - folga, 0, folga, A, L - folga, 0, folga, A); ctx.restore(); } // a folga repete o fim do cenário, espelhado
 
     // ordem de profundidade: quem está mais embaixo na tela fica na frente
     desenharFotos();
@@ -1733,7 +1737,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; } };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; } };
 
   escolher(azul);
   if (location.protocol.startsWith("http")) fetch("../api/jogadores").then((r) => (r.ok ? r.json() : [])).then(receberTorcida).catch(() => {});
