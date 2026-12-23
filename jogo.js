@@ -2018,6 +2018,8 @@
   escolher(azul);
   lerCopa();
   if (location.protocol.startsWith("http")) fetch("../api/jogadores").then((r) => (r.ok ? r.json() : [])).then(receberTorcida).catch(() => {});
+  // tela de "fora do ar" guardada no aparelho (landing/fora.js)
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("../fora.js").catch(() => {});
   escolherTamanho(2);
   posicionar(null);
   Controles.iniciar();

@@ -5,3 +5,5 @@
 })();
 // sem JavaScript, ou com "reduzir movimento" ligado, a página fica parada e completa
 if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('anim');
+// tela de "fora do ar" guardada no aparelho
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('fora.js').catch(() => {});
