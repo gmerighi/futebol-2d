@@ -33,7 +33,7 @@
   // ---------- imagens ----------
   const nomes = {
     azul: "azul-parado.png", vermelho: "vermelho-parado.png",
-    gAzul: "goleiro-azul-parado.png", gVermelho: "goleiro-vermelho-parado.png", uniforme: "uniforme.png",
+    gAzul: "goleiro-azul-parado.png", gVermelho: "goleiro-vermelho-parado.png", uniforme: "uniforme.png", pele: "pele.png",
     bola: "bola.png", grama: "grama.jpg", arquibancada: "arquibancada.jpg",
   };
   const img = {};
@@ -265,10 +265,46 @@
     const escura = [...rival.cores, rival.calcao, rival.meia].find((h) => rgb(h).reduce((s, v) => s + v, 0) < 400) || "#262626";
     return claro ? { ...rival, desenho: "lisa", cores: [escura], calcao: escura, meia: escura } : { ...rival, desenho: "lisa", cores: ["#ffffff"], calcao: "#ffffff", meia: "#ffffff" };
   }
+  // ---------- jogador da torcida ----------
+  // entra no lugar do João ou do Matheus só quando é ele o escolhido; tom de pele e cor do cabelo são posições destas listas (iguais às da landing)
+  const PELES = ["#ffdcc0", "#f4b67e", "#d99a63", "#b0703f", "#7f4a28", "#4f2d1a"];
+  const CABELOS = ["#231a16", "#4a2c17", "#8a5426", "#e0b04a", "#c4501f", "#d9dce1"];
+  let convidado = null; // o jogador da torcida em campo
+  const vagaDe = (j) => j.posicao === "goleiro" ? gAzul : joao;
+  const originais = new Map([joao, gAzul].map((p) => [p, { nome: p.nome, apelido: p.apelido, cabelo: p.cabelo, figura: null, rig: null }]));
+  const aparencia = (j) => ({ nome: j.nome, apelido: undefined, cabelo: { tipo: j.cabelo, cor: CABELOS[j.cor] } });
+  // o boneco com a pele e o número dele, por cima do uniforme que estiver valendo
+  function pintarConvidado(j, base) {
+    const c = tela(256, 320), f = c.getContext("2d"), gol = j.posicao === "goleiro";
+    f.drawImage(base, 0, 0);
+    if (img.pele.naturalWidth) {
+      const k = tela(256, 320), x = k.getContext("2d"), de = gol ? 256 : 0;
+      x.fillStyle = PELES[j.pele]; x.fillRect(0, 0, 256, 320);
+      x.globalCompositeOperation = "multiply"; x.drawImage(img.pele, de, 0, 256, 320, 0, 0, 256, 320);
+      x.globalCompositeOperation = "destination-in"; x.drawImage(img.pele, de, 0, 256, 320, 0, 0, 256, 320);
+      f.drawImage(k, 0, 0);
+    }
+    f.font = "700 22px " + getComputedStyle(document.body).fontFamily; f.textAlign = "center"; f.textBaseline = "middle"; f.lineJoin = "round";
+    const [x, y, w] = gol ? [131, 130, 24] : [133, 158, 22];
+    f.lineWidth = 5; f.strokeStyle = TINTA; f.strokeText(j.numero, x, y, w); f.fillStyle = "white"; f.fillText(j.numero, x, y, w);
+    return c;
+  }
+  function vestirConvidado() {
+    const agora = vestido + "|" + (convidado ? convidado.id : "");
+    if (agora === vestirConvidado.feito) return;
+    vestirConvidado.feito = agora;
+    for (const [p, o] of originais) Object.assign(p, o);
+    if (!convidado) return;
+    const p = vagaDe(convidado);
+    Object.assign(p, aparencia(convidado));
+    p.figura = pintarConvidado(convidado, (p.papel === "atacante" && uniformes[p.time]) || img[p.sprite]);
+    p.rig = montarRig(p.figura, RIG[p.papel]);
+  }
+
   let vestido = ""; // o que os bonecos estão usando: só remonta quando muda
   function vestir() {
     const agora = modoTime ? [eu.time, meuTime.sigla, rival.sigla].join() : "";
-    if (agora === vestido) return;
+    if (agora === vestido) { vestirConvidado(); return; }
     vestido = agora;
     const outro = eu.time === "azul" ? "vermelho" : "azul";
     uniformes[eu.time] = modoTime ? pintarUniforme(meuTime) : null;
@@ -280,6 +316,7 @@
       a.textContent = (eu.time === "azul" ? meuTime : rival).sigla;
       v.textContent = (eu.time === "azul" ? rival : meuTime).sigla;
     }
+    vestirConvidado();
   }
 
   // mola amortecida: cada membro segue o ângulo-alvo com inércia (balança e passa do ponto)
@@ -1357,9 +1394,9 @@
 
   // ---------- desenho ----------
   function desenharPessoa(p) {
-    const s = (p.papel === "atacante" && (uniformeCarta || uniformes[p.time])) || img[p.sprite];
+    const s = p.figura || (p.papel === "atacante" && (uniformeCarta || uniformes[p.time])) || img[p.sprite];
     if (!s.naturalWidth && !s.width) return;
-    const rig = rigs[p.sprite];
+    const rig = p.rig || rigs[p.sprite];
     const m = p.m;
     const corre = Math.hypot(p.vx, p.vy) > 20;
     let pulo = corre ? Math.abs(Math.sin(m ? m.fase : p.passo * Math.PI)) * 5 : Math.sin(estado.t * 3 + p.x) * 0.8;
@@ -1485,13 +1522,24 @@
   }
   const modos = [["atacante", "Atacante", azul], ["goleiro", "Goleiro", gAzul]].map(([papel, texto, p]) =>
     Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = false; escolherModo(papel); irPara(papel === "atacante" ? "tamanho" : "personagem"); }), { papel }));
-  modos.push(Object.assign(carta(vermelho, "Time", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = true; escolherTamanho(2); escolher(eu); irPara("time"); }), { papel: "time", grupo: [[azul, 58, 204, 1, 1.75], [vermelho, 142, 204, -1, 1.75]] }));
+  modos.push(Object.assign(carta(vermelho, "Time", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = true; escolherTamanho(2); escolher(eu, convidado); irPara("time"); }), { papel: "time", grupo: [[azul, 58, 204, 1, 1.75], [vermelho, 142, 204, -1, 1.75]] }));
   // cada boneco do desenho da carta: quem, posição no canvas de 200×220, lado e tamanho
   const tamanhos = [
     [1, "1 x 1", [[azul, 52, 196, 1, 1.75], [vermelho, 148, 196, -1, 1.75]]],
     [2, "2 x 2", [[joao, 34, 158, 1, 1.4], [tharcisio, 166, 158, -1, 1.4], [azul, 66, 204, 1, 1.4], [vermelho, 134, 204, -1, 1.4]]],
   ].map(([n, texto, grupo]) => Object.assign(carta(grupo[0][0], texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }));
   const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); comecar(); }));
+  // os aprovados vêm do site; aberto direto do disco, ou sem resposta, o jogo segue só com a turma
+  function receberTorcida(lista) {
+    const ate = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
+    for (const j of Array.isArray(lista) ? lista : []) {
+      if (!j || typeof j.nome !== "string" || !ate(j.numero, 100) || !ate(j.pele, PELES.length) || !ate(j.cor, CABELOS.length)) continue;
+      const k = Object.assign(carta(vagaDe(j), j.nome.slice(0, 16), "azul", $("escolha"), () => { escolher(k.p, j); comecar(); }), { convidado: j });
+      cartas.push(k);
+    }
+    escolher(eu, convidado);
+    if (passoMenu === "personagem") desenharCartas(cartas);
+  }
   // uma camisa por time; a mesma grade serve para o meu time e para o adversário
   const cartasTime = TIMES.map((u) => {
     const k = Object.assign(carta(azul, u.sigla, "time", $("times"), () => { if (k.b.disabled) return; Som.tocar("toque"); marcarTime(u); irPara(passoMenu === "time" ? "rival" : "personagem"); }), { u });
@@ -1545,11 +1593,11 @@
     mostrar("inicio");
   }
   const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(passoMenu === "modo" ? "titulo" : passoMenu === "rival" ? "time" : passoMenu === "personagem" && modoTime ? "rival" : passoMenu === "personagem" && eu.papel === "atacante" ? "tamanho" : "modo"); } };
-  function escolher(p) {
-    eu = p;
+  function escolher(p, j = null) {
+    eu = p; convidado = j;
     mira.ativa = false;
     const marcar = (k, sim) => { k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); };
-    for (const k of cartas) { marcar(k, k.p === p); k.b.hidden = !modoTime && k.p.papel !== p.papel; }
+    for (const k of cartas) { marcar(k, k.p === p && (k.convidado || null) === j); k.b.hidden = !modoTime && k.p.papel !== p.papel; }
     for (const k of modos) marcar(k, k.papel === (modoTime ? "time" : p.papel));
   }
   function escolherTamanho(n) {
@@ -1558,19 +1606,19 @@
   }
   // troca o modo mantendo o personagem, se ele já for desse modo
   function escolherModo(papel) {
-    escolher(eu.papel === papel ? eu : papel === "goleiro" ? gAzul : azul);
+    if (eu.papel === papel) escolher(eu, convidado); else escolher(papel === "goleiro" ? gAzul : azul);
   }
   let uniformeCarta = null; // no modo time, a escolha do personagem mostra todos com a camisa do meu time
   // usa o mesmo desenho do campo, trocando o canvas por um instante
   function desenharCartas(quais = [...modos, ...tamanhos, ...cartas]) {
     const campo = ctx, tela = estado.tela;
     estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
-    for (const { p: um, c, grupo } of quais) {
+    for (const { p: um, c, grupo, convidado: j } of quais) {
       ctx = c.getContext("2d");
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
       for (const [p, x, y, dir, k] of grupo || [[um, 100, 204, 1, NATAL ? 1.8 : 2.1]]) {
-        const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy };
-        Object.assign(p, { dir, m: null, vx: 0, vy: 0 });
+        const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy, nome: p.nome, apelido: p.apelido, cabelo: p.cabelo, figura: p.figura, rig: p.rig };
+        Object.assign(p, originais.get(p), j && aparencia(j), j && { figura: pintarConvidado(j, (p.papel === "atacante" && uniformeCarta) || img[p.sprite]) }, { dir, m: null, vx: 0, vy: 0 });
         ctx.setTransform(k, 0, 0, k, x - p.x * k, y - p.y * k);
         desenharPessoa(p);
         Object.assign(p, guarda);
@@ -1677,7 +1725,7 @@
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
       if (naGrade) { marcarTime(k.u); k.b.focus(); }
-      else if (passoMenu === "modo") { modoTime = k.papel === "time"; if (modoTime) escolher(eu); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else escolher(k.p);
+      else if (passoMenu === "modo") { modoTime = k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
       return;
     }
     // Tab leva o foco para outra carta: vale a que está em foco
@@ -1685,9 +1733,10 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; } };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, VISTA, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; } };
 
   escolher(azul);
+  if (location.protocol.startsWith("http")) fetch("../api/jogadores").then((r) => (r.ok ? r.json() : [])).then(receberTorcida).catch(() => {});
   escolherTamanho(2);
   posicionar(null);
   Controles.iniciar();

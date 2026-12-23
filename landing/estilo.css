@@ -123,6 +123,42 @@ html:not(.anim) #gol .fala-1 { bottom: auto; }
 .fotos figcaption { padding: .4em 0 .5em; font-size: clamp(1.4rem, 1rem + 1vw, 2.1rem); line-height: 1; }
 
 /* final */
+/* seu jogador no jogo e novidades por e-mail */
+#torcida { display: grid; gap: 1.6rem; justify-items: center; padding: calc(var(--alt) * .1) var(--margem); background: linear-gradient(#36a9f0, #8fd5fb); border-bottom: 6px solid var(--tinta); }
+#torcida h2 { text-align: center; }
+#torcida h3 { margin-top: 1.4rem; font: 700 clamp(1.6rem, 1rem + 2.4vw, 2.8rem)/1.1 var(--fonte); color: #fff; -webkit-text-stroke: var(--traco); paint-order: stroke fill; text-align: center; }
+.ficha { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem 1.4rem; width: min(100%, 44rem); padding: clamp(1.1rem, 4vw, 2rem); border: 4px solid var(--tinta); border-radius: 22px; background: var(--creme); overflow: clip; }
+.ficha > label:not(.marca) { display: grid; gap: .35rem; align-content: start; }
+.ficha .larga, .ficha .botao, .ficha .retorno { grid-column: 1 / -1; }
+.ficha input:is([type=text], [type=number], [type=email]):not(.isca), .ficha select { width: 100%; min-width: 0; min-height: 3rem; padding: .5em .8em; border: 3px solid var(--tinta); border-radius: 14px; background: #fff; color: var(--tinta); font: inherit; }
+.ficha fieldset { min-width: 0; padding: 0; border: 0; }
+.ficha legend { margin-bottom: .35rem; padding: 0; }
+.ficha fieldset label { position: relative; display: inline-block; width: 2.75rem; height: 2.75rem; margin: 0 .3rem .3rem 0; }
+.ficha fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ficha fieldset i { display: block; height: 100%; border: 3px solid var(--tinta); border-radius: 50%; pointer-events: none; }
+.ficha fieldset input:checked + i { box-shadow: 0 0 0 4px var(--goleiro-azul), 0 0 0 7px var(--tinta); }
+.ficha .marca { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; font-size: .9em; cursor: pointer; }
+.ficha .marca input { width: 1.6rem; height: 1.6rem; margin: 0; accent-color: var(--tinta); }
+.ficha :is(input, select):focus-visible, .ficha fieldset input:focus-visible + i { outline: 4px solid var(--azul); outline-offset: 2px; }
+.ficha [aria-invalid=true]:not(fieldset) { border-color: #dc2626 !important; outline: 2px solid #dc2626; }
+.ficha fieldset[aria-invalid=true] i { border-color: #dc2626; }
+.ficha .botao { justify-self: center; font: inherit; font-size: 1.1em; cursor: pointer; }
+.ficha .botao:disabled { opacity: .55; cursor: wait; }
+.ficha .isca { position: absolute; left: -200vw; width: 1px; height: 1px; opacity: 0; }
+.ficha .retorno { text-align: center; }
+.ficha .retorno:empty { display: none; }
+.ficha .retorno.erro { color: #b91c1c; }
+.aprovados { width: min(100%, 60rem); }
+.aprovados ul { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; margin-top: 1rem; padding: 0; list-style: none; }
+.aprovados li { display: flex; gap: .6rem; align-items: center; padding: .4em 1em; border: 4px solid var(--tinta); border-radius: 18px; background: var(--creme); }
+.aprovados b { min-width: 1.9em; padding: .1em .3em; border-radius: 10px; background: var(--azul); color: #fff; text-align: center; }
+#confirmar { min-height: var(--alt); display: grid; gap: 1.6rem; place-content: center; justify-items: center; padding: var(--margem); background: var(--gramado); text-align: center; }
+#confirmar h1 { font-size: clamp(3.4rem, 1rem + 10vw, 8rem); }
+#confirmar .retorno { color: #fff; font-size: 1.3em; }
+#confirmar .botao { font: inherit; font-size: 1.2em; cursor: pointer; }
+#confirmar .botao[hidden] { display: none; }
+@media (max-width: 34rem) { .ficha { grid-template-columns: 1fr; } }
+
 #final { min-height: max(var(--alt), 40rem); overflow: clip; isolation: isolate; }
 #final .estadio, #final .chao { z-index: -1; }
 .chamado { padding: calc(var(--alt) * .13) var(--margem) 0; text-align: center; }

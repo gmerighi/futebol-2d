@@ -167,6 +167,8 @@
     #modos .carta, #tamanhos .carta { width: clamp(140px, 22vw, 230px); font-size: clamp(20px, 3vw, 32px); }
     #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32vh, 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #escolha { max-width: 96vw; padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
+    #escolha .carta { flex: none; }
     #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8vw, 10px); }
     #times .carta { width: clamp(52px, 8.4vw, 104px); padding: 3px 2px 4px; border-width: 3px; border-radius: 12px; font-size: clamp(12px, 1.6vw, 18px); }
     #times .carta canvas { height: clamp(38px, 12vh, 92px); }

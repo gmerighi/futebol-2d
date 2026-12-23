@@ -47,6 +47,7 @@
         <p>Meu filho pediu um jogo de futebol.</p>
         <div class="acoes">
           <a class="botao" href="jogar/">Jogar</a>
+          <a class="botao" href="#torcida">Seu jogador no jogo</a>
           <a class="botao vazado" href="https://youtube.com/shorts/-4q0x9tmlQo" target="_blank" rel="noopener">Ver o vídeo</a>
         </div>
       </header>
@@ -95,6 +96,35 @@
     <div class="acoes"><a class="botao" href="jogar/">Jogar</a></div>
   </section>
 
+  <section id="torcida">
+    <h2>Seu jogador no jogo</h2>
+    <form class="ficha" data-rota="jogador" novalidate>
+      <label>Nome ou apelido<input name="nome" type="text" maxlength="16" autocomplete="off" required></label>
+      <label>Número da camisa<input name="numero" type="number" min="1" max="99" inputmode="numeric" required></label>
+      <label>Posição<select name="posicao"><option value="atacante">Atacante</option><option value="goleiro">Goleiro</option></select></label>
+      <label>Cabelo<select name="cabelo"><option value="curto">Curto</option><option value="espetado">Espetado</option><option value="topete">Topete</option><option value="franja">Franja</option><option value="cacheado">Cacheado</option></select></label>
+      <fieldset><legend>Tom de pele</legend><label><input type="radio" name="pele" value="0" required aria-label="1"><i style="background:#ffdcc0"></i></label><label><input type="radio" name="pele" value="1" required aria-label="2"><i style="background:#f4b67e"></i></label><label><input type="radio" name="pele" value="2" required aria-label="3"><i style="background:#d99a63"></i></label><label><input type="radio" name="pele" value="3" required aria-label="4"><i style="background:#b0703f"></i></label><label><input type="radio" name="pele" value="4" required aria-label="5"><i style="background:#7f4a28"></i></label><label><input type="radio" name="pele" value="5" required aria-label="6"><i style="background:#4f2d1a"></i></label></fieldset>
+      <fieldset><legend>Cor do cabelo</legend><label><input type="radio" name="cor" value="0" required aria-label="Preto"><i style="background:#231a16"></i></label><label><input type="radio" name="cor" value="1" required aria-label="Castanho-escuro"><i style="background:#4a2c17"></i></label><label><input type="radio" name="cor" value="2" required aria-label="Castanho"><i style="background:#8a5426"></i></label><label><input type="radio" name="cor" value="3" required aria-label="Loiro"><i style="background:#e0b04a"></i></label><label><input type="radio" name="cor" value="4" required aria-label="Ruivo"><i style="background:#c4501f"></i></label><label><input type="radio" name="cor" value="5" required aria-label="Branco"><i style="background:#d9dce1"></i></label></fieldset>
+      <label class="larga">E-mail do responsável<input name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" required></label>
+      <label class="larga marca"><input name="responsavel" type="checkbox" required><span>Sou o responsável e autorizo o uso do nome e das características no jogo e no site.</span></label>
+      <label class="larga marca"><input name="novidades" type="checkbox"><span>Quero receber novidades do jogo por e-mail.</span></label>
+      <input class="isca" name="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="botao" type="submit">Enviar</button>
+      <p class="retorno" role="status"></p>
+    </form>
+    <div class="aprovados" hidden>
+      <h3>Jogadores da torcida</h3>
+      <ul></ul>
+    </div>
+    <h3>Novidades por e-mail</h3>
+    <form class="ficha" data-rota="inscrever" novalidate>
+      <label class="larga">E-mail<input name="email" type="email" maxlength="254" autocomplete="email" inputmode="email" required></label>
+      <input class="isca" name="site" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="botao" type="submit">Inscrever</button>
+      <p class="retorno" role="status"></p>
+    </form>
+  </section>
+
   <section id="final">
     <div class="estadio"></div>
     <div class="chao"></div>
@@ -121,5 +151,6 @@
 <script src="lib/SplitText.min.js"></script>
 <script src="jogar/som.js"></script>
 <script src="cena.js"></script>
+<script src="torcida.js"></script>
 </body>
 </html>
