@@ -42,5 +42,13 @@ def jogador_recebido(site, codigo):
     return montar('Jogador recebido', ['Vamos conferir o pedido antes de colocar o jogador no jogo.'], 'Jogar', f'{site}/jogar/', ('Apagar o jogador', f'{site}/confirmar.html#cancelar={codigo}'))
 
 
+def aviso_ao_dono(numero):
+    m = EmailMessage()
+    m['Subject'] = 'Novo jogador para aprovar: Futebol'
+    m['Auto-Submitted'] = 'auto-generated'
+    m.set_content(f'Um responsável confirmou um jogador. Ele só entra no jogo depois da sua aprovação.\n\nNúmero do pedido: {numero}\n')
+    return m
+
+
 def boas_vindas(site, codigo):
     return montar('Inscrição confirmada', ['A partir de agora, você recebe aqui as novidades do jogo.'], 'Jogar', f'{site}/jogar/', ('Cancelar inscrição', f'{site}/confirmar.html#cancelar={codigo}'))

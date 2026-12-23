@@ -68,6 +68,14 @@ assert pede(email='pai+a@exemplo.com') == 200 and pede(email='pai+b@exemplo.com'
 n, j = len(caixa), len(sql('SELECT * FROM jogadores'))
 assert pede(email='pai+c@exemplo.com') == 200 and len(caixa) == n and len(sql('SELECT * FROM jogadores')) == j
 
+# aviso ao dono: só na confirmação do jogador, uma vez, sem os dados da pessoa
+os.environ['AVISO_EMAIL'] = 'dono@exemplo.com'
+assert pede(email='avo@exemplo.com') == 200 and caixa[-1][0] == 'avo@exemplo.com'
+t = caixa[-1][3]
+assert chave('confirmar', t) == 200 and [m[0] for m in caixa[-2:]] == ['avo@exemplo.com', 'dono@exemplo.com']
+n = len(caixa)
+assert chave('confirmar', t) == 410 and len(caixa) == n
+
 # só novidades; repetir não manda de novo; link vencido
 assert c.post('/api/inscrever', json={'email': ' Tia@Exemplo.com '}).status_code == 200 and caixa[-1][0] == 'tia@exemplo.com'
 sql("UPDATE pedidos SET em = datetime('now', '-3 days') WHERE email = 'tia@exemplo.com'")

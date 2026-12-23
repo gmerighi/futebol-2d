@@ -17,7 +17,7 @@ from typing import Literal
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from mensagens import boas_vindas, confirmar_jogador, confirmar_novidades, jogador_recebido
+from mensagens import aviso_ao_dono, boas_vindas, confirmar_jogador, confirmar_novidades, jogador_recebido
 
 BANCO = os.environ.get('FUTEBOL_BANCO', '/var/lib/futebol/inscritos.db')
 SITE = os.environ.get('FUTEBOL_SITE', 'https://futebol.glamos.online')
@@ -174,6 +174,8 @@ def confirmar(c: Chave, depois: BackgroundTasks):
             if not feito:
                 raise HTTPException(410, 'Link vencido ou já usado')
             depois.add_task(enviar, email, jogador_recebido(SITE, feito[0]))
+            if os.environ.get('AVISO_EMAIL'):  # depois do e-mail da pessoa: se este falhar, o dela já saiu
+                depois.add_task(enviar, os.environ['AVISO_EMAIL'], aviso_ao_dono(qual))
             novidades = bool(feito[1])
         if novidades and con.execute('INSERT INTO inscritos (email, codigo) VALUES (?, ?) ON CONFLICT (email) DO NOTHING', (email, secrets.token_urlsafe(24))).rowcount:
             depois.add_task(enviar, email, boas_vindas(SITE, con.execute('SELECT codigo FROM inscritos WHERE email = ?', (email,)).fetchone()[0]))

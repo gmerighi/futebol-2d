@@ -9,7 +9,7 @@ Group=futebol
 StateDirectory=futebol
 StateDirectoryMode=0700
 WorkingDirectory=/srv/futebol
-# conta de envio: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM (640 root:futebol, fora do git)
+# conta de envio: SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM; AVISO_EMAIL recebe os pedidos confirmados (640 root:futebol, fora do git)
 EnvironmentFile=-/var/www/futebol-api/.env
 BindReadOnlyPaths=/var/www/futebol-api:/srv/futebol
 ExecStart=/srv/futebol/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8132 --no-access-log
