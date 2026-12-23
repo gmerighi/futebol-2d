@@ -37,7 +37,7 @@ Abra http://127.0.0.1:8766 para o jogo e http://127.0.0.1:8766/landing/ para o s
 | `design/` | Imagens e guia visual |
 | `landing/` | O site; `gerar.py` tira as imagens dele do próprio jogo |
 
-Em `jogo.js`, bons lugares para começar a mexer: `NIVEL` (goleiros), `MARCA` (marcação), `DRIBLE`, `FALTA` e `NATAL`.
+Em `jogo.js`, bons lugares para começar a mexer: `NIVEL` (goleiros), `MARCA` (marcação), `DRIBLE`, `FALTA`, `COPAS` (competições e times) e `NATAL`.
 De 1º de dezembro a 6 de janeiro o jogo fica de Natal. Para ver em outra época, abra com `?natal=1`; para desligar, `?natal=0`.
 
 ## Colaborar

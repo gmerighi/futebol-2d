@@ -178,6 +178,32 @@
     #times .carta canvas { height: clamp(38px, 12vh, 92px); }
     #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #times .carta:disabled { opacity: 0.4; cursor: default; }
+    #copas { display: grid; grid-template-columns: repeat(3, auto); }
+    #copas .carta { width: clamp(150px, 23vw, 250px); font-size: clamp(15px, 2.1vw, 26px); }
+    #copas .carta canvas { height: clamp(84px, 27vh, 210px); }
+    #copas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); transform: scale(1.04); }
+    #inicio.festa { background: rgba(20, 48, 36, 0.35); }
+    #copa { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 20px); }
+    #copa #copa-nome { font-size: clamp(28px, 4.6vw, 56px); }
+    #copa-taca { height: clamp(150px, 48vh, 400px); width: auto; }
+    .copa-lados { display: flex; align-items: center; gap: clamp(16px, 4vw, 48px); }
+    #copa-tabela { width: clamp(230px, 36vw, 420px); padding: 8px; border: 4px solid var(--tinta); border-radius: 18px; background: var(--creme); color: var(--tinta); font-size: clamp(17px, 2.5vw, 30px); line-height: 1.1; }
+    #copa-tabela .linha { display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-left: 6px solid transparent; border-radius: 8px; }
+    #copa-tabela .linha canvas, #copa-tabela .linha i { height: clamp(32px, 9.5vh, 62px); width: auto; aspect-ratio: 2 / 3; }
+    #copa-tabela .linha span { flex: 1; }
+    #copa-tabela .topo { font-size: 0.72em; }
+    #copa-tabela .topo span + span { text-align: right; }
+    #copa-tabela .passa { border-left-color: var(--grama-clara); }
+    #copa-tabela .eu { background: var(--goleiro-azul); }
+    #copa-tabela .chave { justify-content: center; }
+    #copa-tabela .chave canvas, #copa-tabela .chave i { height: clamp(28px, 8vh, 54px); }
+    #copa-tabela .chave b { white-space: nowrap; }
+    #copa-tabela .chave b + span { text-align: right; }
+    .copa-proximo { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2vh, 16px); }
+    #copa-fase { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(17px, 2.4vw, 28px); }
+    #copa-confronto { height: clamp(90px, 28vh, 230px); width: auto; }
+    .festa #copa-fase { display: none; }
+    #fim [hidden] { display: none; }
     #confronto { height: clamp(80px, 22vh, 190px); width: auto; }
     .siglas { position: absolute; top: 100%; left: 0; right: 0; display: flex; justify-content: space-around; margin-top: 2px; }
     .siglas[hidden] { display: none; }
@@ -197,7 +223,7 @@
     #voltar:active { background-image: url("design/ancoras/botao-press.png"); }
     #voltar svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .carta:focus-visible { outline: 4px solid white; outline-offset: 2px; }
-    #inicio strong {
+    #inicio strong, #fim strong {
       font-size: clamp(34px, 6vw, 72px);
       line-height: 1;
       color: white;
@@ -280,8 +306,21 @@
         <button id="jogar" class="acao" type="button">Jogar</button>
         <div id="modos" class="cartas" role="group" aria-label="Modo" hidden></div>
         <div id="tamanhos" class="cartas" role="group" aria-label="Jogadores" hidden></div>
+        <div id="copas" class="cartas" role="group" aria-label="Competição" hidden></div>
         <div id="times" class="cartas" role="group" aria-label="Times" hidden></div>
         <div id="escolha" class="cartas" role="group" aria-label="Personagem" hidden></div>
+        <div id="copa" hidden>
+          <strong id="copa-nome"></strong>
+          <canvas id="copa-taca" width="520" height="250" aria-hidden="true" hidden></canvas>
+          <div class="copa-lados">
+            <div id="copa-quadro"><div id="copa-tabela"></div></div>
+            <div class="copa-proximo">
+              <span id="copa-fase"></span>
+              <canvas id="copa-confronto" width="400" height="200" aria-hidden="true"></canvas>
+              <button id="copa-jogar" class="acao" type="button">Jogar</button>
+            </div>
+          </div>
+        </div>
       </div>
       <button id="voltar" type="button" aria-label="Voltar" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>
@@ -290,6 +329,7 @@
 
     <div id="fim" class="tela">
       <div class="miolo">
+        <strong id="fim-copa" hidden></strong>
         <div class="marcador">
           <img alt="" src="design/ancoras/placar.png">
           <span id="fim-azul">0</span><span id="fim-vermelho">0</span>

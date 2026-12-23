@@ -6,6 +6,7 @@
   const ZOOM = 540 / A;           // a altura do mundo cabe inteira na tela; a largura rola
   let VISTA = 960 / ZOOM;         // quanto da largura aparece de cada vez: 16:9 aqui, e mais em tela comprida (redimensionar)
   const DURACAO = 120;            // segundos de partida
+  const DURACAO_COPA = 90;        // na competição são até cinco jogos: cada um é mais curto
   const CAMPO = { x1: 340, x2: 1920, y1: 205, y2: 652 };
   const CENTRO = { x: (CAMPO.x1 + CAMPO.x2) / 2, y: (CAMPO.y1 + CAMPO.y2) / 2 };
   const ALT_PESSOA = 96, PES = ALT_PESSOA * 300 / 320;
@@ -231,8 +232,169 @@
     ["RMA", "Real Madrid", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
     ["CHE", "Chelsea", "lisa", ["#1a3fb5"], "#1a3fb5", "#ffffff"],
     ["BAR", "Barcelona", "listras", ["#1d3f94", "#a3123f"], "#1d3f94", "#1d3f94"],
+    // daqui para baixo, só nas competições
+    ["LIV", "Liverpool", "lisa", ["#c8102e"], "#c8102e", "#c8102e"],
+    ["ARS", "Arsenal", "lisa", ["#e0202b"], "#ffffff", "#e0202b"],
+    ["TOT", "Tottenham", "lisa", ["#ffffff"], "#16265c", "#ffffff"],
+    ["NEW", "Newcastle", "listras", ["#262626", "#ffffff"], "#262626", "#262626"],
+    ["AVL", "Aston Villa", "lisa", ["#7a1f3d"], "#ffffff", "#8cc8ee"],
+    ["EVE", "Everton", "lisa", ["#1746a2"], "#ffffff", "#ffffff"],
+    ["ATM", "Atlético de Madrid", "listras", ["#d81920", "#ffffff"], "#1d3f94", "#d81920"],
+    ["SEV", "Sevilla", "lisa", ["#ffffff"], "#ffffff", "#262626"],
+    ["VAL", "Valencia", "lisa", ["#ffffff"], "#262626", "#ffffff"],
+    ["BET", "Betis", "listras", ["#0f9d4a", "#ffffff"], "#ffffff", "#0f9d4a"],
+    ["ATH", "Athletic Bilbao", "listras", ["#d81920", "#ffffff"], "#262626", "#262626"],
+    ["RSO", "Real Sociedad", "listras", ["#1657b8", "#ffffff"], "#ffffff", "#1657b8"],
+    ["PSG", "Paris Saint-Germain", "peito", ["#16265c", "#d81920", "#ffffff"], "#16265c", "#16265c"],
+    ["BAY", "Bayern de Munique", "lisa", ["#d81920"], "#d81920", "#d81920"],
+    ["DOR", "Borussia Dortmund", "lisa", ["#ffd91a"], "#262626", "#ffd91a"],
+    ["JUV", "Juventus", "listras", ["#262626", "#ffffff"], "#ffffff", "#ffffff"],
+    ["MIL", "Milan", "listras", ["#c8102e", "#262626"], "#ffffff", "#262626"],
+    ["INM", "Inter de Milão", "listras", ["#1746a2", "#262626"], "#262626", "#262626"],
+    ["BOC", "Boca Juniors", "peito", ["#12327a", "#f5c518", "#f5c518"], "#12327a", "#12327a"],
+    ["RIV", "River Plate", "faixa", ["#ffffff", "#d81920"], "#262626", "#ffffff"],
+    ["RAC", "Racing", "listras", ["#8cc8ee", "#ffffff"], "#262626", "#8cc8ee"],
+    ["PEN", "Peñarol", "listras", ["#f5c518", "#262626"], "#262626", "#262626"],
+    ["NAC", "Nacional", "lisa", ["#ffffff"], "#1d3f94", "#ffffff"],
+    ["COL", "Colo-Colo", "lisa", ["#ffffff"], "#262626", "#ffffff"],
+    ["LDU", "LDU", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["OLI", "Olimpia", "peito", ["#ffffff", "#262626", "#262626"], "#262626", "#ffffff"],
+    ["HIL", "Al-Hilal", "lisa", ["#1657b8"], "#1657b8", "#1657b8"],
+    ["NAS", "Al-Nassr", "lisa", ["#ffd91a"], "#1d3f94", "#ffd91a"],
+    ["ITT", "Al-Ittihad", "listras", ["#f5c518", "#262626"], "#262626", "#f5c518"],
+    ["AHL", "Al-Ahli", "lisa", ["#0b7a3b"], "#ffffff", "#0b7a3b"],
+    ["SAD", "Al-Sadd", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["URA", "Urawa Red Diamonds", "lisa", ["#d81920"], "#ffffff", "#262626"],
+    ["KAW", "Kawasaki Frontale", "lisa", ["#7fc4ee"], "#262626", "#7fc4ee"],
+    ["YFM", "Yokohama F. Marinos", "lisa", ["#1746a2"], "#ffffff", "#d81920"],
+    ["JEO", "Jeonbuk", "lisa", ["#9be015"], "#ffffff", "#9be015"],
+    ["PER", "Persépolis", "lisa", ["#c8102e"], "#c8102e", "#c8102e"],
   ].map(([sigla, nome, desenho, cores, calcao, meia]) => ({ sigla, nome, desenho, cores, calcao, meia }));
+  const DO_MODO_TIME = 25; // os primeiros da lista
+  const porSigla = (s) => TIMES.find((u) => u.sigla === s);
   let modoTime = false, meuTime = TIMES[0], rival = TIMES[1];
+
+  // ---------- competição ----------
+  // três jogos no grupo, passam os dois primeiros, semifinal e final. As taças são desenhos nossos, não as de verdade
+  const COPAS = [
+    ["europa", "Champions League", "alcas", ["#e6ebf2", "#a9b4c4"], "RMA BAR ATM MCI MUN CHE LIV ARS PSG BAY DOR JUV MIL INM"],
+    ["america", "Libertadores", "larga", ["#d7dde6", "#8f9bad"], "PAL FLA COR SAO FLU BOT CRU INT GRE CAM BOC RIV RAC PEN NAC COL LDU OLI"],
+    ["asia", "Champions da Ásia", "bola", ["#ffd84d", "#c98f12"], "HIL NAS ITT AHL SAD URA KAW YFM JEO PER"],
+    ["brasil", "Brasileirão", "bola", ["#e6ebf2", "#a9b4c4"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC"],
+    ["inglaterra", "Premier League", "larga", ["#ffd84d", "#c98f12"], "MCI MUN CHE LIV ARS TOT NEW AVL EVE"],
+    ["espanha", "La Liga", "alcas", ["#ffd84d", "#c98f12"], "RMA BAR ATM SEV VAL BET ATH RSO"],
+  ].map(([id, nome, forma, metal, times]) => ({ id, nome, forma, metal, times: times.split(" ").map(porSigla) }));
+  const RODADAS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]; // eu sou sempre o 0 do grupo A
+  const SEMI = 3, FINAL = 4;
+  let naCopa = false, copaEscolhida = COPAS[0];
+  let copa = null; // a competição em andamento: { id, meu, quem, torcida, grupos, jogos: [fase, a, b, gols a, gols b], fase, fim }
+  let trofeus = {}; // quantas vezes ganhei cada uma
+  const MEMORIA = "futebol-copa";
+  function guardarCopa() {
+    try { localStorage.setItem(MEMORIA, JSON.stringify({ copa: copa && !copa.fim ? copa : null, trofeus })); } catch (e) { /* sem memória no navegador, vale só até fechar */ }
+  }
+  function lerCopa() {
+    try {
+      const m = JSON.parse(localStorage.getItem(MEMORIA)) || {};
+      for (const c of COPAS) if (m.trofeus && m.trofeus[c.id] > 0) trofeus[c.id] = m.trofeus[c.id];
+      const c = m.copa, gol = (n) => Number.isInteger(n) && n >= 0;
+      if (c && COPAS.some((k) => k.id === c.id) && c.fase >= 0 && c.fase <= FINAL && Number.isInteger(c.fase) && elenco[c.quem]
+        && c.grupos.length === 2 && c.grupos.every((g) => g.length === 4 && g.every(porSigla)) && c.grupos[0][0] === c.meu
+        && c.jogos.every((g) => porSigla(g[1]) && porSigla(g[2]) && (gol(g[3]) || g[0] >= SEMI))) copa = c;
+      if (copa && copa.fase >= SEMI && !jogoDaVez()) copa = null;
+    } catch (e) { copa = null; }
+  }
+  const copaAtual = () => COPAS.find((c) => c.id === copa.id);
+  const sortear = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [r[i], r[k]] = [r[k], r[i]]; } return r; };
+  function novaCopa() {
+    const outros = sortear(copaEscolhida.times.filter((u) => u !== meuTime)).slice(0, 7).map((u) => u.sigla);
+    copa = { id: copaEscolhida.id, meu: meuTime.sigla, quem: elenco.indexOf(eu), torcida: convidado ? convidado.id : null,
+      grupos: [[meuTime.sigla, ...outros.slice(0, 3)], outros.slice(3)], jogos: [], fase: 0, fim: "" };
+    guardarCopa();
+  }
+  // empate em pontos favorece a criança: com duas vitórias, ela sempre passa
+  function tabela(grupo) {
+    const l = grupo.map((s) => ({ s, p: 0, saldo: 0 })), de = (s) => l.find((k) => k.s === s);
+    for (const [f, a, b, ga, gb] of copa.jogos) {
+      if (f >= SEMI || !de(a) || !de(b)) continue;
+      de(a).p += ga > gb ? 3 : ga === gb ? 1 : 0; de(b).p += gb > ga ? 3 : ga === gb ? 1 : 0;
+      de(a).saldo += ga - gb; de(b).saldo += gb - ga;
+    }
+    return l.sort((x, y) => y.p - x.p || (y.s === copa.meu) - (x.s === copa.meu) || y.saldo - x.saldo);
+  }
+  const jogoDaVez = () => copa.fase < SEMI ? [copa.fase, copa.meu, copa.grupos[0][copa.fase + 1]] : copa.jogos.find((g) => g[0] === copa.fase && (g[1] === copa.meu || g[2] === copa.meu));
+  const adversario = () => { const [, a, b] = jogoDaVez(); return porSigla(a === copa.meu ? b : a); };
+  const golsAoAcaso = () => [0, 0, 1, 1, 1, 2, 2, 3][Math.floor(Math.random() * 8)];
+  function simular(semEmpate) {
+    const r = [golsAoAcaso(), golsAoAcaso()];
+    if (semEmpate && r[0] === r[1]) r[Math.random() < 0.5 ? 0 : 1]++;
+    return r;
+  }
+  // semifinal e final não terminam empatadas: o jogo segue até sair um gol
+  const desempate = () => naCopa && copa.fase >= SEMI && estado.gols.azul === estado.gols.vermelho;
+  // guarda o placar, joga as outras partidas da rodada e anda a competição. Devolve o que aparece no fim do jogo
+  function registrarJogo(meus, deles) {
+    const f = copa.fase;
+    let aviso = "";
+    if (f < SEMI) {
+      const [a, b] = copa.grupos;
+      copa.jogos.push([f, copa.meu, a[f + 1], meus, deles]);
+      const par = (g, [x, y]) => copa.jogos.push([f, g[x], g[y], ...simular()]);
+      par(a, RODADAS[f][1]); RODADAS[f].forEach((r) => par(b, r));
+      if (f === SEMI - 1) {
+        const ta = tabela(a), tb = tabela(b);
+        if (ta[0].s === copa.meu || ta[1].s === copa.meu) {
+          copa.jogos.push([SEMI, ta[0].s, tb[1].s, null, null], [SEMI, tb[0].s, ta[1].s, null, null]);
+          aviso = "Classificado!";
+        } else copa.fim = "fora";
+      }
+    } else {
+      const meu = jogoDaVez();
+      [meu[3], meu[4]] = meu[1] === copa.meu ? [meus, deles] : [deles, meus];
+      if (f === SEMI) {
+        const outro = copa.jogos.find((g) => g[0] === SEMI && g !== meu);
+        [outro[3], outro[4]] = simular(true);
+        const [x, y] = copa.jogos.filter((g) => g[0] === SEMI).map((g) => g[3] > g[4] ? g[1] : g[2]);
+        copa.jogos.push([FINAL, x, y, null, null]);
+        if (meus > deles) aviso = "Classificado!";
+        else { copa.fim = "fora"; [copa.jogos[copa.jogos.length - 1][3], copa.jogos[copa.jogos.length - 1][4]] = simular(true); }
+      } else if (meus > deles) {
+        copa.fim = "campeao"; aviso = "Campeão!";
+        trofeus[copa.id] = (trofeus[copa.id] || 0) + 1;
+      } else copa.fim = "fora";
+    }
+    if (copa.fim === "fora") aviso = "Eliminado";
+    if (!copa.fim) copa.fase++;
+    guardarCopa();
+    return aviso;
+  }
+  // desenho de 130 de altura, com a base em (cx, base)
+  function desenharTaca(x, cx, base, k, { forma: tipo, metal: [claro, escuro] }) {
+    x.save(); x.translate(cx, base); x.scale(k, k);
+    x.lineJoin = x.lineCap = "round";
+    const peca = (d, cor) => { x.beginPath(); d(); x.fillStyle = cor; x.fill(); x.lineWidth = 4; x.strokeStyle = TINTA; x.stroke(); };
+    if (tipo !== "bola") for (const l of [-1, 1]) {
+      x.beginPath();
+      if (tipo === "alcas") { x.moveTo(l * 24, -116); x.bezierCurveTo(l * 66, -128, l * 62, -62, l * 16, -58); }
+      else { x.moveTo(l * 36, -104); x.bezierCurveTo(l * 62, -106, l * 56, -70, l * 26, -70); }
+      x.lineWidth = 14; x.strokeStyle = TINTA; x.stroke(); x.lineWidth = 7; x.strokeStyle = escuro; x.stroke();
+    }
+    peca(() => x.rect(-7, -46, 14, 26), escuro);
+    if (tipo === "bola") {
+      peca(() => { x.moveTo(-26, -78); x.quadraticCurveTo(-8, -58, -9, -36); x.lineTo(9, -36); x.quadraticCurveTo(8, -58, 26, -78); x.closePath(); }, claro);
+      peca(() => x.arc(0, -98, 29, 0, Math.PI * 2), claro);
+      peca(() => { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; x[i ? "lineTo" : "moveTo"](Math.cos(a) * 11, -98 + Math.sin(a) * 11); } x.closePath(); }, escuro);
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.moveTo(Math.cos(a) * 11, -98 + Math.sin(a) * 11); x.lineTo(Math.cos(a) * 27, -98 + Math.sin(a) * 27); x.stroke(); }
+    } else {
+      const w = tipo === "larga" ? 40 : 27, alto = tipo === "larga" ? -114 : -126;
+      peca(() => { x.moveTo(-w, alto); x.quadraticCurveTo(-w + 1, -58, -8, -40); x.lineTo(8, -40); x.quadraticCurveTo(w - 1, -58, w, alto); x.closePath(); }, claro);
+      peca(() => x.roundRect(-w - 4, alto - 5, w * 2 + 8, 10, 5), escuro);
+      x.beginPath(); x.moveTo(-w + 11, alto + 16); x.quadraticCurveTo(-w + 12, -74, -w + 20, -64); x.lineWidth = 5; x.strokeStyle = "rgba(255,255,255,0.85)"; x.stroke();
+    }
+    peca(() => x.roundRect(-24, -27, 48, 12, 5), claro);
+    peca(() => x.roundRect(-32, -16, 64, 16, 5), "#7a4a24");
+    x.restore();
+  }
   const uniformes = { azul: null, vermelho: null }; // boneco pintado de cada lado; vazio é o azul contra vermelho
 
   // camisa, calção e meia ficam lado a lado em uniforme.png, em cinza: a cor entra por multiplicação e o sombreado fica
@@ -1009,13 +1171,13 @@
         if (bola.dono || bola.reposicaoT <= 0) bola.reposicao = null;
       }
       atualizarBola(dt);
-      if (estado.tempo <= 0) terminar();
+      if (estado.tempo <= 0 && !desempate()) terminar();
     } else if (estado.tela === "gol") {
       atualizarBola(dt);
       for (const p of todos) mover(p, 0, 0, 0, dt);
       estado.pausa -= dt;
       if (estado.pausa <= 0) {
-        if (estado.tempo <= 0) { terminar(); return; }
+        if (estado.tempo <= 0 && !desempate()) { terminar(); return; }
         posicionar(estado.ultimoGol === "azul" ? "vermelho" : "azul");
         estado.tela = "jogo";
         Som.tocar("apito");
@@ -1025,6 +1187,10 @@
       estado.pausa -= dt;
       if (estado.pausa <= 0) cobrarFalta();
     } else if (estado.tela === "inicio" || estado.tela === "fim") {
+      if (festaDaTaca() && confete.length < 160) {
+        confete.push({ x: camera.x + Math.random() * VISTA, y: -20, vx: (Math.random() - 0.5) * 160, vy: Math.random() * 60, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
+          c: ["#f5c518", "#ffffff", "#2563eb", "#dc2626", "#3dae4a"][Math.floor(Math.random() * 5)], vida: 1.6 });
+      }
       // os goleiros se mexem devagar no fundo
       gAzul.y = MEIO_GOL + 28 + Math.sin(estado.t * 0.8) * 30;
       gVermelho.y = MEIO_GOL + 28 + Math.sin(estado.t * 0.7 + 1) * 30;
@@ -1525,20 +1691,22 @@
     return { p, b, c };
   }
   const modos = [["atacante", "Atacante", azul], ["goleiro", "Goleiro", gAzul]].map(([papel, texto, p]) =>
-    Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = false; escolherModo(papel); irPara(papel === "atacante" ? "tamanho" : "personagem"); }), { papel }));
-  modos.push(Object.assign(carta(vermelho, "Time", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = true; escolherTamanho(2); escolher(eu, convidado); irPara("time"); }), { papel: "time", grupo: [[azul, 58, 204, 1, 1.75], [vermelho, 142, 204, -1, 1.75]] }));
+    Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = false; escolherModo(papel); irPara(papel === "atacante" ? "tamanho" : "personagem"); }), { papel }));
+  modos.push(Object.assign(carta(vermelho, "Time", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = true; naCopa = false; escolherTamanho(2); escolher(eu, convidado); irPara("time"); }), { papel: "time", grupo: [[azul, 58, 204, 1, 1.75], [vermelho, 142, 204, -1, 1.75]] }));
+  modos.push(Object.assign(carta(azul, "Competição", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = true; escolherTamanho(2); escolher(eu, convidado); irPara("copas"); }), { papel: "copa", grupo: [[azul, 48, 204, 1, 1.75]], taca: [142, 206, 0.98, COPAS[0]] }));
   // cada boneco do desenho da carta: quem, posição no canvas de 200×220, lado e tamanho
   const tamanhos = [
     [1, "1 x 1", [[azul, 52, 196, 1, 1.75], [vermelho, 148, 196, -1, 1.75]]],
     [2, "2 x 2", [[joao, 34, 158, 1, 1.4], [tharcisio, 166, 158, -1, 1.4], [azul, 66, 204, 1, 1.4], [vermelho, 134, 204, -1, 1.4]]],
   ].map(([n, texto, grupo]) => Object.assign(carta(grupo[0][0], texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }));
-  const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); comecar(); }));
+  const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); escolhido(); }));
+  function escolhido() { if (!naCopa) { comecar(); return; } Som.tocar("toque"); novaCopa(); irPara("copa"); }
   // os aprovados vêm do site; aberto direto do disco, ou sem resposta, o jogo segue só com a turma
   function receberTorcida(lista) {
     const ate = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
     for (const j of Array.isArray(lista) ? lista : []) {
       if (!j || typeof j.nome !== "string" || !ate(j.numero, 100) || !ate(j.pele, PELES.length) || !ate(j.cor, CABELOS.length)) continue;
-      const k = Object.assign(carta(vagaDe(j), j.nome.slice(0, 16), "azul", $("escolha"), () => { escolher(k.p, j); comecar(); }), { convidado: j });
+      const k = Object.assign(carta(vagaDe(j), j.nome.slice(0, 16), "azul", $("escolha"), () => { escolher(k.p, j); escolhido(); }), { convidado: j });
       cartas.push(k);
     }
     escolher(eu, convidado);
@@ -1546,27 +1714,32 @@
   }
   // uma camisa por time; a mesma grade serve para o meu time e para o adversário
   const cartasTime = TIMES.map((u) => {
-    const k = Object.assign(carta(azul, u.sigla, "time", $("times"), () => { if (k.b.disabled) return; Som.tocar("toque"); marcarTime(u); irPara(passoMenu === "time" ? "rival" : "personagem"); }), { u });
+    const k = Object.assign(carta(azul, u.sigla, "time", $("times"), () => { if (k.b.disabled) return; Som.tocar("toque"); marcarTime(u); irPara(passoMenu === "time" && !naCopa ? "rival" : "personagem"); }), { u });
     k.b.setAttribute("aria-label", u.nome); k.c.width = 168; k.c.height = 252;
     return k;
   });
   function desenharTimes() {
-    if (!img.uniforme.naturalWidth) { modos[2].b.hidden = true; return; } // sem a imagem não há modo time
+    if (!img.uniforme.naturalWidth) { modos[2].b.hidden = modos[3].b.hidden = true; return; } // sem a imagem não há modo time nem competição
     for (const k of cartasTime) { k.c.getContext("2d").drawImage(pintarUniforme(k.u), 80, 102, 84, 126, 0, 0, 168, 252); }
   }
+  const disponiveis = () => naCopa ? copaEscolhida.times : TIMES.slice(0, DO_MODO_TIME);
   function marcarTime(u) {
     if (passoMenu === "rival") rival = u;
-    else { meuTime = u; if (rival === u) rival = TIMES[(TIMES.indexOf(u) + 1) % TIMES.length]; }
+    else { meuTime = u; const l = disponiveis(); if (rival === u || !l.includes(rival)) rival = l[(l.indexOf(u) + 1) % l.length]; }
     atualizarTimes();
   }
   function atualizarTimes() {
-    const atual = passoMenu === "rival" ? rival : meuTime;
+    const atual = passoMenu === "rival" ? rival : meuTime, lista = disponiveis();
     for (const k of cartasTime) {
+      k.b.hidden = !lista.includes(k.u);
       k.b.disabled = passoMenu === "rival" && k.u === meuTime;
       k.b.classList.toggle("escolhida", k.u === atual); k.b.setAttribute("aria-pressed", String(k.u === atual));
     }
-    // eu de um lado, o adversário do outro; enquanto escolho o meu, ele é só uma sombra
-    const c = $("confronto"), x = c.getContext("2d");
+    desenharConfronto($("confronto"), passoMenu !== "rival");
+  }
+  // eu de um lado, o adversário do outro; enquanto escolho o meu, ele é só uma sombra
+  function desenharConfronto(c, soSombra) {
+    const x = c.getContext("2d");
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
     if (!img.uniforme.naturalWidth) return;
     const corpo = (u, sombra, lado) => {
@@ -1574,12 +1747,92 @@
       if (sombra) { y.globalCompositeOperation = "source-in"; y.fillStyle = "rgba(26,26,26,0.55)"; y.fillRect(0, 0, 256, 320); }
       x.setTransform(lado * 0.62, 0, 0, 0.62, 200 - lado * 190, 0); x.drawImage(b, 0, 0);
     };
-    corpo(meuTime, false, 1); corpo(passoMenu === "rival" ? uniformeDoRival() : rival, passoMenu !== "rival", -1);
+    corpo(meuTime, false, 1); corpo(soSombra ? rival : uniformeDoRival(), soSombra, -1);
+    escreverX(x);
+  }
+  function escreverX(x) {
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.font = "700 54px " + getComputedStyle(document.body).fontFamily; x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
     x.lineWidth = 10; x.strokeStyle = TINTA; x.strokeText("x", 200, 110); x.fillStyle = "white"; x.fillText("x", 200, 110);
   }
-  let passoMenu = "titulo"; // titulo | modo | tamanho | time | rival | personagem
+
+  // ---------- telas da competição ----------
+  const cartasCopa = COPAS.map((u) => { const k = Object.assign(carta(azul, u.nome, "modo", $("copas"), () => { Som.tocar("toque"); marcarCopa(u); abrirCopa(); }), { u }); return k; });
+  const emAndamento = () => copa && !copa.fim && copa.fase > 0;
+  function marcarCopa(u) {
+    copaEscolhida = u;
+    for (const k of cartasCopa) { k.b.classList.toggle("escolhida", k.u === u); k.b.setAttribute("aria-pressed", String(k.u === u)); }
+  }
+  // a que ficou no meio continua de onde parou
+  function abrirCopa() {
+    if (emAndamento() && copa.id === copaEscolhida.id) { irPara("copa"); return; }
+    marcarTime(copaEscolhida.times.includes(meuTime) ? meuTime : copaEscolhida.times[0]);
+    irPara("time");
+  }
+  // a taça que ainda não ganhei é só uma sombra
+  function desenharCopas() {
+    for (const { u, c } of cartasCopa) {
+      const x = c.getContext("2d");
+      x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, 200, 220);
+      desenharTaca(x, 100, 208, 1.45, u);
+      if (!trofeus[u.id]) { x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(26,26,26,0.72)"; x.fillRect(0, 0, 200, 220); }
+    }
+  }
+  const festaDaTaca = () => estado.tela === "inicio" && passoMenu === "copa" && !!copa && copa.fim === "campeao";
+  const no = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
+  function camisa(u) {
+    const c = no("canvas"); c.width = 84; c.height = 126;
+    c.getContext("2d").drawImage(pintarUniforme(u), 80, 102, 84, 126, 0, 0, 84, 126);
+    return c;
+  }
+  // quem escolhi contra quem marca ele, cada um com a camisa do jogo
+  function desenharDuelo() {
+    const x = $("copa-confronto").getContext("2d"), outro = eu.duelo || (eu.time === "azul" ? vermelho : azul);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 400, 200);
+    uniformeCarta = pintarUniforme(meuTime); desenharBonecos(x, [[eu, 95, 190, 1, 1.5, convidado]]);
+    uniformeCarta = pintarUniforme(uniformeDoRival()); desenharBonecos(x, [[outro, 305, 190, -1, 1.5, null]]);
+    uniformeCarta = null;
+    escreverX(x);
+  }
+  function atualizarCopa() {
+    const daVez = copaAtual(), campeao = copa.fim === "campeao";
+    copaEscolhida = daVez; meuTime = porSigla(copa.meu);
+    const torcedor = copa.torcida === null ? null : cartas.find((k) => k.convidado && k.convidado.id === copa.torcida);
+    escolher(elenco[copa.quem], torcedor ? torcedor.convidado : null);
+    $("copa-nome").textContent = campeao ? "Campeão!" : daVez.nome;
+    $("copa-quadro").hidden = campeao; $("copa-taca").hidden = !campeao;
+    $("copa-jogar").textContent = copa.fim ? "Jogar de novo" : "Jogar";
+    $("copa-confronto").hidden = !!copa.fim;
+    $("copa-fase").textContent = copa.fim ? "Eliminado" : copa.fase < SEMI ? `Jogo ${copa.fase + 1} de 3` : copa.fase === SEMI ? "Semifinal" : "Final";
+    if (campeao) {
+      const x = $("copa-taca").getContext("2d"), par = eu.parceiro || (eu.time === "azul" ? azul : vermelho);
+      uniformeCarta = pintarUniforme(meuTime);
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 520, 250);
+      desenharBonecos(x, [[eu, 100, 236, 1, 1.75, convidado], [par, 420, 236, -1, 1.75, null]]);
+      x.setTransform(1, 0, 0, 1, 0, 0); desenharTaca(x, 260, 238, 1.7, daVez);
+      uniformeCarta = null;
+      return;
+    }
+    const l = $("copa-tabela"); l.replaceChildren();
+    if (copa.fase < SEMI) {
+      const topo = no("div", "linha topo"); topo.append(no("span", "", "Grupo A"), no("span", "", "Pontos")); l.append(topo);
+      tabela(copa.grupos[0]).forEach(({ s, p }, i) => {
+        const r = no("div", "linha" + (s === copa.meu ? " eu" : "") + (i < 2 && copa.jogos.length ? " passa" : ""));
+        r.append(camisa(porSigla(s)), no("span", "", s), no("b", "", p)); l.append(r);
+      });
+    } else for (const [f, nome] of [[SEMI, "Semifinal"], [FINAL, "Final"]]) {
+      l.append(no("div", "linha topo", nome));
+      const js = copa.jogos.filter((g) => g[0] === f);
+      for (const [, a, b, ga, gb] of js.length ? js : [[f, "", "", null, null]]) {
+        const r = no("div", "linha chave" + (a === copa.meu || b === copa.meu ? " eu" : ""));
+        r.append(a ? camisa(porSigla(a)) : no("i"), no("span", "", a), no("b", "", ga === null ? "x" : `${ga} x ${gb}`), no("span", "", b), b ? camisa(porSigla(b)) : no("i")); l.append(r);
+      }
+    }
+    if (!copa.fim) { rival = adversario(); desenharDuelo(); }
+  }
+  $("copa-jogar").addEventListener("click", () => { if (!copa.fim) { comecar(); return; } Som.tocar("toque"); copa = null; irPara("copas"); });
+
+  let passoMenu = "titulo"; // titulo | modo | tamanho | time | rival | personagem | copas | copa
   function irPara(passo) {
     passoMenu = passo;
     $("jogar").hidden = passo !== "titulo";
@@ -1588,21 +1841,35 @@
     $("escolha").hidden = passo !== "personagem";
     const escolhendoTime = passo === "time" || passo === "rival";
     $("times").hidden = $("confronto").hidden = !escolhendoTime;
-    $("titulo").hidden = escolhendoTime;
-    if (escolhendoTime) atualizarTimes();
+    $("titulo").hidden = escolhendoTime || passo === "copas" || passo === "copa";
+    $("copas").hidden = passo !== "copas";
+    $("copa").hidden = passo !== "copa";
+    if (escolhendoTime) { if (!disponiveis().includes(meuTime)) marcarTime(disponiveis()[0]); atualizarTimes(); }
+    if (passo === "copas") { marcarCopa(emAndamento() ? copaAtual() : copaEscolhida); desenharCopas(); }
     uniformeCarta = modoTime && passo === "personagem" ? pintarUniforme(meuTime) : null;
     if (passo === "personagem") desenharCartas(cartas);
     $("voltar").hidden = passo === "titulo";
     estado.tela = "inicio";
+    if (passo === "copa") atualizarCopa();
+    $("inicio").classList.toggle("festa", festaDaTaca());
+    if (festaDaTaca()) Som.tocar("gol");
     mostrar("inicio");
   }
-  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(passoMenu === "modo" ? "titulo" : passoMenu === "rival" ? "time" : passoMenu === "personagem" && modoTime ? "rival" : passoMenu === "personagem" && eu.papel === "atacante" ? "tamanho" : "modo"); } };
+  const anterior = () => {
+    if (passoMenu === "modo") return "titulo";
+    if (passoMenu === "rival") return "time";
+    if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
+    if (passoMenu === "time") return naCopa ? "copas" : "modo";
+    if (passoMenu === "personagem") return naCopa ? "time" : modoTime ? "rival" : eu.papel === "atacante" ? "tamanho" : "modo";
+    return "modo";
+  };
+  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(anterior()); } };
   function escolher(p, j = null) {
     eu = p; convidado = j;
     mira.ativa = false;
     const marcar = (k, sim) => { k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); };
     for (const k of cartas) { marcar(k, k.p === p && (k.convidado || null) === j); k.b.hidden = !modoTime && k.p.papel !== p.papel; }
-    for (const k of modos) marcar(k, k.papel === (modoTime ? "time" : p.papel));
+    for (const k of modos) marcar(k, k.papel === (naCopa ? "copa" : modoTime ? "time" : p.papel));
   }
   function escolherTamanho(n) {
     porTime = n;
@@ -1615,18 +1882,23 @@
   let uniformeCarta = null; // no modo time, a escolha do personagem mostra todos com a camisa do meu time
   // usa o mesmo desenho do campo, trocando o canvas por um instante
   function desenharCartas(quais = [...modos, ...tamanhos, ...cartas]) {
+    for (const { p: um, c, grupo, taca, convidado: j } of quais) {
+      const x = c.getContext("2d");
+      x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+      desenharBonecos(x, grupo || [[um, 100, 204, 1, NATAL ? 1.8 : 2.1, j]]);
+      if (taca) { x.setTransform(1, 0, 0, 1, 0, 0); desenharTaca(x, ...taca); }
+    }
+  }
+  function desenharBonecos(onde, grupo) {
     const campo = ctx, tela = estado.tela;
     estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
-    for (const { p: um, c, grupo, convidado: j } of quais) {
-      ctx = c.getContext("2d");
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-      for (const [p, x, y, dir, k] of grupo || [[um, 100, 204, 1, NATAL ? 1.8 : 2.1]]) {
+    ctx = onde;
+    for (const [p, x, y, dir, k, j] of grupo) {
         const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy, nome: p.nome, apelido: p.apelido, cabelo: p.cabelo, figura: p.figura, rig: p.rig };
         Object.assign(p, originais.get(p), j && aparencia(j), j && { figura: pintarConvidado(j, (p.papel === "atacante" && uniformeCarta) || img[p.sprite]) }, { dir, m: null, vx: 0, vy: 0 });
         ctx.setTransform(k, 0, 0, k, x - p.x * k, y - p.y * k);
         desenharPessoa(p);
         Object.assign(p, guarda);
-      }
     }
     ctx = campo; estado.tela = tela;
   }
@@ -1640,7 +1912,7 @@
     Som.ligar();
     Som.tocar("toque");
     estado.gols.azul = estado.gols.vermelho = 0;
-    estado.tempo = DURACAO;
+    estado.tempo = naCopa ? DURACAO_COPA : DURACAO;
     $("gols-azul").textContent = "0";
     $("gols-vermelho").textContent = "0";
     confete = [];
@@ -1682,6 +1954,9 @@
     $("fim-azul").textContent = estado.gols.azul;
     $("fim-vermelho").textContent = estado.gols.vermelho;
     bola.dono = null;
+    const aviso = naCopa ? registrarJogo(estado.gols[eu.time], estado.gols[eu.time === "azul" ? "vermelho" : "azul"]) : "";
+    $("fim-copa").textContent = aviso; $("fim-copa").hidden = !aviso;
+    $("de-novo").textContent = naCopa ? "Continuar" : "Jogar de novo";
     mostrar("fim");
   }
 
@@ -1710,12 +1985,12 @@
 
   const abrirModos = () => { Som.ligar(); Som.tocar("toque"); irPara("modo"); };
   $("jogar").addEventListener("click", abrirModos);
-  $("de-novo").addEventListener("click", abrirModos);
+  $("de-novo").addEventListener("click", () => { if (naCopa) { Som.tocar("toque"); irPara("copa"); } else abrirModos(); });
   $("voltar").addEventListener("click", voltar);
   document.addEventListener("keydown", (e) => {
     if (estado.tela !== "inicio" && estado.tela !== "fim") return;
-    const naGrade = estado.tela === "inicio" && (passoMenu === "time" || passoMenu === "rival");
-    const colunas = naGrade ? getComputedStyle($("times")).gridTemplateColumns.split(" ").length : 0;
+    const naGrade = estado.tela === "inicio" && (passoMenu === "time" || passoMenu === "rival"), naEstante = estado.tela === "inicio" && passoMenu === "copas";
+    const colunas = naGrade || naEstante ? getComputedStyle($(naGrade ? "times" : "copas")).gridTemplateColumns.split(" ").length : 0;
     const seta = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: colunas, ArrowUp: -colunas }[e.key] || 0;
     const confirma = e.key === "Enter" || e.key === " ";
     if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia")) return; // o botão focado responde
@@ -1723,13 +1998,14 @@
     if (!seta && !confirma) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (estado.tela === "fim" || passoMenu === "titulo") { if (confirma) abrirModos(); return; }
-    const opcoes = passoMenu === "modo" ? modos : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled) : cartas.filter((k) => !k.b.hidden);
+    if (estado.tela === "fim" || passoMenu === "titulo" || passoMenu === "copa") { if (confirma) $(estado.tela === "fim" ? "de-novo" : passoMenu === "copa" ? "copa-jogar" : "jogar").click(); return; }
+    const opcoes = passoMenu === "copas" ? cartasCopa : passoMenu === "modo" ? modos : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
       if (naGrade) { marcarTime(k.u); k.b.focus(); }
-      else if (passoMenu === "modo") { modoTime = k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+      else if (naEstante) { marcarCopa(k.u); k.b.focus(); }
+      else if (passoMenu === "modo") { naCopa = k.papel === "copa"; modoTime = naCopa || k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
       return;
     }
     // Tab leva o foco para outra carta: vale a que está em foco
@@ -1737,9 +2013,10 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; } };
+  if (location.hash === "#teste") window.__teste = { estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; } };
 
   escolher(azul);
+  lerCopa();
   if (location.protocol.startsWith("http")) fetch("../api/jogadores").then((r) => (r.ok ? r.json() : [])).then(receberTorcida).catch(() => {});
   escolherTamanho(2);
   posicionar(null);
