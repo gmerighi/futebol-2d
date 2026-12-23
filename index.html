@@ -167,6 +167,15 @@
     #modos .carta, #tamanhos .carta { width: clamp(140px, 22vw, 230px); font-size: clamp(20px, 3vw, 32px); }
     #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32vh, 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8vw, 10px); }
+    #times .carta { width: clamp(52px, 8.4vw, 104px); padding: 3px 2px 4px; border-width: 3px; border-radius: 12px; font-size: clamp(12px, 1.6vw, 18px); }
+    #times .carta canvas { height: clamp(38px, 12vh, 92px); }
+    #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #times .carta:disabled { opacity: 0.4; cursor: default; }
+    #confronto { height: clamp(80px, 22vh, 190px); width: auto; }
+    .siglas { position: absolute; top: 100%; left: 0; right: 0; display: flex; justify-content: space-around; margin-top: 2px; }
+    .siglas[hidden] { display: none; }
+    .siglas b { padding: 2px 8px; border-radius: 999px; background: var(--tinta); color: var(--creme); font: 700 clamp(12px, 1.6vw, 18px)/1.2 var(--fonte); }
     #voltar {
       position: absolute;
       top: 2%;
@@ -244,6 +253,7 @@
         <div class="marcador">
           <img alt="" src="design/ancoras/placar.png">
           <span id="gols-azul">0</span><span id="gols-vermelho">0</span>
+          <div id="siglas" class="siglas" hidden><b></b><b></b></div>
         </div>
       </div>
       <p id="dica">Arraste o dedo para correr</p>
@@ -259,10 +269,12 @@
 
     <div id="inicio" class="tela ativa">
       <div class="miolo">
-        <strong>Futebol</strong>
+        <strong id="titulo">Futebol</strong>
+        <canvas id="confronto" width="400" height="200" aria-hidden="true" hidden></canvas>
         <button id="jogar" class="acao" type="button">Jogar</button>
         <div id="modos" class="cartas" role="group" aria-label="Modo" hidden></div>
         <div id="tamanhos" class="cartas" role="group" aria-label="Jogadores" hidden></div>
+        <div id="times" class="cartas" role="group" aria-label="Times" hidden></div>
         <div id="escolha" class="cartas" role="group" aria-label="Personagem" hidden></div>
       </div>
       <button id="voltar" type="button" aria-label="Voltar" hidden>
@@ -275,6 +287,7 @@
         <div class="marcador">
           <img alt="" src="design/ancoras/placar.png">
           <span id="fim-azul">0</span><span id="fim-vermelho">0</span>
+          <div id="fim-siglas" class="siglas" hidden><b></b><b></b></div>
         </div>
         <button id="de-novo" class="acao" type="button">Jogar de novo</button>
       </div>
