@@ -7,6 +7,7 @@
     f.addEventListener('input', (e) => { marcar(e.target, false); dizer(''); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (f.dataset.rota === 'jogador') f.elements.email.required = f.elements.novidades.checked; // só as novidades precisam de endereço
       const campos = [...f.elements].filter((c) => c.willValidate && c.name !== 'site'), ruins = campos.filter((c) => !c.checkValidity());
       for (const c of campos) marcar(c, false);
       for (const c of ruins) marcar(c, true);
@@ -20,7 +21,7 @@
       dizer('');
       try {
         const r = await fetch(`api/${f.dataset.rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-        if (r.ok) { f.reset(); dizer('Abra o e-mail que enviamos para confirmar.'); } else dizer(r.status === 422 ? 'Confira o nome e o e-mail' : 'Não foi possível enviar. Tente de novo.', true);
+        if (r.ok) { f.reset(); dizer(d.email ? 'Abra o e-mail que enviamos para confirmar.' : 'Jogador recebido'); } else dizer(r.status === 422 ? 'Confira o nome e o e-mail' : 'Não foi possível enviar. Tente de novo.', true);
       } catch { dizer('Sem conexão. Tente de novo.', true); }
       botao.disabled = false;
     });

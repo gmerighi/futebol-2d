@@ -76,6 +76,18 @@ assert chave('confirmar', t) == 200 and [m[0] for m in caixa[-2:]] == ['avo@exem
 n = len(caixa)
 assert chave('confirmar', t) == 410 and len(caixa) == n
 
+# sem e-mail: direto para a fila, só o dono é avisado, e ainda depende da aprovação
+n = len(caixa)
+assert pede(email='', novidades=True) == 422 and pede(email='', responsavel=False) == 422 and pede(email='', site='robo') == 200 and len(caixa) == n
+semmail = {k: v for k, v in BASE.items() if k != 'email'}
+assert c.post('/api/jogador', json=semmail).status_code == 200 and pede(email=' ') == 200 and [m[0] for m in caixa[n:]] == ['dono@exemplo.com'] * 2
+novos = sql("SELECT id, situacao, confirmado_em IS NOT NULL FROM jogadores WHERE email = ''")
+assert len(novos) == 2 and all(x[1:] == ('novo', 1) for x in novos) and publica() == []
+subprocess.run([sys.executable, 'aprovar.py', 'sim', str(novos[0][0])], cwd=os.path.dirname(os.path.abspath(__file__)), check=True, capture_output=True)
+assert [x['id'] for x in publica()] == [novos[0][0]]
+main.SEM_EMAIL = 2
+assert pede(email='') == 503 and pede(email='prima@exemplo.com') == 200
+
 # só novidades; repetir não manda de novo; link vencido
 assert c.post('/api/inscrever', json={'email': ' Tia@Exemplo.com '}).status_code == 200 and caixa[-1][0] == 'tia@exemplo.com'
 sql("UPDATE pedidos SET em = datetime('now', '-3 days') WHERE email = 'tia@exemplo.com'")

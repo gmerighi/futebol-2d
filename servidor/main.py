@@ -1,7 +1,8 @@
 """Futebol 2D: novidades por e-mail e "Seu jogador no jogo".
 
-Só vale o que o responsável confirma pelo link recebido por e-mail. O jogador confirmado ainda espera a aprovação
-do dono do jogo (aprovar.py) antes de aparecer. Cancelar apaga o cadastro. Não guarda IP.
+O e-mail é opcional no jogador: com ele, só vale o que se confirma pelo link recebido; sem ele, o pedido já entra na
+fila. Nos dois casos, o jogador espera a aprovação do dono do jogo (aprovar.py) antes de aparecer. Cancelar apaga o
+cadastro. Não guarda IP.
 """
 import hashlib
 import logging
@@ -28,6 +29,7 @@ VALE = '-48 hours'  # validade do link
 POR_PESSOA = 3  # e-mails de confirmação por dia para a mesma caixa
 TETO = 200  # por dia no total, para ninguém usar o serviço para encher caixas alheias
 POR_EMAIL = 5  # jogadores por responsável
+SEM_EMAIL = 50  # jogadores sem e-mail por dia no total: cada um vira um aviso ao dono
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 log = logging.getLogger('uvicorn.error')
@@ -77,6 +79,7 @@ class Novidades(BaseModel):
 
 
 class Jogador(Novidades):
+    email: str = Field(default='', max_length=254)  # vazio: sem link de confirmação
     nome: str = Field(max_length=40)
     posicao: Literal['atacante', 'goleiro']
     numero: int = Field(ge=1, le=99)
@@ -135,22 +138,42 @@ def inscrever(p: Novidades, depois: BackgroundTasks):
     return {'ok': True}  # a mesma resposta em todos os casos: não revela quem é inscrito
 
 
+def guardar(con, p, email, nome):
+    # número sorteado: o de um cadastro apagado não volta em outro, e a aprovação vale só para quem foi visto
+    return con.execute('INSERT INTO jogadores (id, email, codigo, nome, posicao, numero, pele, cabelo, cor, novidades) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                       (10**8 + secrets.randbelow(9 * 10**8), email, secrets.token_urlsafe(24), nome, p.posicao, p.numero, p.pele, p.cabelo, p.cor, p.novidades)).lastrowid
+
+
+def sem_email(p, nome, depois):
+    """Sem link a confirmar: vai direto para a fila de aprovação."""
+    with closing(abrir()) as con, con:
+        con.execute('BEGIN IMMEDIATE')
+        if con.execute("SELECT count(*) FROM jogadores WHERE email = '' AND criado_em > datetime('now', '-1 day')").fetchone()[0] >= SEM_EMAIL:
+            raise HTTPException(503, 'Muitos pedidos hoje')
+        novo = guardar(con, p, '', nome)
+        con.execute("UPDATE jogadores SET confirmado_em = datetime('now') WHERE id = ?", (novo,))
+    if os.environ.get('AVISO_EMAIL'):
+        depois.add_task(enviar, os.environ['AVISO_EMAIL'], aviso_ao_dono(novo))
+    return {'ok': True}
+
+
 @app.post('/api/jogador')
 def jogador(p: Jogador, depois: BackgroundTasks):
-    email, nome = endereco(p), ' '.join(p.nome.split())
+    # as novidades precisam de um endereço; o jogador, não
+    email, nome = endereco(p) if p.novidades or p.email.strip() else '', ' '.join(p.nome.split())
     if len(nome) > 16 or not NOME.fullmatch(nome):
         raise HTTPException(422, 'Nome inválido')
     if p.site:
         return {'ok': True}
+    if not email:
+        return sem_email(p, nome, depois)
     conferir_envio()
     token = None
     with closing(abrir()) as con, con:
         con.execute('BEGIN IMMEDIATE')
         conferir_teto(con)
         if con.execute('SELECT count(*) FROM jogadores WHERE email = ? AND confirmado_em IS NOT NULL', (email,)).fetchone()[0] < POR_EMAIL:
-            # número sorteado: o de um cadastro apagado não volta em outro, e a aprovação vale só para quem foi visto
-            novo = con.execute('INSERT INTO jogadores (id, email, codigo, nome, posicao, numero, pele, cabelo, cor, novidades) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                               (10**8 + secrets.randbelow(9 * 10**8), email, secrets.token_urlsafe(24), nome, p.posicao, p.numero, p.pele, p.cabelo, p.cor, p.novidades)).lastrowid
+            novo = guardar(con, p, email, nome)
             token = registrar(con, email, novo)
             if not token:
                 con.execute('DELETE FROM jogadores WHERE id = ?', (novo,))  # sem link não há como confirmar: não guarda

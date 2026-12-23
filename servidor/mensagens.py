@@ -46,7 +46,7 @@ def aviso_ao_dono(numero):
     m = EmailMessage()
     m['Subject'] = 'Novo jogador para aprovar: Futebol'
     m['Auto-Submitted'] = 'auto-generated'
-    m.set_content(f'Um responsável confirmou um jogador. Ele só entra no jogo depois da sua aprovação.\n\nNúmero do pedido: {numero}\n')
+    m.set_content(f'Chegou um jogador. Ele só entra no jogo depois da sua aprovação.\n\nNúmero do pedido: {numero}\n')
     return m
 
 
