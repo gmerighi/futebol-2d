@@ -24,7 +24,9 @@ Abra http://127.0.0.1:8766 para o jogo e http://127.0.0.1:8766/landing/ para o s
 | Correr | Arrastar o dedo na metade esquerda | Setas ou WASD |
 | Chutar ou pular (goleiro) | Botão grande; segurar dá mais força | Espaço |
 | Passar | Passe | X |
-| Driblar | Drible | C |
+| Driblar, com a bola | Drible | C |
+| Dar rasteira, sem a bola | O mesmo botão | C |
+| Trocar entre visão de lado e de cima | Botão no alto, à direita | V |
 
 ## Onde fica cada coisa
 
@@ -37,7 +39,7 @@ Abra http://127.0.0.1:8766 para o jogo e http://127.0.0.1:8766/landing/ para o s
 | `design/` | Imagens e guia visual |
 | `landing/` | O site; `gerar.py` tira as imagens dele do próprio jogo |
 
-Em `jogo.js`, bons lugares para começar a mexer: `NIVEL` (goleiros), `MARCA` (marcação), `DRIBLE`, `FALTA`, `COPAS` (competições e times) e `NATAL`.
+Em `jogo.js`, bons lugares para começar a mexer: `NIVEL` (goleiros), `MARCA` (marcação), `DRIBLE`, `RASTEIRA`, `FALTA`, `DEFESA` (super defesa), `INVASAO`, `COPAS` (competições e times) e `NATAL`.
 De 1º de dezembro a 6 de janeiro o jogo fica de Natal. Para ver em outra época, abra com `?natal=1`; para desligar, `?natal=0`.
 
 ## Colaborar

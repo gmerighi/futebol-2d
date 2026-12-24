@@ -144,6 +144,28 @@
       osc('triangle', 300, 900, t, 0.9, 0.12);
       ruido('highpass', 4000, 0.7, t, 0.5, 0.1, 0.05);
     },
+    luva: function (t) {
+      [988, 1319, 1760].forEach(function (f, i) { osc('sine', f, f, t + i * 0.06, 0.18, 0.16); });
+    },
+    // a luva segura o super chute: estalo, grave e um brilho que sobe
+    superdefesa: function (t) {
+      ruido('highpass', 2200, 0.7, t, 0.08, 0.8);
+      osc('sine', 210, 45, t, 0.5, 1.6);
+      ruido('lowpass', 600, 0.8, t, 0.3, 0.9);
+      [784, 988, 1175, 1568].forEach(function (f, i) { osc('square', f, f, t + 0.12 + i * 0.07, 0.18, 0.13); });
+    },
+    rasteira: function (t) {
+      ruido('bandpass', 1400, 0.8, t, 0.4, 0.55, 0.03);
+      ruido('lowpass', 500, 0.8, t, 0.3, 0.3);
+    },
+    latido: function (t) {
+      [0, 0.17].forEach(function (d) { osc('sawtooth', 720, 330, t + d, 0.11, 0.35); ruido('bandpass', 1100, 1.5, t + d, 0.09, 0.4); });
+    },
+    // a torcida pula o alambrado: burburinho que cresce e uma corneta desafinada
+    invasao: function (t) {
+      ruido('bandpass', 900, 0.8, t, 2.6, 0.8, 0.5);
+      [392, 494, 587, 494, 587].forEach(function (f, i) { osc('square', f, f * 0.98, t + i * 0.14, 0.15, 0.16); });
+    },
     toque: function (t) {
       osc('square', 1200, 900, t, 0.04, 0.12);
     }
