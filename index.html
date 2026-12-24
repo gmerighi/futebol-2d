@@ -184,13 +184,19 @@
     #times .carta canvas { height: clamp(38px, 12vh, 92px); }
     #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #times .carta:disabled { opacity: 0.4; cursor: default; }
-    #copas { display: grid; grid-template-columns: repeat(3, auto); }
-    #copas { gap: clamp(5px, 1.6vh, 16px) clamp(8px, 1.6vw, 18px); }
-    #copas .carta { width: clamp(150px, 23vw, 250px); padding-block: clamp(2px, 0.8vh, 8px); font-size: clamp(14px, min(2.1vw, 3.4vh), 26px); }
+    #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três: as seis primeiras, as da segunda etapa e as da terceira */
+    #copas { gap: clamp(5px, 1.6vh, 16px) clamp(6px, 1.1vw, 18px); }
+    #copas .carta { width: clamp(112px, (100vw - 196px) / 4, 250px); padding-inline: 0; padding-block: clamp(2px, 0.8vh, 8px); font-size: clamp(12px, min(1.8vw, 3.4vh), 25px); white-space: nowrap; }
     #copas .carta canvas { height: clamp(48px, 19vh, 180px); }
     #copas .carta:disabled { cursor: default; }
     #copas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); transform: scale(1.04); }
     #inicio.festa { background: rgba(20, 48, 36, 0.35); }
+    /* final secreto: o desenho do Miguel com a frase dele */
+    #final { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2vh, 18px); }
+    #final #final-texto { max-width: 24em; padding: 0 12px; font-size: clamp(20px, min(3.6vw, 6.4vh), 48px); line-height: 1.12; text-align: center; text-wrap: balance; }
+    #final img { max-width: 88vw; height: 48vh; object-fit: contain; border: 4px solid var(--tinta); border-radius: 18px; background: white; }
+    #final-numero { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(16px, 2.2vw, 26px); }
+    .final-pe { display: flex; align-items: center; gap: 16px; }
     #copa { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 20px); }
     #copa #copa-nome { font-size: clamp(28px, 4.6vw, 56px); }
     #copa-taca { height: clamp(150px, 48vh, 400px); width: auto; }
@@ -228,6 +234,9 @@
       cursor: pointer;
       touch-action: manipulation;
     }
+    /* gols somados em todas as competições, embaixo do voltar */
+    #gols-total { position: absolute; bottom: 4%; left: calc(var(--esq, 0px) + 10px); width: 62px; padding: 6px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); color: var(--tinta); font-size: 22px; line-height: 1; }
+    #gols-total img { width: 32px; height: 32px; }
     #voltar:active { background-image: url("design/ancoras/botao-press.png"); }
     #voltar svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .carta:focus-visible { outline: 4px solid white; outline-offset: 2px; }
@@ -323,6 +332,11 @@
         <div id="copas" class="cartas" role="group" aria-label="Competição" hidden></div>
         <div id="times" class="cartas" role="group" aria-label="Times" hidden></div>
         <div id="escolha" class="cartas" role="group" aria-label="Personagem" hidden></div>
+        <div id="final" hidden>
+          <strong id="final-texto"></strong>
+          <img id="final-desenho" alt="">
+          <div class="final-pe"><span id="final-numero"></span><button id="final-continuar" class="acao" type="button">Continuar</button></div>
+        </div>
         <div id="copa" hidden>
           <strong id="copa-nome"></strong>
           <canvas id="copa-taca" width="520" height="250" aria-hidden="true" hidden></canvas>
@@ -336,6 +350,7 @@
           </div>
         </div>
       </div>
+      <div id="gols-total" role="img" hidden><img src="design/ancoras/bola.png" alt=""><span></span></div>
       <button id="voltar" type="button" aria-label="Voltar" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>
       </button>

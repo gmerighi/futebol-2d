@@ -314,26 +314,41 @@
     ["brasil", "Brasileirão", "bola", ["#e6ebf2", "#a9b4c4"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC"],
     ["inglaterra", "Premier League", "larga", ["#ffd84d", "#c98f12"], "MCI MUN CHE LIV ARS TOT NEW AVL EVE"],
     ["espanha", "La Liga", "alcas", ["#ffd84d", "#c98f12"], "RMA BAR ATM SEV VAL BET ATH RSO"],
-    // estas só abrem para quem já ganhou todas as de cima
-    ["mundo", "Copa do Mundo", "globo", ["#ffd84d", "#c98f12"], "BRA ARG URU FRA ALE ESP ING POR HOL BEL CRO SUI MAR JAP MEX EUA", true],
-    ["sulamericana", "Sul-Americana", "alcas", ["#eeb27c", "#a55f2b"], "SAO SAN VAS GRE CAM BAH RAC LAN IND SLO EST PEN CER UCH LDU IDV ANL AME", true],
-    ["copabrasil", "Copa do Brasil", "larga", ["#ffd84d", "#0b7a3b"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC FOR CEA SPT GOI", true],
-  ].map(([id, nome, forma, metal, times, especial = false]) => ({ id, nome, forma, metal, especial, times: times.split(" ").map(porSigla) }));
+    // o número é a etapa: cada uma só abre para quem já ganhou todas as da etapa anterior
+    ["mundo", "Copa do Mundo", "globo", ["#ffd84d", "#c98f12"], "BRA ARG URU FRA ALE ESP ING POR HOL BEL CRO SUI MAR JAP MEX EUA", 1],
+    ["sulamericana", "Sul-Americana", "alcas", ["#eeb27c", "#a55f2b"], "SAO SAN VAS GRE CAM BAH RAC LAN IND SLO EST PEN CER UCH LDU IDV ANL AME", 1],
+    ["copabrasil", "Copa do Brasil", "larga", ["#ffd84d", "#0b7a3b"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC FOR CEA SPT GOI", 1],
+    ["supercopa", "Supercopa do Brasil", "alcas", ["#ffd84d", "#1746a2"], "PAL FLA COR VAS SAN BOT CRU CAM CAP GRE INT SAO BAH FLU", 2],
+    ["recopa", "Recopa", "larga", ["#e6ebf2", "#c98f12"], "PAL FLA FLU BOT SAO INT GRE CAM CRU BOC RIV RAC PEN NAC COL LDU OLI LAN IND SLO EST IDV ANL", 2],
+    ["mundial", "Mundial de Clubes", "estrela", ["#ffd84d", "#c98f12"], "PAL FLA COR SAO FLU BOC RIV PEN RMA BAR ATM MCI CHE LIV PSG BAY JUV INM HIL NAS URA AHL", 2],
+  ].map(([id, nome, forma, metal, times, etapa = 0]) => ({ id, nome, forma, metal, etapa, times: times.split(" ").map(porSigla) }));
   const RODADAS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]; // eu sou sempre o 0 do grupo A
   const SEMI = 3, FINAL = 4;
   let naCopa = false, copaEscolhida = COPAS[0];
   let copa = null; // a competição em andamento: { id, meu, quem, torcida, grupos, jogos: [fase, a, b, gols a, gols b], fase, fim }
   let trofeus = {}; // quantas vezes ganhei cada uma
-  const liberada = (u) => !u.especial || COPAS.every((c) => c.especial || trofeus[c.id] > 0);
+  const ganhouEtapa = (n) => COPAS.every((c) => c.etapa !== n || trofeus[c.id] > 0);
+  const liberada = (u) => !u.etapa || ganhouEtapa(u.etapa - 1);
+  let gols = 0; // do meu time, somando todas as competições
+  // finais secretos do Miguel. Sem o desenho dele, o final fica desligado; quem já merecia vê assim que o desenho entrar
+  const FINAIS = [
+    { id: "coroa", numero: 1, desenho: "", texto: "Você ganhou todas as 9 competições! Agora você é nona coroa!", vale: () => ganhouEtapa(0) && ganhouEtapa(1) },
+    { id: "ouro", numero: 2, desenho: "", texto: "100 GOLS?! ISSO NÃO É HUMANO!", vale: () => gols >= 100 },
+  ];
+  const TOTAL_FINAIS = 5;
+  let vistos = []; // os finais que já apareceram
+  const finalPendente = () => FINAIS.find((f) => f.desenho && !vistos.includes(f.id) && f.vale());
   const MEMORIA = "futebol-copa";
   function guardarCopa() {
-    try { localStorage.setItem(MEMORIA, JSON.stringify({ copa: copa && !copa.fim ? copa : null, trofeus })); } catch (e) { /* sem memória no navegador, vale só até fechar */ }
+    try { localStorage.setItem(MEMORIA, JSON.stringify({ copa: copa && !copa.fim ? copa : null, trofeus, gols, vistos })); } catch (e) { /* sem memória no navegador, vale só até fechar */ }
   }
   function lerCopa() {
     try {
       const m = JSON.parse(localStorage.getItem(MEMORIA)) || {};
       for (const c of COPAS) if (m.trofeus && m.trofeus[c.id] > 0) trofeus[c.id] = m.trofeus[c.id];
       const c = m.copa, gol = (n) => Number.isInteger(n) && n >= 0;
+      if (gol(m.gols)) gols = m.gols;
+      if (Array.isArray(m.vistos)) vistos = FINAIS.map((f) => f.id).filter((id) => m.vistos.includes(id));
       if (c && COPAS.some((k) => k.id === c.id && liberada(k)) && c.fase >= 0 && c.fase <= FINAL && Number.isInteger(c.fase) && elenco[c.quem]
         && c.grupos.length === 2 && c.grupos.every((g) => g.length === 4 && g.every(porSigla)) && c.grupos[0][0] === c.meu
         && c.jogos.every((g) => porSigla(g[1]) && porSigla(g[2]) && (gol(g[3]) || g[0] >= SEMI))) copa = c;
@@ -372,6 +387,7 @@
   function registrarJogo(meus, deles) {
     const f = copa.fase;
     let aviso = "";
+    gols += meus;
     if (f < SEMI) {
       const [a, b] = copa.grupos;
       copa.jogos.push([f, copa.meu, a[f + 1], meus, deles]);
@@ -409,7 +425,7 @@
     x.save(); x.translate(cx, base); x.scale(k, k);
     x.lineJoin = x.lineCap = "round";
     const peca = (d, cor) => { x.beginPath(); d(); x.fillStyle = cor; x.fill(); x.lineWidth = 4; x.strokeStyle = TINTA; x.stroke(); };
-    const redonda = tipo === "bola" || tipo === "globo";
+    const redonda = tipo === "bola" || tipo === "globo" || tipo === "estrela";
     if (!redonda) for (const l of [-1, 1]) {
       x.beginPath();
       if (tipo === "alcas") { x.moveTo(l * 24, -116); x.bezierCurveTo(l * 66, -128, l * 62, -62, l * 16, -58); }
@@ -419,12 +435,13 @@
     peca(() => x.rect(-7, -46, 14, 26), escuro);
     if (redonda) {
       peca(() => { x.moveTo(-26, -78); x.quadraticCurveTo(-8, -58, -9, -36); x.lineTo(9, -36); x.quadraticCurveTo(8, -58, 26, -78); x.closePath(); }, claro);
-      peca(() => x.arc(0, -98, 29, 0, Math.PI * 2), tipo === "globo" ? "#4aa3e0" : claro);
+      if (tipo === "estrela") peca(() => { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 17 : 36; x[i ? "lineTo" : "moveTo"](Math.cos(a) * r, -94 + Math.sin(a) * r); } x.closePath(); }, claro);
+      else peca(() => x.arc(0, -98, 29, 0, Math.PI * 2), tipo === "globo" ? "#4aa3e0" : claro);
       if (tipo === "globo") { // continentes inventados, cortados na borda do globo
         x.save(); x.beginPath(); x.arc(0, -98, 27, 0, Math.PI * 2); x.clip(); x.fillStyle = "#3fae5a";
         for (const [ex, ey, a, b, g] of [[-14, -110, 13, 8, -0.5], [-8, -89, 7, 12, 0.3], [17, -104, 9, 13, 0.4], [16, -82, 8, 5, -0.3]]) { x.beginPath(); x.ellipse(ex, ey, a, b, g, 0, Math.PI * 2); x.fill(); }
         x.restore();
-      } else {
+      } else if (tipo === "bola") {
       peca(() => { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; x[i ? "lineTo" : "moveTo"](Math.cos(a) * 11, -98 + Math.sin(a) * 11); } x.closePath(); }, escuro);
       for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; x.beginPath(); x.moveTo(Math.cos(a) * 11, -98 + Math.sin(a) * 11); x.lineTo(Math.cos(a) * 27, -98 + Math.sin(a) * 27); x.stroke(); }
       }
@@ -2357,7 +2374,7 @@
       if (b.disabled) { x.globalCompositeOperation = "source-over"; desenharCadeado(x, 100, 112); }
     }
   }
-  const festaDaTaca = () => estado.tela === "inicio" && passoMenu === "copa" && !!copa && copa.fim === "campeao";
+  const festaDaTaca = () => estado.tela === "inicio" && (passoMenu === "final" || (passoMenu === "copa" && !!copa && copa.fim === "campeao"));
   const no = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
   function camisa(u) {
     const c = no("canvas"); c.width = 84; c.height = 126;
@@ -2411,8 +2428,18 @@
   }
   $("copa-jogar").addEventListener("click", () => { if (!copa.fim) { comecar(); return; } Som.tocar("toque"); copa = null; irPara("copas"); });
 
-  let passoMenu = "titulo"; // titulo | modo | tamanho | time | rival | personagem | copas | copa
+  let passoMenu = "titulo"; // titulo | modo | tamanho | time | rival | personagem | copas | copa | final
+  let depoisDoFinal = "copas";
   function irPara(passo) {
+    // o final secreto entra na frente da estante ou da tabela; se acabei de ser campeão, a festa da taça vem antes
+    const final = (passo === "copas" || (passo === "copa" && copa.fim !== "campeao")) && finalPendente();
+    if (final) {
+      depoisDoFinal = passo; passo = "final";
+      vistos.push(final.id); guardarCopa();
+      $("final-texto").textContent = final.texto;
+      $("final-desenho").src = final.desenho;
+      $("final-numero").textContent = `Final ${final.numero}/${TOTAL_FINAIS}`;
+    }
     passoMenu = passo;
     $("jogar").hidden = passo !== "titulo";
     $("modos").hidden = passo !== "modo";
@@ -2420,8 +2447,10 @@
     $("escolha").hidden = passo !== "personagem";
     const escolhendoTime = passo === "time" || passo === "rival";
     $("times").hidden = $("confronto").hidden = !escolhendoTime;
-    $("titulo").hidden = escolhendoTime || passo === "copas" || passo === "copa";
-    $("copas").hidden = passo !== "copas";
+    $("titulo").hidden = escolhendoTime || passo === "copas" || passo === "copa" || passo === "final";
+    $("final").hidden = passo !== "final";
+    $("copas").hidden = $("gols-total").hidden = passo !== "copas";
+    $("gols-total").lastElementChild.textContent = gols; $("gols-total").setAttribute("aria-label", `Gols: ${gols}`);
     $("copa").hidden = passo !== "copa";
     if (escolhendoTime) { if (!disponiveis().includes(meuTime)) marcarTime(disponiveis()[0]); atualizarTimes(); }
     if (passo === "copas") { marcarCopa(emAndamento() ? copaAtual() : copaEscolhida); desenharCopas(); }
@@ -2437,6 +2466,7 @@
   const anterior = () => {
     if (passoMenu === "modo") return "titulo";
     if (passoMenu === "rival") return "time";
+    if (passoMenu === "final") return depoisDoFinal;
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
     if (passoMenu === "time") return naCopa ? "copas" : "modo";
     if (passoMenu === "personagem") return naCopa ? "time" : modoTime ? "rival" : eu.papel === "atacante" ? "tamanho" : "modo";
@@ -2585,18 +2615,21 @@
   $("jogar").addEventListener("click", abrirModos);
   $("de-novo").addEventListener("click", () => { if (naCopa) { Som.tocar("toque"); irPara("copa"); } else abrirModos(); });
   $("voltar").addEventListener("click", voltar);
+  $("final-continuar").addEventListener("click", () => { Som.tocar("toque"); irPara(depoisDoFinal); });
   document.addEventListener("keydown", (e) => {
     if (estado.tela !== "inicio" && estado.tela !== "fim") return;
     const naGrade = estado.tela === "inicio" && (passoMenu === "time" || passoMenu === "rival"), naEstante = estado.tela === "inicio" && passoMenu === "copas";
-    const colunas = naGrade || naEstante ? getComputedStyle($(naGrade ? "times" : "copas")).gridTemplateColumns.split(" ").length : 0;
-    const seta = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: colunas, ArrowUp: -colunas }[e.key] || 0;
+    const colunas = naGrade ? getComputedStyle($("times")).gridTemplateColumns.split(" ").length : 0;
+    // na estante cada coluna é uma pilha de três: para o lado anda três, para baixo anda uma
+    const [lado, baixo] = naEstante ? [3, 1] : [1, colunas];
+    const seta = { ArrowRight: lado, ArrowLeft: -lado, ArrowDown: baixo, ArrowUp: -baixo }[e.key] || 0;
     const confirma = e.key === "Enter" || e.key === " ";
     if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia")) return; // o botão focado responde
     if (e.key === "Escape") { voltar(); return; }
     if (!seta && !confirma) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (estado.tela === "fim" || passoMenu === "titulo" || passoMenu === "copa") { if (confirma) $(estado.tela === "fim" ? "de-novo" : passoMenu === "copa" ? "copa-jogar" : "jogar").click(); return; }
+    if (estado.tela === "fim" || ["titulo", "copa", "final"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar" }[passoMenu]).click(); return; }
     const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
@@ -2611,7 +2644,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; } };
+  if (location.hash === "#teste") window.__teste = { DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
