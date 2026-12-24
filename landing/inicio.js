@@ -7,3 +7,21 @@
 if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('anim');
 // tela de "fora do ar" guardada no aparelho
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('fora.js').catch(() => {});
+// instalar no Android: o navegador avisa quando dá para instalar, e só então o botão aparece; já instalado, ele some
+(() => {
+  let convite = null;
+  const mostrar = () => { const b = document.getElementById('instalar'); if (b) b.hidden = !convite; };
+  addEventListener('beforeinstallprompt', (e) => {
+    if (!/Android/i.test(navigator.userAgent)) return;
+    e.preventDefault(); convite = e; mostrar();
+  });
+  addEventListener('appinstalled', () => { convite = null; mostrar(); });
+  addEventListener('DOMContentLoaded', () => {
+    mostrar();
+    document.getElementById('instalar')?.addEventListener('click', async () => {
+      if (!convite) return;
+      const c = convite; convite = null; // cada convite só pode ser usado uma vez
+      await c.prompt(); await c.userChoice; mostrar();
+    });
+  });
+})();
