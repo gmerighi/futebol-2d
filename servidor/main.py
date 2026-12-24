@@ -19,6 +19,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from mensagens import aviso_ao_dono, boas_vindas, confirmar_jogador, confirmar_novidades, jogador_recebido
+from partidas import montar
 
 BANCO = os.environ.get('FUTEBOL_BANCO', '/var/lib/futebol/inscritos.db')
 SITE = os.environ.get('FUTEBOL_SITE', 'https://futebol.glamos.online')
@@ -219,3 +220,6 @@ def jogadores():
     with closing(abrir()) as con:
         r = con.execute("SELECT id, nome, posicao, numero, pele, cabelo, cor FROM jogadores WHERE situacao = 'aprovado' AND confirmado_em IS NOT NULL ORDER BY confirmado_em, id").fetchall()
     return [dict(zip(('id', 'nome', 'posicao', 'numero', 'pele', 'cabelo', 'cor'), x)) for x in r]
+
+
+montar(app, abrir, modos=('1x1', '2x2', 'goleiro', 'time', 'copa'))

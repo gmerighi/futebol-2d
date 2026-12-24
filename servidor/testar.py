@@ -99,3 +99,33 @@ main.TETO = 1
 assert c.post('/api/inscrever', json={'email': 'outra@exemplo.com'}).status_code == 503 and c.post('/api/inscrever', json={'email': 'tia@exemplo.com'}).status_code == 503 and pede() == 503  # inscrito ou não, a mesma resposta
 assert c.get('/docs').status_code == 404
 print('servidor: ok')
+
+# partidas: começa, avisa, termina; código de outra visita não mexe; explorar não conta como partida
+from fastapi import FastAPI  # noqa: E402
+
+import partidas  # noqa: E402
+
+relogio = [1_800_000_000]
+partidas.time.time = lambda: relogio[0]
+A, B, V, W = ('a' * 32, 'b' * 32, 'c' * 32, 'd' * 32)
+joga = lambda **k: c.post('/api/partida', json={'id': A, 'visita': V, 'modo': '1x1', **k}).status_code
+ve = lambda: c.get('/api/painel').json()
+for ruim in (dict(modo='x'), dict(id='1'), dict(visita='<b>'), dict(fim='x'), dict(meus=100), dict(meus=-1)):
+    assert joga(**ruim) == 422, ruim
+assert ve()['agora'] == 0 and joga() == 204 and ve()['agora'] == 1
+relogio[0] += 30
+assert joga() == 204 and joga(visita=W, fim='derrota') == 204 and ve()['total'] == dict(partidas=1, visitas=1, terminadas=0, segundos=30)
+relogio[0] += 3600  # aba escondida por uma hora
+assert ve()['agora'] == 0 and joga(fim='vitoria', meus=3, deles=1) == 204
+assert ve()['total'] == dict(partidas=1, visitas=1, terminadas=1, segundos=75) and ve()['agora'] == 0
+assert joga(fim='derrota') == 204 and ve()['modos'][0]['vitorias'] == 1  # terminada não muda mais
+partidas.TETO = 1
+assert joga(id=B) == 503
+partidas.TETO = 5000
+outro = FastAPI()
+partidas.montar(outro, main.abrir, modos=('1x1',), fora=('explorar',))
+o = TestClient(outro)
+assert o.post('/api/partida', json=dict(id=B, visita=W, modo='explorar')).status_code == 204
+r = o.get('/api/painel').json()
+assert r['agora'] == 1 and r['total']['partidas'] == 1 and r['total']['visitas'] == 2 and [m['modo'] for m in r['modos']] == ['1x1']
+print('partidas ok')

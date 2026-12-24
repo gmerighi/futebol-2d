@@ -1,0 +1,72 @@
+"""Contagem anônima de partidas. O jogo avisa quando uma partida começa, a cada 30 segundos e quando termina.
+
+Cada partida leva dois códigos sorteados: o dela e o da visita, que só existe enquanto a página está aberta.
+Não guarda nome, IP nem aparelho. O mesmo arquivo serve o Futebol 2D e A Última Forja.
+"""
+import time
+from contextlib import closing
+from typing import Literal
+
+from fastapi import HTTPException, Response
+from pydantic import BaseModel, Field
+
+SINAL = 30  # segundos entre dois avisos do jogo
+TETO = 5000  # partidas novas por dia: acima disso é abuso, e não gente jogando
+DIAS = 30  # quantos dias o painel mostra, no horário de Brasília
+
+
+class Partida(BaseModel):
+    id: str = Field(pattern=r'^[0-9a-f]{32}$')
+    visita: str = Field(pattern=r'^[0-9a-f]{32}$')
+    modo: str = Field(max_length=20)
+    fim: Literal['vitoria', 'empate', 'derrota'] | None = None
+    meus: int | None = Field(default=None, ge=0, le=99)
+    deles: int | None = Field(default=None, ge=0, le=99)
+
+
+def montar(app, abrir, modos, fora=()):
+    """`modos`: os aceitos. `fora`: aceitos que valem como tempo de jogo, mas não como partida."""
+
+    def banco():
+        con = abrir()
+        con.execute("""CREATE TABLE IF NOT EXISTS partidas (id TEXT PRIMARY KEY, visita TEXT NOT NULL, modo TEXT NOT NULL,
+            inicio INTEGER NOT NULL, ultimo INTEGER NOT NULL, segundos INTEGER NOT NULL DEFAULT 0, fim TEXT, meus INTEGER, deles INTEGER,
+            conta INTEGER NOT NULL DEFAULT 1)""")
+        con.execute('CREATE INDEX IF NOT EXISTS partidas_inicio ON partidas (inicio)')
+        return con
+
+    @app.post('/api/partida', status_code=204)
+    def partida(p: Partida):
+        if p.modo not in modos and p.modo not in fora:
+            raise HTTPException(422, 'Modo inválido')
+        agora = int(time.time())
+        with closing(banco()) as con, con:
+            con.execute('BEGIN IMMEDIATE')
+            # aba escondida não avisa: o intervalo conta só até um sinal e meio, para a pausa não virar tempo de jogo
+            con.execute("""UPDATE partidas SET segundos = segundos + min(? - ultimo, ?), ultimo = ?, fim = ?, meus = ?, deles = ?
+                WHERE id = ? AND visita = ? AND fim IS NULL""", (agora, SINAL * 3 // 2, agora, p.fim, p.meus, p.deles, p.id, p.visita))
+            if con.execute('SELECT 1 FROM partidas WHERE id = ?', (p.id,)).fetchone():
+                return
+            if con.execute('SELECT count(*) FROM partidas WHERE inicio > ?', (agora - 86400,)).fetchone()[0] >= TETO:
+                raise HTTPException(503, 'Muitas partidas hoje')
+            con.execute('INSERT INTO partidas (id, visita, modo, inicio, ultimo, fim, meus, deles, conta) VALUES (?,?,?,?,?,?,?,?,?)',
+                        (p.id, p.visita, p.modo, agora, agora, p.fim, p.meus, p.deles, p.modo in modos))
+
+    @app.get('/api/painel')
+    def painel(r: Response):
+        """Só para o dono: o nginx não publica este endereço; o painel do Mac lê por SSH."""
+        r.headers['Cache-Control'] = 'no-store'
+        agora = int(time.time())
+        nomes = ('partidas', 'visitas', 'terminadas', 'segundos')
+        with closing(banco()) as con:
+            ativos = con.execute('SELECT count(DISTINCT visita) FROM partidas WHERE fim IS NULL AND ultimo > ?', (agora - SINAL * 7 // 3,)).fetchone()[0]
+            total = con.execute("""SELECT coalesce(sum(conta), 0), count(DISTINCT visita), coalesce(sum(conta AND fim IS NOT NULL), 0),
+                coalesce(sum(segundos), 0) FROM partidas""").fetchone()
+            dias = con.execute("""SELECT date(inicio, 'unixepoch', '-3 hours') AS dia, sum(conta), count(DISTINCT visita), sum(conta AND fim IS NOT NULL),
+                sum(segundos) FROM partidas WHERE inicio > ? GROUP BY dia ORDER BY dia DESC LIMIT ?""", (agora - (DIAS + 1) * 86400, DIAS)).fetchall()
+            por_modo = con.execute("""SELECT modo, count(*), sum(fim IS NOT NULL), coalesce(sum(fim = 'vitoria'), 0), sum(segundos) FROM partidas
+                WHERE conta GROUP BY modo ORDER BY count(*) DESC, modo""").fetchall()
+            hoje = con.execute("SELECT date(?, 'unixepoch', '-3 hours')", (agora,)).fetchone()[0]
+        return {'agora': ativos, 'hoje': hoje, 'total': dict(zip(nomes, total)),
+                'dias': [dict(zip(('dia', *nomes), d)) for d in dias],
+                'modos': [dict(zip(('modo', 'partidas', 'terminadas', 'vitorias', 'segundos'), m)) for m in por_modo]}
