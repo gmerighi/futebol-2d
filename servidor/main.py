@@ -222,4 +222,4 @@ def jogadores():
     return [dict(zip(('id', 'nome', 'posicao', 'numero', 'pele', 'cabelo', 'cor'), x)) for x in r]
 
 
-montar(app, abrir, modos=('1x1', '2x2', 'goleiro', 'time', 'copa'))
+montar(app, abrir, modos=('1x1', '2x2', '3x3', 'goleiro', 'time', 'copa'))
