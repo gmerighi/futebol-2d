@@ -67,8 +67,13 @@
   const gAzul = pessoa("azul", "goleiro", "gAzul", "Matheus", { tipo: "franja", cor: "#a8682a" });
   const gVermelho = pessoa("vermelho", "goleiro", "gVermelho", "Vovô Paulo", { tipo: "curto", cor: "#d9dce1" });
   const elenco = [azul, joao, vermelho, tharcisio, gAzul, gVermelho];
-  // o terceiro de cada time, só no 3 x 3: não tem nome nem carta de escolha
+  // o terceiro de cada time, só no 3 x 3: não tem carta de escolha, e o nome é sorteado a cada partida
   const reforcos = [pessoa("azul", "atacante", "azul", "", { tipo: "franja", cor: "#e0b04a" }), pessoa("vermelho", "atacante", "vermelho", "", { tipo: "cacheado", cor: "#231a16" })];
+  const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito"];
+  function batizarReforcos() {
+    const livres = NOMES.filter((n) => !todos.some((p) => p.nome === n && !reforcos.includes(p))); // sem repetir o jogador da torcida
+    for (const p of reforcos) p.nome = livres.splice(Math.floor(Math.random() * livres.length), 1)[0];
+  }
   let linha = elenco.slice(0, 4), todos = elenco; // quem está em campo
   azul.parceiro = joao; joao.parceiro = azul;
   vermelho.parceiro = tharcisio; tharcisio.parceiro = vermelho;
@@ -2588,6 +2593,7 @@
     uniformeCarta = null;
     vestir();
     escalar();
+    batizarReforcos();
     prepararGente();
     zerarGente();
     $("partida").classList.toggle("sozinho", linha.length === 2);
