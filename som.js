@@ -98,6 +98,12 @@
       zunido.gain.setTargetAtTime(0, t, 0.02);
       zunido = null;
     },
+    // o jogador arma a perna: sopro e tom que sobem até a explosão
+    arma: function (t) {
+      osc('sawtooth', 90, 520, t, 0.7, 0.14);
+      osc('sine', 60, 240, t, 0.7, 0.5);
+      ruido('bandpass', 800, 0.8, t, 0.7, 0.6, 0.6);
+    },
     // explosão: estalo, grave que desce e o vento da bola passando
     super: function (t) {
       ruido('highpass', 2500, 0.7, t, 0.09, 1);
