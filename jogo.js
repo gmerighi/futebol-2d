@@ -577,12 +577,14 @@
       pA = 0.15;
     }
     if (p.rasteira > 0 || p.chao > 0) { pA = -0.35; pB = -0.75; } // pernas esticadas para a frente
+    if (p.papel === "goleiro" && p.cena && p.cena.giro > 0.5) { const b = Math.sin(estado.t * 16) * 0.12; pA = 0.42 + b; pB = -0.22 - b; } // voando
     mola(m.pernas[0], pA, dt);
     mola(m.pernas[1], pB, dt, p.chuteT > 0 ? 520 : 260, 22);
 
     // braços: contrários às pernas, um pouco atrasados pela mola
     if (p.papel === "goleiro") {
-      const g = p.mergulho > 0 || p.salva > 0;
+      animarDefesa(p, dt);
+      const g = p.mergulho > 0 && !p.cena.ativa;
       const base = g ? -2.1 : -0.15 + Math.sin(estado.t * 2.2 + p.x) * 0.06;
       mola(m.bracos[0], base + (g ? -0.2 : 0.35 * sw), dt, g ? 420 : 200, 18);
       mola(m.bracos[1], base + (g ? 0 : -0.35 * sw), dt, g ? 420 : 200, 18);
@@ -744,6 +746,7 @@
   const FOGO = ["#fff3a8", "#f5c518", "#f07a1c", "#dc2626"];
   function zerarSuper() {
     raio.ativo = false; raio.dono = null; raio.espera = SUPER.espera[0]; bola.super = false;
+    gAzul.usouDefesa = gVermelho.usouDefesa = false;
     apagarLuva(gAzul); apagarLuva(gVermelho);
     rastro = []; faiscas = []; ondas = []; show.lento = show.treme = 0; show.zunindo = false;
   }
@@ -820,25 +823,75 @@
   }
 
   // super defesa: de tempos em tempos a luva do goleiro brilha. Brilhando, o do computador segura até o super chute;
-  // o da criança guarda o brilho, e o pulo seguinte vai atrás da bola aonde ela for
-  const DEFESA = { espera: [9, 15], fica: 7, minha: [7, 12], pulo: 950, alcance: 62 };
+  // o da criança guarda o brilho, e o pulo seguinte vai atrás da bola aonde ela for. O do adversário acende uma vez por jogo
+  // e fica aceso até a super defesa dele, que vale para qualquer chute no gol
+  const DEFESA = { espera: [9, 15], fica: 7, minha: [7, 12], rival: [10, 40], pulo: 950, alcance: 62, cena: 1.55, preso: 0.8 };
   const GELO = ["#e0f7ff", "#7dd3fc", "#38bdf8", "#2563eb"];
   const entre = ([a, b]) => a + Math.random() * (b - a);
-  function apagarLuva(g) { g.brilho = 0; g.brilhoEspera = entre(g === eu ? DEFESA.minha : DEFESA.espera); }
+  const doRival = (g) => g.time !== eu.time;
+  function apagarLuva(g) { g.brilho = 0; g.brilhoEspera = entre(g === eu ? DEFESA.minha : doRival(g) ? DEFESA.rival : DEFESA.espera); }
   function atualizarLuva(g, dt) {
     g.salva = Math.max(0, (g.salva || 0) - dt);
-    if (estado.tela !== "jogo" || bola.super || (eu.papel === "goleiro" && g !== eu)) return;
-    if (g.brilho > 0) { if (g !== eu && (g.brilho -= dt) <= 0) apagarLuva(g); }
+    if (estado.tela !== "jogo" || bola.super || (doRival(g) && g.usouDefesa)) return;
+    if (g.brilho > 0) { if (g !== eu && !doRival(g) && (g.brilho -= dt) <= 0) apagarLuva(g); }
     else if ((g.brilhoEspera -= dt) <= 0) { g.brilho = DEFESA.fica; Som.tocar("luva"); }
   }
+  // faíscas azuis que já nascem afastadas, sem o anel: não tapam o goleiro nem as luvas
+  function respingo(x, y) {
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, v = 380 + Math.random() * 320, vida = 0.3 + Math.random() * 0.3, cx = Math.cos(a), cy = Math.sin(a);
+      faiscas.push({ x: x + cx * 48, y: y + cy * 48, vx: cx * v, vy: cy * v, vida, total: vida, r: 4 + Math.random() * 5, c: GELO[i % 4] });
+    }
+  }
   function superDefesa(g) {
-    estouro(bola.x, bola.y - RAIO_BOLA - bola.z, 38, 520, GELO);
-    if (!CALMO) { show.lento = 0.35; show.treme = 0.7; }
-    bola.super = false; g.levado = false; g.turbo = 0; g.salva = 0.9;
+    g.voa = voo(g, bola.x, bola.y - RAIO_BOLA - bola.z);
+    g.queima = !!bola.super; g.usouDefesa = true;
+    respingo(bola.x, bola.y - RAIO_BOLA - bola.z);
+    if (!CALMO) { show.lento = 0.4; show.treme = 0.7; }
+    bola.super = false; g.levado = false; g.turbo = g.mergulho = 0;
     apagarLuva(g);
     agarrar(g);
+    g.salva = g.comPes ? 0 : DEFESA.cena; // fora da área a bola vai para o pé: sem a cena
     Som.tocar("superdefesa");
   }
+  // a cena da super defesa, só no desenho: agacha, voa esticado na bola, encaixa, cai, levanta e ergue a bola.
+  // giro do corpo, x e alto do quadril (em pixels, a partir do lugar dele), aperta (agachado) e b (0 a 1, braços esticados)
+  const MAOS = { quadril: 33, braco: 68 }; // do chão ao quadril e do quadril à bola, com os braços esticados
+  const PARADO = { giro: 0, x: 0, alto: 0, aperta: 0, b: 0 };
+  const suave = (de, ate, v) => { const k = limitar((v - de) / (ate - de), 0, 1); return k * k * (3 - 2 * k); };
+  // o voo que põe as mãos exatamente neste ponto da tela
+  function voo(g, bx, by) {
+    const giro = limitar(1.55 + (by - (g.y - 40)) / 90, 0.8, 1.95);
+    return { giro, x: limitar((bx - g.x) * g.dir - MAOS.braco * Math.sin(giro), -40, 30), alto: limitar(g.y - MAOS.quadril - by - MAOS.braco * Math.cos(giro), -16, 60), aperta: 0, b: 1 };
+  }
+  function poseDaDefesa(g) {
+    if (g.salva > 0 && bola.dono === g) {
+      const e = DEFESA.cena - g.salva, v = g.voa, cai = suave(0.1, 0.36, e), sobe = suave(0.5, 0.8, e);
+      const empurra = 12 * suave(0, 0.1, e) + 14 * suave(0.1, 0.5, e); // a força da bola ainda o leva para trás
+      return {
+        giro: (v.giro + (1.5 - v.giro) * cai) * (1 - sobe),
+        x: (v.x - empurra) * (1 - sobe),
+        alto: (v.alto + (-18 - v.alto) * cai) * (1 - sobe) + Math.sin(suave(0.84, 1.2, e) * Math.PI) * 18,
+        aperta: 0.14 * Math.sin(suave(0.7, 0.88, e) * Math.PI), b: e < DEFESA.cena - 0.15 ? 1 : 0,
+      };
+    }
+    if (g.turbo > 0) return voo(g, g.x + g.dir * 60, limitar(bola.y - RAIO_BOLA - bola.z, g.y - 90, g.y));
+    if (g.brilho > 0 && g !== eu && bola.super && bola.super !== g.time && bola.vx * g.dir < 0) {
+      const falta = (Math.abs(bola.x - g.x) - DEFESA.alcance) / Math.abs(bola.vx);
+      if (falta < 0 || falta > 0.32) return PARADO;
+      if (falta > 0.15) return { giro: -0.14, x: -4, alto: 0, aperta: 0.2, b: 0 };
+      if (falta < 0.05 && !CALMO && !g.previu) { g.previu = true; show.lento = 0.3; }
+      return voo(g, g.x + g.dir * 58, bola.y + bola.vy / bola.vx * (g.x + g.dir * 58 - bola.x) - RAIO_BOLA);
+    }
+    g.previu = false;
+    return PARADO;
+  }
+  function animarDefesa(g, dt) {
+    const c = g.cena || (g.cena = { ...PARADO }), alvo = poseDaDefesa(g), k = 1 - Math.exp(-(alvo === PARADO ? 14 : 26) * dt);
+    for (const q in c) c[q] += (alvo[q] - c[q]) * k;
+    c.ativa = Math.abs(c.giro) + c.aperta + c.b > 0.03 || Math.abs(c.alto) > 0.5;
+  }
+  const segurandoAlto = (p) => !!p && !!p.cena && p.cena.ativa && p.cena.b > 0.05;
 
   // passe: força na medida da distância até o companheiro
   function passar(p, alvo) {
@@ -1208,10 +1261,14 @@
       defender(g); return;
     }
 
+    if (!(g.turbo > 0) && voaNoChute(g, gx - lado * 44)) g.turbo = 0.5;
+    if (g.turbo > 0) { g.mergulho = 0; voarNaBola(g, dt); g.y = limitar(g.y, GOL.y1 + 20, GOL.y2 + 26); defender(g); return; }
+
     // segurando a bola: espera os adversários recuarem e entrega para alguém do time
     if (bola.dono === g) {
       g.segura += dt;
       mover(g, 0, 0, 0, dt);
+      if (g.salva > 0) return;
       const rivais = linha.filter((p) => p.time !== g.time);
       if (g.segura > 1 && (!rivais.some(devolveEspaco) || g.segura > 3)) repor(g);
       return;
@@ -1274,18 +1331,29 @@
   // de alguém encostando e a distância de que o rival arrisca com o gol vazio
   const SAIDA = { longe: CENTRO.x - CAMPO.x1, vel: 190, protege: 0.9, toma: 0.7, chute: 620 };
   const podeTomar = (g, dt) => !bola.dono || (bola.dono.time !== g.time && !bola.protegeT && (g.mergulho > 0 || Math.random() < SAIDA.toma * dt * 6));
+  function voarNaBola(g, dt) {
+    g.turbo -= dt;
+    const dy = bola.y - bola.z + 34 - g.y;
+    g.vx = 0; g.vy = limitar(dy / Math.max(dt, 0.001), -DEFESA.pulo, DEFESA.pulo);
+    g.y += g.vy * dt; g.vy *= 0.2;
+    if (g.turbo <= 0) g.vy = 0;
+  }
+  // com a luva acesa, o goleiro adversário voa em chute comum que vai entrar, na hora em que a bola está chegando
+  function voaNoChute(g, gx) {
+    if (!(g.brilho > 0) || !doRival(g) || bola.super || bola.dono || bola.fora || bola.noGol || bola.vx * g.dir > -300) return false;
+    const falta = (Math.abs(bola.x - g.x) - DEFESA.alcance) / Math.abs(bola.vx), t = (gx - bola.x) / bola.vx;
+    const cy = bola.y + bola.vy * t - RAIO_BOLA - Math.max(0, bola.z + bola.vz * t - 450 * t * t);
+    return falta > 0 && falta < 0.3 && cy > VAO.alto && cy < VAO.baixo;
+  }
   function goleiroEu(g, dt, lado) {
+    if (g.salva > DEFESA.cena - DEFESA.preso) { g.vx = g.vy = 0; return; } // ainda no chão com a bola: o botão apertado agora vale quando levantar
     const e = Controles.eixo();
     const aperto = Controles.pegarAperto(), forca = Controles.pegarChute(), passe = Controles.pegarPasse();
     const comBola = bola.dono === g, dentro = !foraDaArea(g);
     if (aperto) g.armou = comBola; // apertou para pular e agarrou no meio: soltar o botão não chuta
     g.cansa = Math.max(0, (g.cansa || 0) - dt);
     if (g.turbo > 0) { // pulo da super defesa: acompanha a bola
-      g.turbo -= dt;
-      const dy = bola.y - bola.z + 34 - g.y;
-      g.vx = 0; g.vy = limitar(dy / Math.max(dt, 0.001), -DEFESA.pulo, DEFESA.pulo);
-      g.y += g.vy * dt; g.vy *= 0.2;
-      if (g.turbo <= 0) g.vy = 0;
+      voarNaBola(g, dt);
     } else if (g.mergulho > 0) {
       g.x += g.vx * dt; g.y += g.vy * dt;
       const k = Math.exp(-3 * dt);
@@ -1299,7 +1367,7 @@
         const m = Math.hypot(dx, dy);
         g.vx = dx / m * PULO.vel; g.vy = dy / m * PULO.vel;
         g.mergulho = PULO.tempo; g.cansa = PULO.tempo + PULO.cansa;
-        if (g.brilho > 0) { g.turbo = PULO.tempo; apagarLuva(g); estouro(g.x, g.y - 45, 16, 300, GELO); }
+        if (g.brilho > 0) { g.turbo = PULO.tempo; apagarLuva(g); respingo(g.x, g.y - 45); }
       }
     }
     // vai até o meio do campo
@@ -1332,7 +1400,7 @@
   function defender(g) {
     const cy = bola.y - RAIO_BOLA - bola.z;
     if (bola.dono !== g && bola.livreDe !== g && !bola.fora && !bola.noGol &&
-        Math.abs(bola.x - g.x) < (g.turbo > 0 ? DEFESA.alcance : 32) && cy > g.y - PES - 8 && cy < g.y + 6) {
+        Math.abs(bola.x - g.x) < (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time) ? DEFESA.alcance : 32) && cy > g.y - PES - 8 && cy < g.y + 6) {
       if (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time && !g.levado)) { superDefesa(g); return; }
       if (bola.super && bola.super !== g.time && vaiEntrar(g === gAzul ? CAMPO.x1 : CAMPO.x2)) {
         if (!g.levado) {
@@ -2071,6 +2139,8 @@
   }
   function desenharDeCima(p) {
     const { cores, desenho, calcao, pele } = coresDe(p), gol = p.papel === "goleiro", m = p.m;
+    const c = p.cena && p.cena.ativa ? p.cena : null;
+    if (c) { desenharDefesaDeCima(p, c, cores[0], pele); return; }
     const y = p.y - (gol ? 42 : 14), deitado = p.caido || p.chao > 0 || p.rasteira > 0;
     const anda = Math.min(1, Math.hypot(p.vx, p.vy) / 160), passo = Math.sin(m ? m.fase : 0) * anda;
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(p.x + 5, y + 6, gol ? 20 : 24, gol ? 42 : 22, 0, 0, Math.PI * 2); ctx.fill();
@@ -2114,6 +2184,42 @@
       rotulo(p.nome, p.x, ry - (p.apelido ? 16 : 0), cor, 19);
     }
   }
+  // a super defesa vista de cima: o corpo estica na direção da bola, e erguida ela fica maior, por cima da cabeça
+  function desenharDefesaDeCima(p, c, camisa, pele) {
+    const comBola = bola.dono === p, e = p.salva > 0 && comBola ? DEFESA.cena - p.salva : -1, d = p.dir;
+    const f = limitar(Math.sin(limitar(c.giro, 0, 1.55)), 0, 1), x = p.x + d * c.x, y = p.y - 42;
+    const lado = maosDe(p, c), mao = { x: comBola ? lado.x : x + d * MAOS.braco * f, y: y + (comBola ? (lado.y - y) * f : 0) };
+    const alto = comBola ? (1 - f) * c.b : 0, gira = f > 0.3 ? Math.atan2(mao.y - y, Math.abs(mao.x - x) + 1) * f : 0;
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x + 5, y + 6 + Math.max(0, c.alto) * 0.4, 20 + f * 26, 26, 0, 0, Math.PI * 2); ctx.fill();
+    if (p === eu) { ctx.strokeStyle = "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, 52, 0, Math.PI * 2); ctx.stroke(); }
+    if (comBola && e >= 0) efeitosAtras(mao, e); else if (!comBola) haloNasLuvas(mao.x, mao.y, c.b);
+    ctx.save(); ctx.translate(x, y); ctx.scale(d, 1); ctx.rotate(gira);
+    const bate = Math.sin(estado.t * 16) * 3 * f;
+    for (const l of [-1, 1]) {
+      if (f > 0.1) forma(() => ctx.roundRect(-34 * f, l * 8 - 5 + l * bate * 0.4, 34 * f, 10, 5), "#1a1a1a", 2.5);
+      forma(() => ctx.ellipse(4 - f * 40, l * 8 + l * bate, 9, 5.5, 0, 0, Math.PI * 2), "#1f2937", 2.5);
+    }
+    forma(() => ctx.ellipse(-4 * f, 0, 12 + f * 7, 20 - f * 3, 0, 0, Math.PI * 2), camisa);
+    const cabeca = () => {
+      forma(() => ctx.arc(5 + f * 14, 0, 11, 0, Math.PI * 2), pele);
+      if (NATAL) { forma(() => ctx.arc(1 + f * 14, 0, 11.5, 0, Math.PI * 2), "#ffffff", 2.5); forma(() => ctx.arc(f * 14, 0, 8, 0, Math.PI * 2), "#dc2626", 2); forma(() => ctx.arc(-11 + f * 14, 4, 4.5, 0, Math.PI * 2), "#ffffff", 2); }
+      else forma(() => ctx.arc(0.5 + f * 14, 0, 11, 0, Math.PI * 2), p.cabelo.cor, 2.5);
+    };
+    cabeca();
+    ctx.restore();
+    if (comBola) { if (e >= 0 && p.queima) fogoNaBola(mao, e); desenharBolaEm(mao.x, mao.y, 1.05 + 0.4 * alto); }
+    ctx.save(); ctx.translate(x, y); ctx.scale(d, 1);
+    const mx = (mao.x - x) * d, my = mao.y - y, r = 13 + 6 * alto;
+    for (const l of [-1, 1]) {
+      const ax = 4 + (mx - 3 - 4) * c.b, ay = l * 38 + (my + l * r - l * 38) * c.b;
+      ctx.lineCap = "round";
+      for (const [cor, w] of [[TINTA, 13], [camisa, 8]]) { ctx.strokeStyle = cor; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(2, l * 14); ctx.lineTo(ax, ay); ctx.stroke(); }
+      forma(() => ctx.arc(ax, ay, 8, 0, Math.PI * 2), "#ffffff", 2.5);
+    }
+    ctx.restore();
+    if (comBola && e >= 0) efeitosNaFrente({ dir: d, y: p.y - 24 }, x, mao, e);
+    if (p.nome) rotulo(p.nome, p.x, y - 52, modoTime ? "#ffffff" : p.time === "azul" ? "#bcd3ff" : "#ffc4c4", 19);
+  }
   function desenharCartao(x, y) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(0.12 + Math.sin(estado.t * 9) * 0.06);
     forma(() => ctx.roundRect(-11, -16, 22, 32, 4), "#dc2626", 3);
@@ -2121,7 +2227,7 @@
   }
   // luva brilhando: halo e anel azul em volta do goleiro
   function desenharLuva(g) {
-    if (g !== eu && g.brilho < 2 && Math.sin(estado.t * 14) < -0.3) return; // piscando: está acabando
+    if (g !== eu && !doRival(g) && g.brilho < 2 && Math.sin(estado.t * 14) < -0.3) return; // piscando: está acabando
     const y = g.y - 44, k = 1 + Math.sin(estado.t * 6) * 0.06, h = ctx.createRadialGradient(g.x, y, 10, g.x, y, 74 * k);
     h.addColorStop(0, "rgba(56,189,248,0.75)"); h.addColorStop(0.6, "rgba(56,189,248,0.35)"); h.addColorStop(1, "rgba(56,189,248,0)");
     ctx.fillStyle = h; ctx.beginPath(); ctx.arc(g.x, y, 74 * k, 0, Math.PI * 2); ctx.fill();
@@ -2142,8 +2248,9 @@
     const corre = Math.hypot(p.vx, p.vy) > 20;
     let pulo = corre ? Math.abs(Math.sin(m ? m.fase : p.passo * Math.PI)) * 5 : Math.sin(estado.t * 3 + p.x) * 0.8;
     if (p.mergulho > 0) pulo += Math.sin((1 - p.mergulho / 0.5) * Math.PI) * 10;
-    if (p.salva > 0) pulo += Math.sin(p.salva / 0.9 * Math.PI) * 26;
     if (p.rasteira > 0 || p.chao > 0) pulo = 0;
+    const c = p.cena && p.cena.ativa ? p.cena : null;
+    if (c) { desenharDefesa(p, s, rig, c); return; }
     // sombra
     ctx.fillStyle = "rgba(0,0,0,0.25)";
     ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(12, 24 - pulo * 0.4), 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -2183,6 +2290,125 @@
       if (p.apelido) rotulo(p.apelido, p.x, y, cor, 15);
       rotulo(p.nome, p.x, y - (p.apelido ? 16 : 0), cor, 19);
     }
+  }
+
+  // ---------- super defesa ----------
+  const MANGA = { azul: "#ffd60a", vermelho: "#36353d" };
+  // onde está a bola: nas luvas, ou no caminho entre elas e o lugar de sempre
+  function maosDe(p, c) {
+    const x = p.x + p.dir * (c.x + MAOS.braco * Math.sin(c.giro)), y = p.y - MAOS.quadril - c.alto - MAOS.braco * Math.cos(c.giro);
+    return { x: bola.x + (x - bola.x) * c.b, y: bola.y - RAIO_BOLA - bola.z + (y - (bola.y - RAIO_BOLA - bola.z)) * c.b };
+  }
+  function desenharLuvaMao(x, y, giro, k) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(giro); ctx.scale(k, k);
+    forma(() => ctx.roundRect(-13, 12, 26, 14, 5), "#e8e4de", 5);
+    forma(() => { ctx.moveTo(-17, 14); ctx.bezierCurveTo(-26, -8, -20, -26, -10, -26); ctx.bezierCurveTo(-4, -34, 8, -34, 11, -25); ctx.bezierCurveTo(22, -25, 25, -8, 17, 14); ctx.closePath(); }, "#ffffff", 5);
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-6, -24); ctx.lineTo(-5, -8); ctx.moveTo(6, -24); ctx.lineTo(5, -8); ctx.stroke();
+    ctx.restore();
+  }
+  function desenharDefesa(p, s, rig, c) {
+    const comBola = bola.dono === p, e = p.salva > 0 && comBola ? DEFESA.cena - p.salva : -1;
+    const deitado = Math.min(1, Math.abs(Math.sin(c.giro))), k = ALT_PESSOA / 320, mao = comBola ? maosDe(p, c) : null;
+    const cx = p.x + p.dir * c.x;
+    ctx.fillStyle = `rgba(0,0,0,${0.28 - Math.min(0.12, Math.max(0, c.alto) / 300)})`;
+    ctx.beginPath(); ctx.ellipse(cx + p.dir * deitado * 12, p.y, 24 + deitado * 26, 7, 0, 0, Math.PI * 2); ctx.fill();
+    if (p === eu && estado.tela !== "inicio") {
+      ctx.strokeStyle = "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 25, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (mao && e >= 0) efeitosAtras(mao, e);
+    else if (!mao) haloNasLuvas(cx + p.dir * (10 + (MAOS.braco * Math.sin(c.giro) - 10) * c.b), p.y - c.alto - 38 + (38 - MAOS.quadril - MAOS.braco * Math.cos(c.giro)) * c.b, c.b);
+    ctx.save();
+    const treme = e >= 0 && e < 0.12 && !CALMO ? Math.sin(estado.t * 160) * 2 : 0; // a pancada nas mãos
+    ctx.translate(cx + treme, p.y - c.alto);
+    ctx.scale(p.dir * k * (1 + c.aperta * 0.5), k * (1 - c.aperta));
+    ctx.translate(-128, -300);
+    ctx.translate(128, 190); ctx.rotate(c.giro); ctx.translate(-128, -190);
+    // braços: do ombro às luvas, das mãos paradas até a bola lá na frente
+    const m = p.m, topo = 190 - MAOS.braco / k, ate = (a, b) => a + (b - a) * c.b;
+    const braco = (ox, oy, x, y) => {
+      ctx.lineCap = "round";
+      for (const [cor, l] of [[TINTA, 35], [MANGA[p.time], 25]]) {
+        ctx.strokeStyle = cor; ctx.lineWidth = l; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.quadraticCurveTo((ox + x) / 2 + (1 - c.b) * -14, (oy + y) / 2 + 6, x, y + 14); ctx.stroke();
+      }
+    };
+    const longe = [ate(164, 168), ate(170, topo + 24)], perto = [ate(128, 88), ate(178, topo + 24)];
+    braco(136, 128, ...longe);
+    if (!comBola) desenharLuvaMao(...longe, ate(1.7, 0.35), 0.95);
+    if (rig && m) {
+      const membro = (q, a) => { ctx.save(); ctx.translate(...q.piv); ctx.rotate(a); ctx.translate(-q.piv[0], -q.piv[1]); ctx.drawImage(q.c, 0, 0); ctx.restore(); };
+      membro(rig.pernas[0], m.pernas[0].a); membro(rig.pernas[1], m.pernas[1].a);
+      ctx.drawImage(rig.tronco, 0, 0);
+    } else ctx.drawImage(s, 0, 0);
+    desenharCabelo(p);
+    braco(102, 130, ...perto);
+    if (mao) {
+      const t = ctx.getTransform(); ctx.restore(); ctx.save();
+      if (e >= 0 && p.queima) fogoNaBola(mao, e);
+      desenharBolaEm(mao.x, mao.y, 1.08);
+      ctx.setTransform(t); desenharLuvaMao(...longe, ate(1.7, 0.5) - 0.6 * c.b, 0.95);
+    }
+    desenharLuvaMao(...perto, ate(1.9, 0.35), 1.05);
+    ctx.restore();
+    if (mao && e >= 0) efeitosNaFrente(p, cx, mao, e);
+    if (estado.tela !== "inicio" && p.nome) {
+      const y = p.y - PES - (NATAL ? 26 : 14) - Math.max(0, c.alto) * (1 - deitado) - 38 * c.b * (1 - deitado);
+      rotulo(p.nome, p.x, y, modoTime ? "#ffffff" : p.time === "azul" ? "#bcd3ff" : "#ffc4c4", 19);
+    }
+  }
+  // voando para a bola, o brilho vai do corpo para as luvas
+  function haloNasLuvas(x, y, b) {
+    if (b < 0.05) return;
+    const r = 48 * b, h = ctx.createRadialGradient(x, y, 4, x, y, r);
+    h.addColorStop(0, "rgba(224,247,255,0.95)"); h.addColorStop(0.45, "rgba(56,189,248,0.7)"); h.addColorStop(1, "rgba(56,189,248,0)");
+    ctx.fillStyle = h; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // o choque da bola na luva e, com a bola erguida, os raios de luz
+  function efeitosAtras(mao, e) {
+    if (e < 0.22) {
+      const v = e / 0.22, r = 46 + 60 * suave(0, 0.5, v);
+      ctx.save(); ctx.globalAlpha = 1 - suave(0.45, 1, v); ctx.translate(mao.x, mao.y); ctx.rotate(0.2 + v * 0.3);
+      for (const [cor, q] of [["#38bdf8", 1], ["#c8ecff", 0.68]]) forma(() => { for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, d = r * q * (i % 2 ? 0.55 : i % 4 ? 0.85 : 1.1); ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.closePath(); }, cor, 3);
+      ctx.restore();
+    }
+    const luz = suave(0.84, 1, e) * (1 - suave(DEFESA.cena - 0.25, DEFESA.cena, e));
+    if (luz > 0) {
+      ctx.save(); ctx.globalAlpha = luz * 0.85; ctx.translate(mao.x, mao.y); ctx.rotate(CALMO ? 0 : e * 1.6);
+      const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 74);
+      g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(125,211,252,0.9)"); g.addColorStop(1, "rgba(125,211,252,0)");
+      ctx.fillStyle = g;
+      for (let i = 0; i < 10; i++) {
+        ctx.rotate(Math.PI / 5);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(74, -11); ctx.lineTo(74, 11); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  // o fogo ainda queima na luva e vai se apagando
+  function fogoNaBola(mao, e) {
+    const f = 1 - suave(0.12, 0.42, e);
+    if (f <= 0) return;
+    ctx.save(); ctx.translate(mao.x, mao.y); ctx.globalAlpha = Math.min(1, f * 1.4);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + e * 9, d = 14 + 3 * Math.sin(estado.t * 30 + i * 2), r = (6 + i % 3 * 2) * f;
+      ctx.fillStyle = FOGO[1 + i % 3]; ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function efeitosNaFrente(p, cx, mao, e) {
+    const nuvem = (x, y, r, a, cor) => { ctx.globalAlpha = a; ctx.fillStyle = cor; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+    // fumaça da bola apagada
+    if (p.queima) for (let i = 0; i < 6; i++) {
+      const v = (e - 0.22 - i * 0.09) / 0.55;
+      if (v > 0 && v < 1) nuvem(mao.x + Math.sin(i * 2.4 + v * 3) * 12, mao.y - 14 - v * 46, 5 + v * 9, 0.75 * (1 - v), "#ffffff");
+    }
+    // poeira da queda
+    const v = (e - 0.3) / 0.45;
+    if (v > 0 && v < 1) for (let i = 0; i < 8; i++) {
+      const l = i % 2 ? 1 : -1, n = 1 + (i >> 1);
+      nuvem(cx + p.dir * 10 + l * (26 + n * 9 * suave(0, 1, v) + 14 * v), p.y - 3 - n * 4 * v, (8 - n) * (0.7 + v), 0.8 * (1 - v), "#e9f5d8");
+    }
+    ctx.globalAlpha = 1;
   }
 
   function desenharRaio(x, y, k) {
@@ -2245,12 +2471,15 @@
   }
 
   function desenharBola() {
-    const s = img.bola;
-    const sc = 1 + bola.z / 400;
+    if (segurandoAlto(bola.dono)) return; // na super defesa ela é desenhada entre as luvas do goleiro
     ctx.fillStyle = "rgba(0,0,0,0.28)";
     ctx.beginPath(); ctx.ellipse(bola.x, bola.y + 2, RAIO_BOLA * (1 - bola.z / 300), 5, 0, 0, Math.PI * 2); ctx.fill();
+    desenharBolaEm(bola.x, bola.y - RAIO_BOLA - bola.z, 1 + bola.z / 400);
+  }
+  function desenharBolaEm(x, y, sc) {
+    const s = img.bola;
     ctx.save();
-    ctx.translate(bola.x, bola.y - RAIO_BOLA - bola.z);
+    ctx.translate(x, y);
     ctx.rotate(bola.giro);
     const d = RAIO_BOLA * 2 * sc;
     if (NATAL) {
@@ -2288,13 +2517,13 @@
     const gente = estado.tela === "inicio" ? todos : [...todos, ...saindo, ...invasao.gente, ...(juiz.em ? [juiz] : [])];
     const coisas = gente.map((p) => ({ y: p.y, f: () => desenharPessoa(p) }));
     if (cao.em) coisas.push({ y: cao.y, f: desenharCaoCorrendo });
-    if (estado.tela !== "inicio") for (const g of [gAzul, gVermelho]) if (g.brilho > 0) coisas.push({ y: -0.5, f: () => desenharLuva(g) });
+    if (estado.tela !== "inicio") for (const g of [gAzul, gVermelho]) if (g.brilho > 0 && !(g.cena && g.cena.b > 0.2)) coisas.push({ y: -0.5, f: () => desenharLuva(g) });
     // o gol fica embaixo dos jogadores; a bola que entrou fica embaixo da rede
     coisas.push({ y: bola.noGol ? -2 : bola.y + 1, f: desenharBola });
     coisas.push({ y: -1, f: () => { desenharGol("esquerda"); desenharGol("direita"); } });
     if (estado.tela !== "inicio" && raio.ativo) coisas.push({ y: raio.y, f: desenharPoder });
     if (estado.tela !== "inicio" && raio.dono) coisas.push({ y: -1, f: desenharCarga });
-    if (rastro.length) coisas.push({ y: bola.noGol ? -3 : bola.y, f: desenharRastro });
+    if (rastro.length) coisas.push({ y: bola.noGol ? -3 : segurandoAlto(bola.dono) ? -0.4 : bola.y, f: desenharRastro });
     coisas.sort((a, b) => a.y - b.y);
     for (const c of coisas) c.f();
     if (juiz.em && juiz.cartao && estado.tela !== "inicio") desenharCartao(juiz.x + juiz.dir * (cima() ? 34 : 14), juiz.y - (cima() ? 14 : 112)); // por cima dos nomes
