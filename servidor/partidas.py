@@ -1,7 +1,7 @@
 """Contagem anônima de partidas. O jogo avisa quando uma partida começa, a cada 30 segundos e quando termina.
 
 Cada partida leva dois códigos sorteados: o dela e o da visita, que só existe enquanto a página está aberta.
-Não guarda nome, IP nem aparelho. O mesmo arquivo serve o Futebol 2D e A Última Forja.
+Guarda o tipo de aparelho (sistema, modelo e navegador), e nunca nome, IP ou código que reconheça a pessoa em outra visita. O mesmo arquivo serve o Futebol 2D e A Última Forja.
 """
 import time
 from contextlib import closing
@@ -15,6 +15,13 @@ TETO = 5000  # partidas novas por dia: acima disso é abuso, e não gente jogand
 DIAS = 30  # quantos dias o painel mostra, no horário de Brasília
 
 
+class Aparelho(BaseModel):
+    sistema: Literal['iPhone', 'iPad', 'Android', 'Windows', 'Mac', 'Linux', 'ChromeOS', 'Outro']
+    versao: str = Field(default='', pattern=r'^[0-9.]{0,12}$')
+    modelo: str = Field(default='', pattern=r'^[\w .,()+/-]{0,40}$')
+    navegador: Literal['Chrome', 'Safari', 'Samsung', 'Firefox', 'Edge', 'Opera', 'Outro'] = 'Outro'
+
+
 class Partida(BaseModel):
     id: str = Field(pattern=r'^[0-9a-f]{32}$')
     visita: str = Field(pattern=r'^[0-9a-f]{32}$')
@@ -22,6 +29,7 @@ class Partida(BaseModel):
     fim: Literal['vitoria', 'empate', 'derrota'] | None = None
     meus: int | None = Field(default=None, ge=0, le=99)
     deles: int | None = Field(default=None, ge=0, le=99)
+    aparelho: Aparelho | None = None
 
 
 def montar(app, abrir, modos, fora=()):
@@ -33,6 +41,8 @@ def montar(app, abrir, modos, fora=()):
             inicio INTEGER NOT NULL, ultimo INTEGER NOT NULL, segundos INTEGER NOT NULL DEFAULT 0, fim TEXT, meus INTEGER, deles INTEGER,
             conta INTEGER NOT NULL DEFAULT 1)""")
         con.execute('CREATE INDEX IF NOT EXISTS partidas_inicio ON partidas (inicio)')
+        con.execute("""CREATE TABLE IF NOT EXISTS aparelhos (visita TEXT PRIMARY KEY, sistema TEXT NOT NULL, versao TEXT NOT NULL,
+            modelo TEXT NOT NULL, navegador TEXT NOT NULL)""")
         return con
 
     @app.post('/api/partida', status_code=204)
@@ -42,15 +52,21 @@ def montar(app, abrir, modos, fora=()):
         agora = int(time.time())
         with closing(banco()) as con, con:
             con.execute('BEGIN IMMEDIATE')
+            novo = not con.execute('SELECT 1 FROM partidas WHERE id = ?', (p.id,)).fetchone()
             # aba escondida não avisa: o intervalo conta só até um sinal e meio, para a pausa não virar tempo de jogo
             con.execute("""UPDATE partidas SET segundos = segundos + min(? - ultimo, ?), ultimo = ?, fim = ?, meus = ?, deles = ?
                 WHERE id = ? AND visita = ? AND fim IS NULL""", (agora, SINAL * 3 // 2, agora, p.fim, p.meus, p.deles, p.id, p.visita))
-            if con.execute('SELECT 1 FROM partidas WHERE id = ?', (p.id,)).fetchone():
-                return
-            if con.execute('SELECT count(*) FROM partidas WHERE inicio > ?', (agora - 86400,)).fetchone()[0] >= TETO:
+            if novo and con.execute('SELECT count(*) FROM partidas WHERE inicio > ?', (agora - 86400,)).fetchone()[0] >= TETO:
                 raise HTTPException(503, 'Muitas partidas hoje')
-            con.execute('INSERT INTO partidas (id, visita, modo, inicio, ultimo, fim, meus, deles, conta) VALUES (?,?,?,?,?,?,?,?,?)',
-                        (p.id, p.visita, p.modo, agora, agora, p.fim, p.meus, p.deles, p.modo in modos))
+            if novo:
+                con.execute('INSERT INTO partidas (id, visita, modo, inicio, ultimo, fim, meus, deles, conta) VALUES (?,?,?,?,?,?,?,?,?)',
+                            (p.id, p.visita, p.modo, agora, agora, p.fim, p.meus, p.deles, p.modo in modos))
+            # o aparelho é da visita, e só entra se ela tiver partida guardada
+            if p.aparelho and con.execute('SELECT 1 FROM partidas WHERE id = ? AND visita = ?', (p.id, p.visita)).fetchone():
+                a = p.aparelho
+                con.execute("""INSERT INTO aparelhos (visita, sistema, versao, modelo, navegador) VALUES (?,?,?,?,?)
+                    ON CONFLICT (visita) DO UPDATE SET versao = excluded.versao, modelo = excluded.modelo WHERE modelo = '' AND excluded.modelo <> ''""",
+                            (p.visita, a.sistema, a.versao, a.modelo, a.navegador))
 
     @app.get('/api/painel')
     def painel(r: Response):
@@ -66,7 +82,11 @@ def montar(app, abrir, modos, fora=()):
                 sum(segundos) FROM partidas WHERE inicio > ? GROUP BY dia ORDER BY dia DESC LIMIT ?""", (agora - (DIAS + 1) * 86400, DIAS)).fetchall()
             por_modo = con.execute("""SELECT modo, count(*), sum(fim IS NOT NULL), coalesce(sum(fim = 'vitoria'), 0), sum(segundos) FROM partidas
                 WHERE conta GROUP BY modo ORDER BY count(*) DESC, modo""").fetchall()
+            aparelhos = con.execute("""SELECT coalesce(sistema, ''), coalesce(modelo, ''), coalesce(navegador, ''), count(DISTINCT p.visita), sum(conta), sum(segundos),
+                count(DISTINCT CASE WHEN fim IS NULL AND ultimo > ? THEN p.visita END)
+                FROM partidas p LEFT JOIN aparelhos a ON a.visita = p.visita GROUP BY 1, 2, 3 ORDER BY 5 DESC, 4 DESC, 1, 2, 3 LIMIT 100""", (agora - SINAL * 7 // 3,)).fetchall()
             hoje = con.execute("SELECT date(?, 'unixepoch', '-3 hours')", (agora,)).fetchone()[0]
         return {'agora': ativos, 'hoje': hoje, 'total': dict(zip(nomes, total)),
                 'dias': [dict(zip(('dia', *nomes), d)) for d in dias],
-                'modos': [dict(zip(('modo', 'partidas', 'terminadas', 'vitorias', 'segundos'), m)) for m in por_modo]}
+                'modos': [dict(zip(('modo', 'partidas', 'terminadas', 'vitorias', 'segundos'), m)) for m in por_modo],
+                'aparelhos': [dict(zip(('sistema', 'modelo', 'navegador', 'visitas', 'partidas', 'segundos', 'agora'), a)) for a in aparelhos]}
