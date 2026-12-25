@@ -830,15 +830,28 @@
         x: -32 * suave(0, 0.28, u) * (1 - vai), giro: -0.14 * suave(0, 0.25, u) + 0.3 * suave(0.3, 0.6, u) - 0.22 * bate,
         alto: 7 * Math.sin(suave(0, 0.28, u) * Math.PI) + 9 * Math.sin(vai * Math.PI), perna: 1.5 * suave(0.28, 0.58, u) - 1.8 * bate,
         apoio: -0.25 * suave(0.3, 0.6, u) + 0.3 * bate, braco: -1.5 * suave(0.28, 0.6, u) + 2.2 * bate,
-        fogo: suave(0.3, 0.65, u), foco: suave(0, 0.22, u), rastro: bate,
+        fogo: suave(0.3, 0.65, u), foco: suave(0, 0.22, u), rastro: bate, perto: 0.55 * suave(0, 0.3, u) + 0.45 * suave(0.3, 0.8, u),
       };
     }
     if (!(p.golpe > 0)) return null;
     const e = BOMBA.depois - p.golpe, fim = 1 - suave(0.26, BOMBA.depois, e), sobe = suave(0, 0.035, e);
     return {
       x: 6 * sobe * fim, giro: (-0.06 - 0.24 * sobe) * fim, alto: 14 * Math.sin(suave(0, 0.3, e) * Math.PI), perna: (-0.3 - 1.5 * sobe) * fim, apoio: 0.12 * fim, braco: 0.7 * fim,
-      fogo: 1 - suave(0.06, 0.3, e), foco: 1 - suave(0.01, 0.12, e), rastro: 1 - suave(0.04, 0.2, e),
+      fogo: 1 - suave(0.06, 0.3, e), foco: 1 - suave(0.01, 0.12, e), rastro: 1 - suave(0.04, 0.2, e), perto: 1 - suave(0.015, 0.2, e),
     };
+  }
+  // câmera da cena: chega perto de quem chuta e volta quando a bola parte. z é a ampliação e (x, y) o canto do que aparece, medido na vista
+  const LENTE = 1.25;
+  const lente = { z: 1, x: 0, y: 0 };
+  function ajustarLente() {
+    const p = CALMO || estado.tela === "inicio" ? null : linha.find((o) => o.papel === "atacante" && poseDaBomba(o));
+    const k = p ? poseDaBomba(p).perto : 0, z = 1 + LENTE * k;
+    lente.z = z; lente.x = lente.y = 0;
+    if (z < 1.002) return;
+    // o meio do que se vê sai do meio da tela e vai para o jogador, sem passar da borda
+    const px = p.x + p.dir * 14 - camera.x, py = p.y - (cima() ? 14 : 38);
+    lente.x = limitar(VISTA / 2 + (px - VISTA / 2) * k - VISTA / z / 2, 0, VISTA - VISTA / z);
+    lente.y = limitar(A / 2 + (py - A / 2) * k - A / z / 2, 0, A - A / z);
   }
   // quadril e pé do chute, na tela
   function peDaBomba(p, c) {
@@ -2382,7 +2395,7 @@
     if (!CALMO) {
       ctx.globalAlpha = c.foco * 0.5; ctx.fillStyle = "#ffe9b0"; ctx.translate(x, y);
       for (let i = 0; i < 22; i++) {
-        const a = i / 22 * Math.PI * 2 + Math.sin(i * 7.3) * 0.12, r = 150 + 60 * Math.abs(Math.sin(i * 3.1 + estado.t * 5)), l = 0.012 + 0.012 * Math.abs(Math.sin(i * 5.7));
+        const a = i / 22 * Math.PI * 2 + Math.sin(i * 7.3) * 0.12, r = (150 + 60 * Math.abs(Math.sin(i * 3.1 + estado.t * 5))) / Math.sqrt(lente.z), l = 0.012 + 0.012 * Math.abs(Math.sin(i * 5.7));
         ctx.beginPath(); ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(Math.cos(a - l) * 1500, Math.sin(a - l) * 1500); ctx.lineTo(Math.cos(a + l) * 1500, Math.sin(a + l) * 1500); ctx.closePath(); ctx.fill();
       }
     }
@@ -2603,6 +2616,8 @@
     $("drible").classList.toggle("cansado", eu.cansa > 0 || (bola.dono !== eu && !podeRasteira()));
     ctx.setTransform(escala, 0, 0, escala, 0, 0);
     if (show.treme > 0) { const f = show.treme * show.treme * 11; ctx.scale(1.03, 1.03); ctx.translate(-VISTA * 0.015 + Math.sin(estado.t * 71) * f, -A * 0.015 + Math.cos(estado.t * 57) * f); }
+    ajustarLente();
+    ctx.scale(lente.z, lente.z); ctx.translate(-lente.x, -lente.y);
     ctx.translate(-camera.x, 0);
     const chao = cima() ? fundoCima : fundo;
     ctx.drawImage(chao, 0, 0);
@@ -3036,7 +3051,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
