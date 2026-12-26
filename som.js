@@ -164,6 +164,16 @@
       ruido('bandpass', 1400, 0.8, t, 0.4, 0.55, 0.03);
       ruido('lowpass', 500, 0.8, t, 0.3, 0.3);
     },
+    // pisou na lava: chiado e um assobio curto para cima
+    queima: function (t) {
+      ruido('highpass', 2600, 0.7, t, 0.45, 0.4, 0.02);
+      osc('triangle', 420, 1500, t, 0.28, 0.35);
+    },
+    // a onda do mar chega e passa
+    onda: function (t) {
+      ruido('lowpass', 700, 0.7, t, 3.2, 0.7, 1.4);
+      ruido('bandpass', 2200, 0.7, t + 0.8, 2.4, 0.25, 1);
+    },
     latido: function (t) {
       [0, 0.17].forEach(function (d) { osc('sawtooth', 720, 330, t + d, 0.11, 0.35); ruido('bandpass', 1100, 1.5, t + d, 0.09, 0.4); });
     },

@@ -177,6 +177,18 @@
     #modos .carta, #tamanhos .carta { width: clamp(140px, 22vw, 230px); font-size: clamp(20px, 3vw, 32px); }
     #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32vh, 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #ajustes { display: flex; gap: 12px; }
+    #ajustes button { height: clamp(64px, 15vh, 96px); padding: 0; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); overflow: hidden; cursor: pointer; touch-action: manipulation; transition: transform 0.12s; }
+    #ajustes button:active { transform: scale(0.94); }
+    #ajustes button:focus-visible { outline: 4px solid white; outline-offset: 2px; }
+    #ajustes canvas { display: block; height: 100%; width: auto; }
+    #tema { padding: 6px 10px; }
+    #tema canvas { opacity: 0.45; }
+    #tema.escolhida { background: var(--goleiro-azul); }
+    #tema.escolhida canvas { opacity: 1; }
+    #campos .carta { width: clamp(108px, 17.6vw, 230px); padding: 5px 5px 8px; font-size: clamp(16px, 2.4vw, 28px); }
+    #campos .carta canvas { width: 100%; height: auto; border-radius: 10px; }
+    #campos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #escolha { max-width: calc(96vw - var(--esq) - var(--dir)); padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
     #escolha .carta { flex: none; }
     #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8vw, 10px); }
@@ -327,6 +339,11 @@
         <strong id="titulo">Futebol</strong>
         <canvas id="confronto" width="400" height="200" aria-hidden="true" hidden></canvas>
         <button id="jogar" class="acao" type="button">Jogar</button>
+        <div id="ajustes">
+          <button id="trocar-campo" type="button" aria-label="Campo"><canvas width="216" height="132" aria-hidden="true"></canvas></button>
+          <button id="tema" type="button" aria-label="Natal" aria-pressed="false"><canvas width="132" height="104" aria-hidden="true"></canvas></button>
+        </div>
+        <div id="campos" class="cartas" role="group" aria-label="Campo" hidden></div>
         <div id="modos" class="cartas" role="group" aria-label="Modo" hidden></div>
         <div id="tamanhos" class="cartas" role="group" aria-label="Jogadores" hidden></div>
         <div id="copas" class="cartas" role="group" aria-label="Competição" hidden></div>

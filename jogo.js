@@ -19,13 +19,31 @@
   const AREA = { larg: 230, y1: VAO.alto - 44, y2: VAO.baixo + 44 };
   const RECUO = AREA.larg + 70;   // distância que o adversário dá quando o goleiro está com a bola na mão
 
-  // Natal: de 1º de dezembro a 6 de janeiro o jogo se enfeita sozinho. "?natal=1" e "?natal=0" forçam, para teste e vídeo
-  const NATAL = (() => {
+  // Natal: opção da tela inicial, guardada no aparelho. "?natal=1" e "?natal=0" forçam, para teste e vídeo
+  const MEMORIA_TEMA = "futebol-tema";
+  let natal = (() => {
     const forca = new URLSearchParams(location.search).get("natal");
     if (forca !== null) return forca !== "0";
-    const d = new Date(), mes = d.getMonth() + 1;
-    return mes === 12 || (mes === 1 && d.getDate() <= 6);
+    try { return localStorage.getItem(MEMORIA_TEMA) === "natal"; } catch (e) { return false; }
   })();
+
+  // campos: cada um com o seu chão. atrito: quanto a bola perde por segundo; quique: quanto volta do chão; parede: quanto volta das
+  // laterais; pe: firmeza do pé (menos é escorregadio); chega: velocidade com que o passe chega. lava e onda são os perigos de cada um
+  const CAMPOS = [
+    { id: "estadio", nome: "Estádio", atrito: 1.15, quique: 0.45, parede: 0.7, pe: 12, chega: 190 },
+    { id: "rua", nome: "Rua", atrito: 1, quique: 0.66, parede: 0.95, pe: 12, chega: 190, linha: "rgba(255,221,110,0.92)" },
+    { id: "gelo", nome: "Gelo", atrito: 0.5, quique: 0.35, parede: 0.8, pe: 4, chega: 240, linha: "#1d5fb8", marca: "#0f3f86" },
+    { id: "vulcao", nome: "Vulcão", atrito: 1.15, quique: 0.45, parede: 0.7, pe: 12, chega: 190, lava: true },
+    { id: "mar", nome: "Mar", atrito: 1.5, quique: 0.4, parede: 0.6, pe: 12, chega: 190, onda: true },
+  ];
+  // "?campo=gelo" força o campo, para teste e vídeo; a competição é sempre no estádio
+  const MEMORIA_CAMPO = "futebol-campo";
+  let campoEscolhido = (() => {
+    let id = new URLSearchParams(location.search).get("campo");
+    try { id = id || localStorage.getItem(MEMORIA_CAMPO); } catch (e) { /* sem memória, começa no estádio */ }
+    return CAMPOS.find((c) => c.id === id) || CAMPOS[0];
+  })();
+  let piso = campoEscolhido; // onde a partida acontece
 
   const canvas = document.getElementById("campo");
   let ctx = canvas.getContext("2d");
@@ -45,8 +63,7 @@
     i.src = "design/ancoras/" + nomes[k];
     img[k] = i;
   }
-  let padraoGrama = null;
-  let fundo = null, fundoCima = null; // cenário estático pré-desenhado, de lado e de cima
+  const fundos = { de: null, lado: null, cima: null }; // cenário estático do campo da vez, de lado e de cima
 
   // ---------- estado ----------
   const estado = {
@@ -102,7 +119,8 @@
     for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
     gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
-    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; p.caido = p.levado = false; p.voo = p.rasteira = p.chao = p.salva = p.turbo = p.golpe = 0; }
+    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; p.caido = p.levado = false; p.voo = p.rasteira = p.chao = p.salva = p.turbo = p.golpe = p.susto = p.imune = 0; }
+    pocas = []; // o jogo recomeça com o chão limpo
     bola.super = false;
     bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
     bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null;
@@ -610,12 +628,18 @@
       if (img[k].naturalWidth) rigs[k] = montarRig(img[k], k[0] === "g" ? RIG.goleiro : RIG.atacante);
     }
     desenharTimes();
-    fundo = montarFundo(false); fundoCima = montarFundo(true);
+    desenharMenuInicial();
     desenhar();
     desenharCartas();
   }
-  function montarFundo(deCima) {
-    const c = tela(L, A), f = c.getContext("2d");
+  // pintado na primeira vez que aparece; trocar de campo joga o anterior fora
+  function chaoDaVez(deCima) {
+    if (fundos.de !== piso) Object.assign(fundos, { de: piso, lado: null, cima: null });
+    const k = deCima ? "cima" : "lado";
+    if (!fundos[k]) { fundos[k] = tela(L, A); pintarFundo(fundos[k].getContext("2d"), piso, deCima); }
+    return fundos[k];
+  }
+  function pintarEstadio(f, deCima, topo) {
     // céu + arquibancada (faixa de cima)
     f.fillStyle = "#4aa3d8"; f.fillRect(0, 0, L, A);
     const arq = img.arquibancada;
@@ -630,13 +654,11 @@
       }
     }
     // gramado
-    const topo = 180;
     if (img.grama.naturalWidth) {
-      padraoGrama = f.createPattern(img.grama, "repeat");
       f.save();
       f.translate(0, topo);
       f.scale(0.22, 0.22);
-      f.fillStyle = padraoGrama;
+      f.fillStyle = f.createPattern(img.grama, "repeat");
       f.fillRect(0, 0, L / 0.22, (A - topo) / 0.22);
       f.restore();
     } else {
@@ -650,20 +672,299 @@
     const g = f.createLinearGradient(0, topo, 0, topo + 26);
     g.addColorStop(0, "rgba(0,0,0,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
     f.fillStyle = g; f.fillRect(0, topo, L, 26);
+  }
+  const TOPO = 180; // onde acaba a torcida e começa o chão
+  function pintarFundo(f, campo, deCima) {
+    CENARIO[campo.id](f, deCima, TOPO);
     // linhas
-    f.strokeStyle = "rgba(255,255,255,0.9)"; f.lineWidth = 4;
+    f.strokeStyle = campo.linha || "rgba(255,255,255,0.9)"; f.lineWidth = 4;
     f.strokeRect(CAMPO.x1, CAMPO.y1, CAMPO.x2 - CAMPO.x1, CAMPO.y2 - CAMPO.y1);
     f.beginPath(); f.moveTo(CENTRO.x, CAMPO.y1); f.lineTo(CENTRO.x, CAMPO.y2); f.stroke();
     f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, deCima ? 92 : 110, deCima ? 92 : 76, 0, 0, Math.PI * 2); f.stroke();
-    f.fillStyle = "white"; f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 5, 4, 0, 0, Math.PI * 2); f.fill();
+    f.fillStyle = campo.linha || "white"; f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 5, 4, 0, 0, Math.PI * 2); f.fill();
     f.strokeRect(CAMPO.x1, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
     f.strokeRect(CAMPO.x2 - AREA.larg, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
     f.beginPath(); f.ellipse(CAMPO.x1 + 150, MEIO_GOL - RAIO_BOLA, 3, 3, 0, 0, 7); f.ellipse(CAMPO.x2 - 150, MEIO_GOL - RAIO_BOLA, 3, 3, 0, 0, 7); f.fill();
-    return c;
+  }
+
+  // ---------- cenários: a torcida em cima (até TOPO) e o chão embaixo, de lado e de cima ----------
+  const sorte = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); }; // sempre o mesmo desenho
+  const ROUPAS = ["#2563eb", "#dc2626", "#f5c518", "#7c3aed", "#0f9d4a", "#f07a1c", "#ffffff"];
+  function pinta(f, desenho, cor, linha = 3) { // como a forma(), mas no cenário
+    f.beginPath(); desenho();
+    if (cor) { f.fillStyle = cor; f.fill(); }
+    if (linha) { f.lineWidth = linha; f.strokeStyle = "#1a1a1a"; f.lineJoin = f.lineCap = "round"; f.stroke(); }
+  }
+  // um torcedor da cintura para cima; y é a altura do queixo
+  function torcedor(f, x, y, n) {
+    const pele = PELES[Math.floor(sorte(n) * 6)], roupa = ROUPAS[Math.floor(sorte(n + 50) * 7)];
+    if (sorte(n + 90) < 0.3) for (const l of [-1, 1]) { // braços para cima
+      pinta(f, () => f.roundRect(x + l * 17 - 4, y - 20, 8, 30, 4), roupa, 2.5);
+      pinta(f, () => f.arc(x + l * 17, y - 22, 5, 0, Math.PI * 2), pele, 2.5);
+    }
+    pinta(f, () => f.roundRect(x - 15, y - 2, 30, 46, 10), roupa, 2.5);
+    pinta(f, () => f.arc(x, y - 11, 12, 0, Math.PI * 2), pele, 2.5);
+    pinta(f, () => { f.arc(x, y - 13, 12.5, Math.PI, 0); f.quadraticCurveTo(x, y - 19, x - 12.5, y - 13); }, CABELOS[Math.floor(sorte(n + 20) * 6)], 2.5);
+    f.fillStyle = "#1a1a1a"; for (const l of [-1, 1]) { f.beginPath(); f.arc(x + l * 4.5, y - 10, 1.7, 0, 7); f.fill(); }
+    f.lineWidth = 2; f.beginPath(); f.arc(x, y - 8, 4.5, 0.3, Math.PI - 0.3); f.stroke();
+  }
+  function torcedorDeCima(f, x, y, n) {
+    pinta(f, () => f.ellipse(x, y, 13, 7, 0, 0, Math.PI * 2), ROUPAS[Math.floor(sorte(n + 50) * 7)], 2);
+    pinta(f, () => f.arc(x, y - 1, 7, 0, Math.PI * 2), CABELOS[Math.floor(sorte(n + 20) * 6)], 2);
+  }
+  // risco quebrado: rachadura no asfalto, no gelo e na rocha
+  function rachadura(f, x, y, n, passo) {
+    f.beginPath(); f.moveTo(x, y);
+    let a = sorte(n) * Math.PI * 2;
+    for (let i = 1; i < 6; i++) { a += (sorte(n + i) - 0.5) * 1.5; x += Math.cos(a) * passo; y += Math.sin(a) * passo * 0.6; f.lineTo(x, y); }
+    f.stroke();
+  }
+  // o contorno irregular do campo que flutua ou brota no meio de outra coisa
+  const PALCO = { x1: 206, x2: 2054, y2: 662 };
+  function palco(f, topo, treme) {
+    const { x1, x2, y2 } = PALCO, borda = (n) => (sorte(n) - 0.5) * treme;
+    f.moveTo(x1, topo); f.lineTo(x2, topo);
+    for (let y = topo + 40, i = 0; y < y2 - 20; y += 40) f.lineTo(x2 + borda(i++), y);
+    for (let x = x2, i = 40; x >= x1; x -= 66) f.lineTo(x, y2 + borda(i++) * 0.2);
+    for (let y = y2 - 30, i = 80; y > topo + 20; y -= 40) f.lineTo(x1 + borda(i++), y);
+    f.closePath();
+  }
+  function degrade(f, y1, y2, ...cores) {
+    const g = f.createLinearGradient(0, y1, 0, y2);
+    cores.forEach((c, i) => g.addColorStop(i / (cores.length - 1), c));
+    f.fillStyle = g; f.fillRect(0, y1, L, y2 - y1);
+  }
+  const CENARIO = {
+    estadio: pintarEstadio,
+
+    rua(f, deCima, topo) {
+      const PAREDES = ["#f2b25c", "#e98074", "#7fc8a9", "#f4e2b8", "#8fb8e8", "#d9a0c8"];
+      if (deCima) {
+        for (let i = 0; i * 190 < L; i++) { // telhados
+          const x = i * 190, cor = ["#c65f3e", "#b5523a", "#9aa3ad", "#cf7a4a"][i % 4];
+          pinta(f, () => f.rect(x, -10, 190, 122), cor);
+          f.strokeStyle = "rgba(0,0,0,0.18)"; f.lineWidth = 3; for (let k = 1; k < 8; k++) { f.beginPath(); f.moveTo(x + k * 24, 0); f.lineTo(x + k * 24, 110); f.stroke(); }
+          pinta(f, () => f.rect(x - 2, 46, 194, 8), "#e9dccb", 2);
+        }
+        f.fillStyle = "#c9c2b4"; f.fillRect(0, 112, L, 56);
+        for (let i = 0; i * 34 < L; i++) if (sorte(i + 7) > 0.15) torcedorDeCima(f, i * 34 + 10, 140 + sorte(i) * 12, i);
+        pinta(f, () => f.rect(-5, 162, L + 10, 18), "#e07b54");
+      } else {
+        degrade(f, 0, topo, "#6ec3f0", "#c9ecfb");
+        for (let i = 0; i * 170 < L + 170; i++) { // casas
+          const x = i * 170 - 30, w = 150 + sorte(i) * 34, alto = 26 + sorte(i + 9) * 34;
+          pinta(f, () => f.rect(x, alto, w, 160), PAREDES[i % 6]);
+          if (i % 3 === 1) { // laje com caixa-d'água
+            pinta(f, () => f.rect(x - 6, alto - 8, w + 12, 12), "#d9d2c4");
+            pinta(f, () => f.roundRect(x + 96, alto - 32, 34, 25, 5), "#3b82c4");
+          } else pinta(f, () => { f.moveTo(x - 12, alto + 4); f.lineTo(x + w * 0.5, alto - 32); f.lineTo(x + w + 12, alto + 4); f.closePath(); }, "#b5523a");
+          for (const k of [0.2, 0.62]) pinta(f, () => f.rect(x + w * k, alto + 18, 28, 28), sorte(i + k * 9) > 0.5 ? "#fff1b8" : "#4b6b86");
+        }
+        for (let i = 0; i * 52 < L; i++) if (sorte(i + 3) > 0.14) torcedor(f, i * 52 + 14, 112 + sorte(i) * 6, i);
+        // muro com grafite
+        pinta(f, () => f.rect(-5, 124, L + 10, 58), "#e6ddd0");
+        f.strokeStyle = "rgba(0,0,0,0.1)"; f.lineWidth = 2;
+        for (let r = 0; r < 3; r++) { f.beginPath(); f.moveTo(0, 139 + r * 15); f.lineTo(L, 139 + r * 15); f.stroke(); for (let x = r % 2 * 22; x < L; x += 44) { f.beginPath(); f.moveTo(x, 124 + r * 15); f.lineTo(x, 139 + r * 15); f.stroke(); } }
+        f.save(); f.beginPath(); f.rect(0, 126, L, 54); f.clip();
+        const TINTAS = ["#ec4899", "#22c55e", "#f59e0b", "#3b82f6", "#8b5cf6", "#ef4444", "#06b6d4"];
+        for (let i = 0; i * 118 < L; i++) {
+          const x = i * 118 + 50 + sorte(i) * 26, y = 154, a = TINTAS[i % 7], b = TINTAS[(i + 3) % 7], tipo = i % 5;
+          if (tipo === 0) pinta(f, () => { for (let k = 0; k < 10; k++) { const g = k * Math.PI / 5 - Math.PI / 2, d = k % 2 ? 10 : 23; f.lineTo(x + Math.cos(g) * d, y + Math.sin(g) * d); } f.closePath(); }, a, 4);
+          else if (tipo === 1) for (const [r, c] of [[40, a], [30, "#fff7e8"], [21, b]]) pinta(f, () => f.arc(x, 182, r, Math.PI, 0), c, 3.5);
+          else if (tipo === 2) { pinta(f, () => f.arc(x, y, 21, 0, Math.PI * 2), "#ffffff", 4); pinta(f, () => { for (let k = 0; k < 5; k++) f.lineTo(x + Math.sin(k * 1.257) * 9, y - Math.cos(k * 1.257) * 9); f.closePath(); }, a, 3); for (let k = 0; k < 5; k++) { f.beginPath(); f.moveTo(x + Math.sin(k * 1.257) * 9, y - Math.cos(k * 1.257) * 9); f.lineTo(x + Math.sin(k * 1.257) * 20, y - Math.cos(k * 1.257) * 20); f.stroke(); } }
+          else if (tipo === 3) pinta(f, () => { f.moveTo(x - 40, y + 12); f.lineTo(x - 14, y - 20); f.lineTo(x - 6, y - 2); f.lineTo(x + 14, y - 20); f.lineTo(x + 10, y - 2); f.lineTo(x + 40, y - 12); f.lineTo(x + 12, y + 20); f.lineTo(x + 4, y + 4); f.lineTo(x - 16, y + 20); f.lineTo(x - 14, y + 6); f.closePath(); }, a, 4);
+          else { pinta(f, () => { f.moveTo(x, y + 20); f.bezierCurveTo(x - 44, y - 8, x - 18, y - 32, x, y - 10); f.bezierCurveTo(x + 18, y - 32, x + 44, y - 8, x, y + 20); }, a, 4); }
+        }
+        f.restore();
+      }
+      // asfalto
+      f.fillStyle = "#737a84"; f.fillRect(0, topo, L, A - topo);
+      for (let i = 0; i < 2600; i++) { f.fillStyle = i % 2 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.13)"; f.fillRect(sorte(i) * L, topo + sorte(i + 5000) * (A - topo), 3, 2.4); }
+      for (let i = 0; i < 9; i++) { f.fillStyle = "rgba(40,44,52,0.22)"; f.beginPath(); f.roundRect(260 + i * 205 + sorte(i) * 60, 220 + sorte(i + 30) * 340, 90 + sorte(i + 60) * 60, 44 + sorte(i + 80) * 26, 10); f.fill(); }
+      f.strokeStyle = "rgba(30,34,40,0.45)"; f.lineWidth = 2.5; for (let i = 0; i < 16; i++) rachadura(f, 250 + i * 118, 215 + sorte(i + 200) * 400, i * 11, 20);
+      for (const [x, y] of [[760, 590], [1530, 262]]) { pinta(f, () => f.ellipse(x, y, 27, deCima ? 27 : 17, 0, 0, Math.PI * 2), "#575d66", 2.5); f.lineWidth = 2; for (const k of [-9, 0, 9]) { f.beginPath(); f.moveTo(x - 16, y + k * (deCima ? 1 : 0.6)); f.lineTo(x + 16, y + k * (deCima ? 1 : 0.6)); f.stroke(); } }
+      // calçada dos lados e meio-fio embaixo
+      for (const [x, w] of [[0, PALCO.x1], [PALCO.x2, L - PALCO.x2]]) {
+        f.fillStyle = "#cdc6b8"; f.fillRect(x, topo, w, A - topo);
+        f.strokeStyle = "rgba(0,0,0,0.13)"; f.lineWidth = 2; for (let k = 0; k < 13; k++) { f.beginPath(); f.moveTo(x, topo + k * 42); f.lineTo(x + w, topo + k * 42); f.stroke(); } for (let k = 1; k * 52 < w; k++) { f.beginPath(); f.moveTo(x + k * 52, topo); f.lineTo(x + k * 52, A); f.stroke(); }
+        pinta(f, () => f.rect(x ? x - 5 : w - 5, topo, 10, A), "#e8e3d8", 2);
+      }
+      pinta(f, () => f.rect(-5, 661, L + 10, 20), "#e8e3d8", 2.5);
+      const g = f.createLinearGradient(0, topo, 0, topo + 26);
+      g.addColorStop(0, "rgba(0,0,0,0.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 26);
+    },
+
+    gelo(f, deCima, topo) {
+      const pinheiro = (x, y, k) => {
+        if (deCima) { for (const [r, c] of [[30, "#2f7d5b"], [20, "#3f9a70"], [10, "#eef8ff"]]) pinta(f, () => { for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, d = i % 2 ? r * 0.72 : r; f.lineTo(x + Math.cos(a) * d * k, y + Math.sin(a) * d * k); } f.closePath(); }, c, 2.5); return; }
+        pinta(f, () => f.rect(x - 5 * k, y - 12 * k, 10 * k, 14 * k), "#7a4a2a", 2.5);
+        for (let i = 0; i < 3; i++) { const b = y - 10 * k - i * 24 * k, w = (36 - i * 8) * k; pinta(f, () => { f.moveTo(x - w, b); f.lineTo(x, b - 42 * k); f.lineTo(x + w, b); f.closePath(); }, "#2f7d5b", 2.5); pinta(f, () => { f.moveTo(x - w * 0.42, b - 25 * k); f.lineTo(x, b - 42 * k); f.lineTo(x + w * 0.42, b - 25 * k); f.quadraticCurveTo(x, b - 17 * k, x - w * 0.42, b - 25 * k); }, "#ffffff", 2); }
+      };
+      if (deCima) {
+        f.fillStyle = "#eaf5fc"; f.fillRect(0, 0, L, topo + 4);
+        for (let i = 0; i < 40; i++) { f.fillStyle = "rgba(150,195,225,0.25)"; f.beginPath(); f.ellipse(sorte(i) * L, sorte(i + 60) * 150, 60, 16, 0, 0, 7); f.fill(); }
+        for (let i = 0; i * 108 < L; i++) pinheiro(i * 108 + sorte(i) * 40, 30 + sorte(i + 5) * 22, 0.9);
+        for (let r = 0; r < 2; r++) for (let i = 0; i * 38 < L; i++) if (sorte(i + r * 70) > 0.2) torcedorDeCima(f, i * 38 + r * 18, 108 + r * 34, i + r * 100);
+      } else {
+        degrade(f, 0, topo, "#7fc4ee", "#e3f4fd");
+        for (let i = 0; i < 9; i++) { // montanhas com neve
+          const x = i * 290 - 40 + sorte(i) * 60, h = 100 + sorte(i + 4) * 46, w = 180;
+          pinta(f, () => { f.moveTo(x - w, 160); f.lineTo(x, 160 - h); f.lineTo(x + w, 160); f.closePath(); }, i % 2 ? "#8fb3cf" : "#7da5c4");
+          pinta(f, () => { const q = 0.36; f.moveTo(x - w * q, 160 - h * (1 - q)); f.lineTo(x, 160 - h); f.lineTo(x + w * q, 160 - h * (1 - q)); f.lineTo(x + w * 0.17, 160 - h * 0.72); f.lineTo(x, 160 - h * 0.58); f.lineTo(x - w * 0.17, 160 - h * 0.72); f.closePath(); }, "#ffffff", 2.5);
+        }
+        for (let i = 0; i * 150 < L; i++) pinheiro(i * 150 + sorte(i + 2) * 70, 142, 0.8);
+        for (let i = 0; i * 48 < L; i++) if (sorte(i + 33) > 0.12) {
+          torcedor(f, i * 48 + 10, 134 + sorte(i) * 7, i + 300);
+          pinta(f, () => f.roundRect(i * 48 - 3, 133 + sorte(i) * 7, 26, 8, 4), ROUPAS[(i * 3 + 1) % 7], 2.5); // cachecol
+        }
+        pinta(f, () => { f.moveTo(-10, topo + 10); f.lineTo(-10, 160); for (let x = 0; x <= L; x += 70) f.quadraticCurveTo(x + 35, 146 + sorte(x) * 8, x + 70, 160); f.lineTo(L + 80, topo + 10); f.closePath(); }, "#ffffff"); // barranco de neve
+      }
+      // gelo
+      degrade(f, topo, A, "#a5d6ee", "#c4e8f7", "#a9daf0");
+      f.save(); f.beginPath(); f.rect(0, topo, L, A - topo); f.clip();
+      for (let i = 0; i < 26; i++) { const x = sorte(i + 7) * L, w = 16 + sorte(i) * 60; f.fillStyle = "rgba(255,255,255,0.22)"; f.beginPath(); f.moveTo(x, topo); f.lineTo(x + w, topo); f.lineTo(x + w - 260, A); f.lineTo(x - 260, A); f.closePath(); f.fill(); }
+      f.strokeStyle = "rgba(255,255,255,0.7)"; f.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = 230 + sorte(i + 40) * 1780, y = 215 + sorte(i + 90) * 430; f.beginPath(); f.arc(x, y, 40 + sorte(i) * 90, sorte(i + 3) * 6, sorte(i + 3) * 6 + 0.7); f.stroke(); }
+      f.strokeStyle = "rgba(70,130,170,0.4)"; f.lineWidth = 2; for (let i = 0; i < 13; i++) rachadura(f, 260 + i * 140, 220 + sorte(i + 150) * 400, i * 17 + 3, 26);
+      f.restore();
+      // neve em volta
+      const neve = (x, l) => { pinta(f, () => { f.moveTo(x - l * 400, topo); f.lineTo(x, topo); for (let y = topo, i = 0; y < A; y += 50) f.quadraticCurveTo(x + l * (12 + sorte(i++ + x) * 18), y + 25, x, y + 50); f.lineTo(x - l * 400, A + 60); f.closePath(); }, "#f4faff"); };
+      neve(PALCO.x1 - 6, 1); neve(PALCO.x2 + 6, -1);
+      for (const [x, y] of [[70, 300], [128, 520], [2190, 270], [2140, 470]]) pinheiro(x, y, 1.15);
+      f.fillStyle = "#f4faff"; f.fillRect(0, 663, L, 10);
+      const g = f.createLinearGradient(0, topo, 0, topo + 22);
+      g.addColorStop(0, "rgba(40,90,130,0.3)"); g.addColorStop(1, "rgba(40,90,130,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 22);
+    },
+
+    vulcao(f, deCima, topo) {
+      const lavaEm = (y1, y2) => { // lava com crosta escura
+        degrade(f, y1, y2, "#e2461a", "#f07a1c", "#e2461a");
+        for (let i = 0; i < 260; i++) { const x = sorte(i + 11) * L, y = y1 + sorte(i + 400) * (y2 - y1); f.fillStyle = i % 3 ? "rgba(255,200,60,0.6)" : "rgba(110,28,14,0.65)"; f.beginPath(); f.ellipse(x, y, 10 + sorte(i) * 26, 4 + sorte(i + 1) * 7, 0, 0, 7); f.fill(); }
+      };
+      if (deCima) {
+        lavaEm(0, 74);
+        pinta(f, () => { f.moveTo(-10, topo + 10); f.lineTo(-10, 60); for (let x = 0, i = 0; x <= L + 60; x += 60) f.lineTo(x, 56 + sorte(i++) * 22); f.lineTo(L + 60, topo + 10); f.closePath(); }, "#4d3d40");
+        for (let r = 0; r < 2; r++) for (let i = 0; i * 38 < L; i++) if (sorte(i + r * 70 + 9) > 0.2) torcedorDeCima(f, i * 38 + r * 18, 106 + r * 36, i + r * 100);
+      } else {
+        degrade(f, 0, topo, "#33203f", "#8a3440", "#ee8440");
+        for (const [x, h, w] of [[330, 128, 250], [860, 92, 190], [1230, 150, 300], [1730, 104, 210], [2120, 134, 240]]) {
+          for (let k = 0; k < 4; k++) { f.fillStyle = `rgba(60,45,60,${0.75 - k * 0.15})`; f.beginPath(); f.arc(x + k * 22 - 10, 160 - h - 10 - k * 13, 20 + k * 6, 0, 7); f.fill(); }
+          pinta(f, () => { f.moveTo(x - w, 175); f.quadraticCurveTo(x - 60, 150, x - 32, 160 - h); f.lineTo(x + 32, 160 - h); f.quadraticCurveTo(x + 60, 150, x + w, 175); f.closePath(); }, "#5a444a");
+          pinta(f, () => { f.moveTo(x - 32, 160 - h); f.lineTo(x + 32, 160 - h); f.lineTo(x + 24, 176 - h); f.lineTo(x + 26, 200 - h); f.lineTo(x + 12, 184 - h); f.lineTo(x + 4, 222 - h); f.lineTo(x - 8, 184 - h); f.lineTo(x - 22, 206 - h); f.closePath(); }, "#f07a1c", 2.5);
+        }
+        for (let i = 0; i * 48 < L; i++) if (sorte(i + 61) > 0.12) torcedor(f, i * 48 + 14, 132 + sorte(i) * 8, i + 500);
+        pinta(f, () => { f.moveTo(-10, topo + 10); f.lineTo(-10, 152); for (let x = 0, i = 0; x <= L + 40; x += 44) f.lineTo(x, 148 + sorte(i++ + 700) * 14); f.lineTo(L + 60, topo + 10); f.closePath(); }, "#4d3d40");
+      }
+      lavaEm(topo, A);
+      // rocha
+      pinta(f, () => { f.save(); f.translate(0, 7); palco(f, topo - 8, 34); f.restore(); }, "#2e2226", 5);
+      pinta(f, () => palco(f, topo - 4, 34), "#75625f", 4);
+      f.save(); f.beginPath(); palco(f, topo - 4, 34); f.clip();
+      for (let i = 0; i < 90; i++) { f.fillStyle = i % 2 ? "rgba(40,28,32,0.17)" : "rgba(255,235,220,0.08)"; f.beginPath(); f.ellipse(200 + sorte(i + 21) * 1860, topo + sorte(i + 321) * 480, 26 + sorte(i) * 50, 10 + sorte(i + 2) * 18, 0, 0, 7); f.fill(); }
+      f.strokeStyle = "rgba(35,22,26,0.55)"; f.lineWidth = 4; for (let i = 0; i < 26; i++) rachadura(f, 230 + i * 72, 205 + sorte(i + 510) * 430, i * 13 + 1, 22);
+      f.strokeStyle = "#e8602a"; f.lineWidth = 2; for (let i = 0; i < 26; i += 3) rachadura(f, 230 + i * 72, 205 + sorte(i + 510) * 430, i * 13 + 1, 22);
+      const g = f.createLinearGradient(0, topo, 0, topo + 26);
+      g.addColorStop(0, "rgba(0,0,0,0.4)"); g.addColorStop(1, "rgba(0,0,0,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 26);
+      f.restore();
+    },
+
+    mar(f, deCima, topo) {
+      const ondinhas = (y1, y2, n) => { f.strokeStyle = "rgba(255,255,255,0.5)"; f.lineWidth = 2.5; f.lineCap = "round"; for (let i = 0; i < n; i++) { const x = sorte(i + 31) * L, y = y1 + sorte(i + 230) * (y2 - y1); f.beginPath(); f.moveTo(x, y); f.quadraticCurveTo(x + 9, y - 6, x + 18, y); f.quadraticCurveTo(x + 27, y - 6, x + 36, y); f.stroke(); } };
+      const CASCOS = ["#e2483d", "#f5c518", "#ffffff", "#2f9e6e", "#f07a1c", "#8b5cf6"];
+      if (deCima) {
+        degrade(f, 0, A, "#1c86c4", "#2ba6dc", "#1c86c4"); ondinhas(0, topo, 70);
+        for (let r = 0; r < 2; r++) for (let i = 0; i * 236 < L + 200; i++) { // barcos
+          const x = i * 236 + r * 118 - 30 + sorte(i + r * 9) * 24, y = 46 + r * 78, k = i + r * 40;
+          pinta(f, () => { f.moveTo(x - 92, y - 24); f.lineTo(x + 50, y - 26); f.quadraticCurveTo(x + 88, y - 16, x + 104, y); f.quadraticCurveTo(x + 88, y + 16, x + 50, y + 26); f.lineTo(x - 92, y + 24); f.closePath(); }, CASCOS[k % 6]);
+          pinta(f, () => f.roundRect(x - 82, y - 16, 134, 32, 8), "#d9b27a", 2);
+          for (let j = 0; j < 4; j++) torcedorDeCima(f, x - 62 + j * 32, y + (j % 2 ? 6 : -4), k * 5 + j);
+        }
+      } else {
+        degrade(f, 0, 76, "#5cb8ee", "#d4f1fc");
+        pinta(f, () => f.arc(1620, 34, 24, 0, Math.PI * 2), "#ffd84d");
+        for (const [x, y, k] of [[210, 34, 1], [640, 24, 0.8], [1010, 40, 1.1], [1390, 26, 0.9], [1960, 36, 1.1]]) pinta(f, () => { f.moveTo(x - 46 * k, y + 14 * k); f.bezierCurveTo(x - 70 * k, y - 8 * k, x - 30 * k, y - 22 * k, x - 18 * k, y - 10 * k); f.bezierCurveTo(x - 4 * k, y - 34 * k, x + 34 * k, y - 24 * k, x + 30 * k, y - 6 * k); f.bezierCurveTo(x + 64 * k, y - 10 * k, x + 62 * k, y + 14 * k, x + 44 * k, y + 14 * k); f.closePath(); }, "#ffffff", 2.5);
+        degrade(f, 76, A, "#3fb2e4", "#1c86c4", "#1c86c4"); f.strokeStyle = "#1a1a1a"; f.lineWidth = 2; f.beginPath(); f.moveTo(0, 76); f.lineTo(L, 76); f.stroke();
+        ondinhas(88, topo, 60);
+        for (let i = 0; i * 236 < L + 200; i++) { // barcos com a torcida
+          const x = i * 236 + sorte(i) * 26, y = 150 + sorte(i + 4) * 8;
+          pinta(f, () => f.rect(x - 4, y - 104, 7, 90), "#a9713f", 2.5);
+          pinta(f, () => { f.moveTo(x + 3, y - 102); f.quadraticCurveTo(x + 24, y - 104, x + 46, y - 92); f.quadraticCurveTo(x + 24, y - 82, x + 3, y - 80); f.closePath(); }, CASCOS[(i + 2) % 6], 2.5);
+          for (let j = 0; j < 4; j++) torcedor(f, x - 66 + j * 44, y - 18 + sorte(i * 4 + j) * 5, i * 5 + j + 800);
+          pinta(f, () => { f.moveTo(x - 104, y - 10); f.lineTo(x + 108, y - 10); f.quadraticCurveTo(x + 94, y + 24, x + 70, y + 30); f.lineTo(x - 78, y + 30); f.quadraticCurveTo(x - 98, y + 18, x - 104, y - 10); f.closePath(); }, CASCOS[i % 6]);
+          pinta(f, () => f.rect(x - 100, y - 1, 203, 6), i % 6 === 2 ? "#2563eb" : "#ffffff", 0);
+        }
+      }
+      ondinhas(topo + 10, A, 130);
+      // plataforma de madeira, com sombra na água e boias em volta
+      const { x1, x2, y2 } = PALCO;
+      f.fillStyle = "rgba(6,50,90,0.35)"; f.beginPath(); f.roundRect(x1 - 14, topo, x2 - x1 + 28, 500, 14); f.fill();
+      pinta(f, () => f.roundRect(x1, topo + 2, x2 - x1, y2 - topo - 2, 8), "#cf9f63", 4);
+      f.save(); f.beginPath(); f.roundRect(x1, topo + 2, x2 - x1, y2 - topo - 2, 8); f.clip();
+      for (let r = 0; r * 32 < 500; r++) {
+        const y = topo + 2 + r * 32;
+        f.fillStyle = r % 2 ? "rgba(120,72,30,0.14)" : "rgba(255,240,210,0.10)"; f.fillRect(x1, y, x2 - x1, 32);
+        f.strokeStyle = "rgba(90,52,20,0.45)"; f.lineWidth = 2.5; f.beginPath(); f.moveTo(x1, y); f.lineTo(x2, y); f.stroke();
+        for (let x = x1 + 60 + sorte(r) * 200; x < x2; x += 260) { f.beginPath(); f.moveTo(x, y); f.lineTo(x, y + 32); f.stroke(); f.fillStyle = "rgba(70,40,16,0.5)"; for (const [a, b] of [[-7, 8], [7, 8], [-7, 24], [7, 24]]) { f.beginPath(); f.arc(x + a, y + b, 1.8, 0, 7); f.fill(); } }
+      }
+      f.restore();
+      for (let y = topo + 24, i = 0; y < y2; y += 46, i++) for (const x of [x1, x2]) pinta(f, () => f.ellipse(x, y, 13, 17, 0, 0, Math.PI * 2), i % 2 ? "#ffffff" : "#f0562e", 3);
+    },
+  };
+
+  // ---------- desenho dos perigos e do que se mexe em volta ----------
+  function contornoPoca(q, k) { // borda ondulada, dentro da elipse que vale
+    for (let i = 0; i <= 20; i++) {
+      const a = i / 20 * Math.PI * 2, r = k * (0.95 + 0.05 * Math.sin(a * 3 + q.forma + estado.t * 1.4));
+      ctx.lineTo(q.x + Math.cos(a) * LAVA.rx * r, q.y + Math.sin(a) * LAVA.ry * r);
+    }
+    ctx.closePath();
+  }
+  function desenharPoca(q) {
+    if (q.t < LAVA.aviso) { // esquenta por baixo: o brilho cresce sem piscar
+      const v = q.t / LAVA.aviso;
+      ctx.save(); ctx.globalAlpha = 0.25 + v * 0.6;
+      ctx.beginPath(); contornoPoca(q, 0.55 + v * 0.45); ctx.fillStyle = "#c2411c"; ctx.fill();
+      ctx.beginPath(); contornoPoca(q, 0.2 + v * 0.45); ctx.fillStyle = "#f07a1c"; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = "#2e2226"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      for (let i = 0; i < 6; i++) { const a = q.forma + i * 1.05, r = 0.25 + v * 0.7; ctx.beginPath(); ctx.moveTo(q.x + Math.cos(a) * 8, q.y + Math.sin(a) * 5); ctx.lineTo(q.x + Math.cos(a + 0.25) * LAVA.rx * r * 0.55, q.y + Math.sin(a + 0.25) * LAVA.ry * r * 0.55); ctx.lineTo(q.x + Math.cos(a) * LAVA.rx * r, q.y + Math.sin(a) * LAVA.ry * r); ctx.stroke(); }
+      ctx.restore();
+      return;
+    }
+    const some = limitar((q.t - LAVA.aviso - LAVA.dura) / LAVA.esfria, 0, 1);
+    ctx.save(); ctx.globalAlpha = 1 - some;
+    forma(() => contornoPoca(q, 1), "#8f2412", 4);
+    ctx.beginPath(); contornoPoca(q, 0.86); ctx.fillStyle = "#e8541c"; ctx.fill();
+    ctx.beginPath(); contornoPoca(q, 0.55); ctx.fillStyle = "#f59a23"; ctx.fill();
+    for (let i = 0; i < 3; i++) { // bolhas
+      const v = (estado.t * 0.7 + i * 0.37 + q.forma) % 1, a = q.forma + i * 2.1;
+      ctx.globalAlpha = (1 - some) * (1 - v * v); ctx.fillStyle = "#ffe08a";
+      ctx.beginPath(); ctx.arc(q.x + Math.cos(a) * 30, q.y + Math.sin(a) * 14, 2 + v * 7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function desenharOnda() {
+    const d = onda.dir, y1 = TOPO - 6, y2 = A + 10;
+    const lado = (recuo, fora) => { for (let y = y1; y <= y2; y += 14) ctx.lineTo(crista(y) - d * recuo + d * fora * Math.abs(Math.sin(y / 23 + estado.t * 2)), y); };
+    const faixa = (de, ate, cor) => { ctx.beginPath(); lado(de, 9); for (let y = y2; y >= y1; y -= 14) ctx.lineTo(crista(y) - d * ate, y); ctx.closePath(); ctx.fillStyle = cor; ctx.fill(); };
+    faixa(0, ONDA.larg, "rgba(70,180,232,0.5)");
+    faixa(0, 70, "rgba(38,140,205,0.55)");
+    faixa(0, 24, "#ffffff");
+    ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = TINTA; ctx.beginPath(); lado(0, 9); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 4;
+    for (const r of [92, 132]) { ctx.beginPath(); lado(r, 12); ctx.stroke(); }
+  }
+  function desenharPerigos() {
+    if (piso.lava) {
+      for (let i = 0; i < 12; i++) { // bolhas na lava em volta do campo
+        const v = (estado.t * 0.45 + sorte(i)) % 1, x = (i % 2 ? PALCO.x2 + 34 : 10) + sorte(i + 8) * 160, y = 210 + sorte(i + 30) * 430;
+        ctx.globalAlpha = 1 - v * v; ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(x, y, 3 + v * 10, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (estado.tela !== "inicio") for (const q of pocas) desenharPoca(q);
+    }
+    if (piso.onda && onda.ativa && estado.tela !== "inicio") desenharOnda();
   }
   // arquibancada de cima: degraus com as cabeças enfileiradas
   function torcidaDeCima(f) {
-    const roupas = ["#2563eb", "#dc2626", "#f5c518", "#7c3aed", "#0f9d4a", "#f07a1c", "#ffffff"];
     for (let i = 0; i < 6; i++) {
       const y = i * 30;
       f.fillStyle = i % 2 ? "#7d8694" : "#8d96a4"; f.fillRect(0, y, L, 30);
@@ -672,7 +973,7 @@
         const n = (k * 7 + i * 13 + k * i * 3) % 31, x = k * 33 + (i % 2) * 16 + n % 5;
         if (n % 9 === 4) continue; // lugar vazio
         f.lineWidth = 2; f.strokeStyle = "#1a1a1a";
-        f.fillStyle = roupas[n % 7]; f.beginPath(); f.ellipse(x, y + 15, 13, 7, 0, 0, Math.PI * 2); f.fill(); f.stroke();
+        f.fillStyle = ROUPAS[n % 7]; f.beginPath(); f.ellipse(x, y + 15, 13, 7, 0, 0, Math.PI * 2); f.fill(); f.stroke();
         f.fillStyle = CABELOS[n % 6]; f.beginPath(); f.arc(x, y + 14, 7, 0, Math.PI * 2); f.fill(); f.stroke();
       }
     }
@@ -714,7 +1015,7 @@
     const m = Math.hypot(ax, ay);
     if (m > 1) { ax /= m; ay /= m; }
     // aceleração suave
-    const k = 1 - Math.exp(-12 * dt);
+    const k = 1 - Math.exp(-piso.pe * dt);
     p.vx += (ax * vel - p.vx) * k;
     p.vy += (ay * vel - p.vy) * k;
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -796,7 +1097,7 @@
     let longe = -1;
     for (let i = 0; i < 12; i++) {
       const c = { x: CAMPO.x1 + 260 + Math.random() * (CAMPO.x2 - CAMPO.x1 - 520), y: CAMPO.y1 + 70 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 110) };
-      const d = Math.min(260, ...linha.map((p) => dist(p, c)));
+      const d = pocas.some((q) => dist(q, c) < 120) ? 0 : Math.min(260, ...linha.map((p) => dist(p, c)));
       if (d > longe) { longe = d; raio.x = c.x; raio.y = c.y; }
     }
     raio.ativo = true; raio.fica = SUPER.fica;
@@ -959,7 +1260,7 @@
   function passar(p, alvo) {
     const dx = alvo.x + alvo.vx * 0.3 - p.x, dy = alvo.y + alvo.vy * 0.3 - p.y;
     const m = Math.hypot(dx, dy) || 1;
-    const v = m * 1.15 + 190;
+    const v = m * piso.atrito + piso.chega;
     bola.vx = dx / m * v; bola.vy = dy / m * v; bola.vz = 70;
     bola.dono = null; bola.livreDe = p; bola.livreT = 0.45;
     bola.recebe = alvo; bola.recebeT = 2; // o companheiro vai buscar
@@ -999,7 +1300,7 @@
       bola.vx = (alvoX - bola.x) / Math.max(dt, 0.001) * k;
       bola.vy = (alvoY - bola.y) / Math.max(dt, 0.001) * k;
     } else {
-      const atr = Math.exp(-1.15 * dt);
+      const atr = Math.exp(-piso.atrito * dt);
       bola.vx *= atr; bola.vy *= atr;
     }
     const x0 = bola.x;
@@ -1008,7 +1309,7 @@
     bola.giro += bola.vx * dt / RAIO_BOLA;
     // altura (só visual + passa por cima do goleiro se estiver alta)
     bola.vz -= 900 * dt; bola.z += bola.vz * dt;
-    if (bola.z < 0) { bola.z = 0; bola.vz = Math.abs(bola.vz) > 60 ? -bola.vz * 0.45 : 0; }
+    if (bola.z < 0) { bola.z = 0; bola.vz = Math.abs(bola.vz) > 60 ? -bola.vz * piso.quique : 0; }
 
     // saiu pela linha de fundo: segue até parar e o goleiro daquele lado repõe
     if (bola.fora) {
@@ -1032,8 +1333,8 @@
     }
 
     // laterais
-    if (bola.y < CAMPO.y1 + 4) { bola.y = CAMPO.y1 + 4; bola.vy = Math.abs(bola.vy) * 0.7; soltarDono(); }
-    if (bola.y > CAMPO.y2 - 2) { bola.y = CAMPO.y2 - 2; bola.vy = -Math.abs(bola.vy) * 0.7; soltarDono(); }
+    if (bola.y < CAMPO.y1 + 4) { bola.y = CAMPO.y1 + 4; bola.vy = Math.abs(bola.vy) * piso.parede; soltarDono(); }
+    if (bola.y > CAMPO.y2 - 2) { bola.y = CAMPO.y2 - 2; bola.vy = -Math.abs(bola.vy) * piso.parede; soltarDono(); }
 
     // linha de fundo: vale o que se vê, a bola desenhada dentro ou fora do vão da trave
     for (const lado of ["esq", "dir"]) {
@@ -1059,6 +1360,91 @@
       break;
     }
   }
+
+  // ---------- perigos do campo: poças de lava no vulcão, onda no mar ----------
+  // a poça brilha antes de abrir (aviso), fica aberta (dura) e esfria. Quem pisa dá um pulo, solta a bola e fica tonto.
+  // distrai: chance de cada jogador do computador não reparar numa poça
+  const LAVA = { espera: [4, 9], aviso: 1.8, dura: 6, esfria: 0.8, rx: 64, ry: 34, tonto: 1.1, pulo: 0.55, foge: 170, livre: 1.5, distrai: 0.3, juntas: 3 };
+  let pocas = [], proximaPoca = 5;
+  const aberta = (q) => q.t > LAVA.aviso && q.t < LAVA.aviso + LAVA.dura;
+  const naPoca = (q, o, k = 1) => Math.hypot((o.x - q.x) / LAVA.rx, (o.y - q.y) / LAVA.ry) < k;
+  function abrirPoca(x, y) { pocas.push({ x, y, t: 0, forma: Math.random() * 6, distraidos: linha.filter(() => Math.random() < LAVA.distrai) }); }
+  // fora das áreas e longe de quem está em campo, da bola, do raio e das outras poças
+  function sortearPoca() {
+    for (let i = 0; i < 14; i++) {
+      const c = { x: CAMPO.x1 + AREA.larg + 90 + Math.random() * (CAMPO.x2 - CAMPO.x1 - 2 * AREA.larg - 180), y: CAMPO.y1 + 50 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 95) };
+      if ([...todos, bola].some((o) => dist(o, c) < 125) || (raio.ativo && dist(raio, c) < 120) || pocas.some((q) => dist(q, c) < 230)) continue;
+      abrirPoca(c.x, c.y);
+      return;
+    }
+  }
+  function queimar(p, q) {
+    const dx = (p.x - q.x) / LAVA.rx || p.dir * -0.1, dy = (p.y - q.y) / LAVA.ry, d = Math.hypot(dx, dy);
+    p.susto = LAVA.tonto; p.imune = LAVA.tonto + LAVA.livre; p.foge = [dx / d, dy / d];
+    p.rasteira = p.chao = p.dribla = p.mergulho = 0;
+    if (bola.dono === p) {
+      Object.assign(bola, { dono: null, livreDe: p, livreT: LAVA.tonto, vx: dx / d * 210, vy: dy / d * 130, vz: 230, recebe: null });
+      if (p === eu) mira.ativa = false;
+    }
+    Som.tocar("queima");
+  }
+  function atualizarLava(dt) {
+    for (const p of todos) {
+      p.imune = Math.max(0, (p.imune || 0) - dt);
+      if (!(p.susto > 0)) continue;
+      p.susto -= dt;
+      if (p.susto < LAVA.tonto - LAVA.pulo) continue;
+      p.x = limitar(p.x + p.foge[0] * LAVA.foge * dt, CAMPO.x1 - 20, CAMPO.x2 + 20); // pula para fora da poça
+      p.y = limitar(p.y + p.foge[1] * LAVA.foge * dt, CAMPO.y1, CAMPO.y2 + 6);
+      faiscas.push({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 6, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 120, vida: 0.4, total: 0.4, r: 3 + Math.random() * 4, c: FOGO[Math.floor(Math.random() * 4)] });
+    }
+    if (!piso.lava) return;
+    for (const q of pocas) q.t += dt;
+    pocas = pocas.filter((q) => q.t < LAVA.aviso + LAVA.dura + LAVA.esfria);
+    if ((proximaPoca -= dt) <= 0) { proximaPoca = entre(LAVA.espera); if (pocas.length < LAVA.juntas) sortearPoca(); }
+    for (const q of pocas) {
+      if (!aberta(q)) continue;
+      const p = todos.find((o) => !o.imune && !o.levado && !nasMaos(o) && naPoca(q, o));
+      if (p) queimar(p, q);
+      // bola parada ali dentro ninguém pegaria: a lava cospe para fora
+      if (!bola.dono && !bola.fora && !bola.noGol && !bola.super && bola.z < 3 && Math.hypot(bola.vx, bola.vy) < 130 && naPoca(q, bola)) {
+        const a = Math.atan2(bola.y - q.y, bola.x - q.x);
+        bola.vx = Math.cos(a) * 230; bola.vy = Math.sin(a) * 150; bola.vz = 260;
+      }
+    }
+  }
+  // o computador contorna a poça que já reparou
+  function desviarDaLava(p, ax, ay) {
+    const perto = pocas.filter((q) => q.t > LAVA.aviso * 0.5 && q.t < LAVA.aviso + LAVA.dura && naPoca(q, p, 2) && !q.distraidos.includes(p));
+    if (!perto.length) return [ax, ay];
+    const m = Math.max(1, Math.hypot(ax, ay));
+    ax /= m; ay /= m;
+    for (const q of perto) {
+      const dx = (p.x - q.x) / LAVA.rx, dy = (p.y - q.y) / LAVA.ry, d = Math.hypot(dx, dy) || 1, k = (2 - d) * 1.7;
+      ax += dx / d * k; ay += dy / d * k + (dy >= 0 ? 1 : -1) * k * 0.8;
+    }
+    return [ax, ay];
+  }
+
+  // a onda atravessa o campo de um lado ao outro, uma vez para cada lado, e carrega quem é de linha e a bola solta no chão
+  const ONDA = { espera: [7, 13], vel: 380, larg: 170, leva: 130, bola: 200, forca: 1500 };
+  const onda = { ativa: false, x: 0, dir: -1, espera: 6 };
+  const crista = (y) => onda.x + Math.sin(y / 70 + onda.x / 90) * 14; // a frente da onda não é reta
+  const naOnda = (o) => { const d = (crista(o.y) - o.x) * onda.dir; return d > 0 && d < ONDA.larg; };
+  function atualizarOnda(dt) {
+    if (!piso.onda) return;
+    if (!onda.ativa) {
+      if ((onda.espera -= dt) > 0) return;
+      onda.ativa = true; onda.dir = -onda.dir; onda.x = onda.dir > 0 ? -20 : L + 20;
+      Som.tocar("onda");
+    }
+    onda.x += onda.dir * ONDA.vel * dt;
+    if (onda.x < -ONDA.larg - 40 || onda.x > L + ONDA.larg + 40) { onda.ativa = false; onda.espera = entre(ONDA.espera); return; }
+    if (estado.tela !== "jogo") return;
+    for (const p of linha) if (naOnda(p)) p.x = limitar(p.x + onda.dir * ONDA.leva * dt, CAMPO.x1 - 20, CAMPO.x2 + 20);
+    if (!bola.dono && !bola.fora && !bola.noGol && !bola.super && bola.z < 30 && naOnda(bola) && bola.vx * onda.dir < ONDA.bola) bola.vx += onda.dir * ONDA.forca * dt;
+  }
+  function zerarPerigos() { pocas = []; proximaPoca = entre(LAVA.espera); onda.ativa = false; onda.espera = entre(ONDA.espera); }
 
   function soltarDono() {
     if (bola.dono) { bola.livreDe = bola.dono; bola.livreT = 0.25; bola.dono = null; }
@@ -1111,7 +1497,7 @@
     estado.pausa = vermelho ? RASTEIRA.pausa : FALTA.pausa;
     estado.falta = { quem, vitima, vermelho, pausa: estado.pausa };
     if (vermelho) chamarJuiz(quem, vitima);
-    vitima.caido = true;
+    vitima.caido = true; vitima.susto = quem.susto = 0;
     bola.dono = null; bola.vx = bola.vy = bola.vz = bola.z = 0;
     mira.ativa = false;
     Som.tocar("apito");
@@ -1249,7 +1635,8 @@
     invasao.t = 0; invasao.apitou = invasao.latiu = false;
     bola.dono = null; bola.recebe = bola.reposicao = null; bola.vx = bola.vy = bola.vz = bola.z = 0;
     mira.ativa = false;
-    for (const p of todos) p.mergulho = p.rasteira = p.chao = p.dribla = 0;
+    for (const p of todos) p.mergulho = p.rasteira = p.chao = p.dribla = p.susto = 0;
+    pocas = [];
     invasao.gente = TORCEDORES.map((p, i) => Object.assign(p, { x: camera.x + VISTA * (0.1 + 0.2 * i), y: BORDA - 14, vel: 230 + Math.random() * 90, alvo: { x: naTela(80), y: noCampo() } }));
     Object.assign(cao, { em: true, morde: false, x: limitar(bolinha.x, camera.x + 60, camera.x + VISTA - 60), y: BORDA - 8, alvo: null });
     cao.lado = bola.x < cao.x ? -1 : 1; // de que lado ele chega na bola; fixo, senão ele hesita com ela embaixo dele
@@ -1409,8 +1796,8 @@
   }
   function goleiroEu(g, dt, lado) {
     if (g.salva > DEFESA.cena - DEFESA.preso) { g.vx = g.vy = 0; return; } // ainda no chão com a bola: o botão apertado agora vale quando levantar
-    const e = Controles.eixo();
-    const aperto = Controles.pegarAperto(), forca = Controles.pegarChute(), passe = Controles.pegarPasse();
+    const e = g.susto > 0 ? { x: 0, y: 0 } : Controles.eixo();
+    const aperto = Controles.pegarAperto() && !(g.susto > 0), forca = Controles.pegarChute(), passe = Controles.pegarPasse();
     const comBola = bola.dono === g, dentro = !foraDaArea(g);
     if (aperto) g.armou = comBola; // apertou para pular e agarrou no meio: soltar o botão não chuta
     g.cansa = Math.max(0, (g.cansa || 0) - dt);
@@ -1502,6 +1889,7 @@
     const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
     if (noChao(p, dt)) return;
     p.cansa = Math.max(0, (p.cansa || 0) - dt);
+    if (p.susto > 0) { p.comBola = 0; mover(p, 0, 0, 0, dt); return; } // pisou na lava
     if (p.tonto > 0) { p.tonto -= dt; mover(p, 0, 0, 0, dt); return; } // levou o drible
     const time = companheiros(p), par = paraQuem(p); // no 1 x 1 não tem
     const rivais = linha.filter((o) => o.time !== p.time);
@@ -1582,6 +1970,7 @@
         if (raio.ativo && !espera && dist(p, raio) < SUPER.busca) { ax = raio.x - p.x; ay = raio.y - p.y; }
       }
     }
+    [ax, ay] = desviarDaLava(p, ax, ay);
     mover(p, ax, ay, vel, dt);
     // perto da bola, vira de frente para ela
     if (bola.dono !== p && dist(p, bola) < 44 && Math.abs(bola.x - p.x) > 4) p.dir = bola.x > p.x ? 1 : -1;
@@ -1619,7 +2008,7 @@
     ctx.save();
     ctx.globalAlpha = dentro ? 1 : 0.7;
     ctx.lineCap = "round";
-    ctx.setLineDash([2, 14]); ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.setLineDash([2, 14]); ctx.lineWidth = 5; ctx.strokeStyle = piso.marca || "rgba(255,255,255,0.75)";
     ctx.beginPath(); ctx.moveTo(bola.x, bola.y - RAIO_BOLA); ctx.lineTo(x, y); ctx.stroke();
     ctx.setLineDash([]);
     ctx.translate(x, y);
@@ -1652,6 +2041,7 @@
     const e = Controles.eixo();
     const drible = Controles.pegarDrible();
     eu.cansa = Math.max(0, (eu.cansa || 0) - dt);
+    if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
     if (noChao(eu, dt)) { Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
     if (drible && !eu.cansa) {
       if (bola.dono === eu) driblar(e);
@@ -1752,9 +2142,11 @@
         bola.reposicaoT -= dt;
         if (bola.dono || bola.reposicaoT <= 0) bola.reposicao = null;
       }
+      atualizarLava(dt); atualizarOnda(dt);
       atualizarBola(dt);
       if (estado.tempo <= 0 && !desempate()) terminar();
     } else if (estado.tela === "gol") {
+      atualizarOnda(dt);
       atualizarBola(dt);
       for (const p of todos) if (p.levado) levar(p, dt); else mover(p, 0, 0, 0, dt);
       estado.pausa -= dt;
@@ -1813,11 +2205,11 @@
     ctx.restore();
   }
   function desenharFrases() {
-    if (estado.tela === "gol" && NATAL) frase(["HOO HOO HOO!"], 1.6 - estado.pausa, "#ffffff", 118, 330);
+    if (estado.tela === "gol" && natal) frase(["HOO HOO HOO!"], 1.6 - estado.pausa, "#ffffff", 118, 330);
     if (estado.tela === "falta") {
       const t = estado.falta.pausa - estado.pausa;
       if (estado.falta.vermelho && t > 1.3) return; // sai da frente do cartão
-      if (NATAL) frase(["NA LISTA DOS MALVADOS", "QUE NÃO GANHARÃO PRESENTES!!"], t, "#ffd84d", 47, 250);
+      if (natal) frase(["NA LISTA DOS MALVADOS", "QUE NÃO GANHARÃO PRESENTES!!"], t, "#ffd84d", 47, 250);
       else frase(["Falta!"], t, "#ffd84d", 96, 250);
     }
   }
@@ -1839,14 +2231,14 @@
     luzia.fumaca = luzia.fumaca.filter((f) => f.vida > 0);
     if (luzia.espera > 0) { luzia.espera -= dt; return; }
     luzia.x += luzia.dir * 95 * dt;
-    luzia.y = (NATAL ? 112 : 96) + Math.sin(estado.t * 1.7) * 12;
+    luzia.y = (natal ? 112 : 96) + Math.sin(estado.t * 1.7) * 12;
     // fumacinha sai da brasa, atrás
     luzia.acum = (luzia.acum || 0) + dt;
     while (luzia.acum > 0.07) {
       luzia.acum -= 0.07;
       luzia.fumaca.push({ x: luzia.x - luzia.dir * 66, y: luzia.y + 8, vx: -luzia.dir * 20 + (Math.random() - 0.5) * 12, vy: -14 - Math.random() * 10, r: 5, vida: 1.6 });
     }
-    const some = NATAL ? 270 : 160; // o trono com os alces é mais comprido
+    const some = natal ? 270 : 160; // o trono com os alces é mais comprido
     if (luzia.x > VISTA + some || luzia.x < -some) {
       luzia.dir *= -1;
       luzia.espera = 5 + Math.random() * 6;
@@ -1936,7 +2328,7 @@
     rotulo("Papai Noel", luzia.x - luzia.dir * 36, luzia.y - 82, "#ffffff");
   }
   function desenharLuzia() {
-    if (NATAL) { desenharNoel(); return; }
+    if (natal) { desenharNoel(); return; }
     for (const f of luzia.fumaca) {
       ctx.globalAlpha = Math.max(0, f.vida / 1.6) * 0.7;
       ctx.fillStyle = "#e9e9ee";
@@ -2063,7 +2455,7 @@
     // corpo peludo
     forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#f7f6f0");
     ctx.strokeStyle = "#cfcbbf"; ctx.lineWidth = 2;
-    if (NATAL) {
+    if (natal) {
       forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#dc2626");
       forma(() => ctx.roundRect(-25, -11, 50, 8, 4), TINTA, 1);
       forma(() => ctx.rect(-5, -13, 10, 11), "#f5c518", 2);
@@ -2083,7 +2475,7 @@
     forma(() => ctx.ellipse(0, 0, 19, 17, 0, 0, Math.PI * 2), "#fbfaf5");
     // topete branco arrepiado
     forma(() => { ctx.moveTo(-8, -14); ctx.quadraticCurveTo(-4, -26, 0, -16); ctx.quadraticCurveTo(4, -27, 8, -14); }, "#fbfaf5", 2);
-    if (NATAL) gorro(0, -13, 36, 7);
+    if (natal) gorro(0, -13, 36, 7);
     // olhos e focinho
     ctx.fillStyle = TINTA;
     ctx.beginPath(); ctx.arc(-7, -2, 3, 0, 7); ctx.arc(7, -2, 3, 0, 7); ctx.fill();
@@ -2095,7 +2487,7 @@
     forma(() => ctx.ellipse(1, 10 + lingua / 2, 4, lingua / 2 + 2, Math.sin(t * 6) * 0.15, 0, Math.PI * 2), "#fb7185", 2);
     ctx.strokeStyle = "#be123c"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1, 12); ctx.lineTo(1, 10 + lingua); ctx.stroke();
     ctx.restore();
-    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (NATAL ? 74 : 60), "#ffffff");
+    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (natal ? 74 : 60), "#ffffff");
   }
 
   // de lado, correndo pelo campo
@@ -2108,23 +2500,23 @@
       ctx.save(); ctx.translate(px, -12); ctx.rotate(Math.sin(t + fase) * 0.9); forma(() => ctx.roundRect(-4, 0, 8, 14, 4), "#ffffff", 2.5); ctx.restore();
     }
     ctx.save(); ctx.translate(-24, -26); ctx.rotate(-0.8 + Math.sin(t) * 0.4); forma(() => ctx.ellipse(-8, 0, 12, 7, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
-    forma(() => ctx.ellipse(0, -20, 28, 14, 0, 0, Math.PI * 2), NATAL ? "#dc2626" : "#f7f6f0");
-    if (NATAL) forma(() => ctx.roundRect(-4, -34, 8, 28, 3), TINTA, 1);
+    forma(() => ctx.ellipse(0, -20, 28, 14, 0, 0, Math.PI * 2), natal ? "#dc2626" : "#f7f6f0");
+    if (natal) forma(() => ctx.roundRect(-4, -34, 8, 28, 3), TINTA, 1);
     ctx.translate(24, -32); ctx.rotate(Math.sin(t * 0.5) * 0.12);
     forma(() => ctx.ellipse(0, 0, 17, 15, 0, 0, Math.PI * 2), "#fbfaf5");
     forma(() => ctx.ellipse(13, 5, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2.5);
     ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(6, -4, 3, 0, 7); ctx.arc(20, 3, 3, 0, 7); ctx.fill();
     forma(() => ctx.ellipse(-8, 6, 7, 14, 0.5 + Math.sin(t) * 0.25, 0, Math.PI * 2), "#e7e4da", 2.5);
-    if (NATAL) gorro(-2, -12, 34, 7);
+    if (natal) gorro(-2, -12, 34, 7);
     ctx.restore();
-    rotulo("Bolinha", cao.x, cao.y - pulo - (NATAL ? 72 : 54), "#ffffff");
+    rotulo("Bolinha", cao.x, cao.y - pulo - (natal ? 72 : 54), "#ffffff");
   }
   function desenharCaoDeCima(x, y, ang, corre) {
     const t = estado.t * 22;
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     for (const [px, py, f] of [[14, 11, 0], [14, -11, 3.1], [-14, 11, 3.1], [-14, -11, 0]]) forma(() => ctx.ellipse(px + Math.sin(t + f) * 7 * corre, py, 7, 4.5, 0, 0, Math.PI * 2), "#ffffff", 2);
     ctx.save(); ctx.translate(-24, 0); ctx.rotate(Math.sin(estado.t * 14) * 0.5); forma(() => ctx.ellipse(-9, 0, 12, 5, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
-    forma(() => ctx.ellipse(0, 0, 26, 13, 0, 0, Math.PI * 2), NATAL ? "#dc2626" : "#f7f6f0");
+    forma(() => ctx.ellipse(0, 0, 26, 13, 0, 0, Math.PI * 2), natal ? "#dc2626" : "#f7f6f0");
     forma(() => ctx.ellipse(20, 12, 10, 5, 0.5, 0, Math.PI * 2), "#e7e4da", 2); forma(() => ctx.ellipse(20, -12, 10, 5, -0.5, 0, Math.PI * 2), "#e7e4da", 2);
     forma(() => ctx.ellipse(34, 0, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2);
     forma(() => ctx.arc(24, 0, 13, 0, Math.PI * 2), "#fbfaf5");
@@ -2139,7 +2531,7 @@
     const { tipo, cor, barba } = p.cabelo;
     ctx.save();
     ctx.translate(...CABECA[p.papel]);
-    if (NATAL) { // o gorro tapa o cabelo de cima
+    if (natal) { // o gorro tapa o cabelo de cima
       ctx.save(); ctx.beginPath(); ctx.rect(-90, -34, 180, 130); ctx.clip();
     }
     ctx.lineJoin = "round";
@@ -2178,7 +2570,7 @@
     // brilho
     ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 5; ctx.lineCap = "round";
     ctx.beginPath(); ctx.arc(-4, -4, 38, Math.PI * 1.2, Math.PI * 1.45); ctx.stroke();
-    if (NATAL) { ctx.restore(); ctx.rotate(-0.08); gorro(-3, -34, 96, 4); }
+    if (natal) { ctx.restore(); ctx.rotate(-0.08); gorro(-3, -34, 96, 4); }
     ctx.restore();
   }
 
@@ -2209,10 +2601,11 @@
     const y = p.y - (gol ? 42 : 14), deitado = p.caido || p.chao > 0 || p.rasteira > 0;
     const anda = Math.min(1, Math.hypot(p.vx, p.vy) / 160), passo = Math.sin(m ? m.fase : 0) * anda;
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(p.x + 5, y + 6, gol ? 20 : 24, gol ? 42 : 22, 0, 0, Math.PI * 2); ctx.fill();
-    if (p === eu) { ctx.strokeStyle = "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, gol ? 52 : 32, 0, Math.PI * 2); ctx.stroke(); }
+    if (p === eu) { ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, gol ? 52 : 32, 0, Math.PI * 2); ctx.stroke(); }
     ctx.save(); ctx.translate(p.x, y);
     ctx.scale(p.dir, 1); ctx.rotate(gol ? 0 : limitar(Math.atan2(p.vy, Math.max(90, Math.abs(p.vx))), -0.8, 0.8));
     if (p.levado) ctx.rotate(-p.voo);
+    if (p.susto > 0) { const k = 1 + pulinho(p) / 150; ctx.scale(k, k); }
     // pernas
     for (const l of [-1, 1]) {
       const px = deitado ? 24 : chute ? (l > 0 ? -chute.perna * 17 : 2) : l * passo * 13;
@@ -2237,7 +2630,7 @@
     // cabeça
     ctx.translate(deitado ? -18 : 2, 0);
     forma(() => ctx.arc(3, 0, 11, 0, Math.PI * 2), pele);
-    if (NATAL) {
+    if (natal) {
       forma(() => ctx.arc(-1, 0, 11.5, 0, Math.PI * 2), "#ffffff", 2.5);
       forma(() => ctx.arc(-2, 0, 8, 0, Math.PI * 2), "#dc2626", 2);
       forma(() => ctx.arc(-13, 4, 4.5, 0, Math.PI * 2), "#ffffff", 2);
@@ -2257,7 +2650,7 @@
     const lado = maosDe(p, c), mao = { x: comBola ? lado.x : x + d * MAOS.braco * f, y: y + (comBola ? (lado.y - y) * f : 0) };
     const alto = comBola ? (1 - f) * c.b : 0, gira = f > 0.3 ? Math.atan2(mao.y - y, Math.abs(mao.x - x) + 1) * f : 0;
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x + 5, y + 6 + Math.max(0, c.alto) * 0.4, 20 + f * 26, 26, 0, 0, Math.PI * 2); ctx.fill();
-    if (p === eu) { ctx.strokeStyle = "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, 52, 0, Math.PI * 2); ctx.stroke(); }
+    if (p === eu) { ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, 52, 0, Math.PI * 2); ctx.stroke(); }
     if (comBola && e >= 0) efeitosAtras(mao, e); else if (!comBola) haloNasLuvas(mao.x, mao.y, c.b);
     ctx.save(); ctx.translate(x, y); ctx.scale(d, 1); ctx.rotate(gira);
     const bate = Math.sin(estado.t * 16) * 3 * f;
@@ -2268,7 +2661,7 @@
     forma(() => ctx.ellipse(-4 * f, 0, 12 + f * 7, 20 - f * 3, 0, 0, Math.PI * 2), camisa);
     const cabeca = () => {
       forma(() => ctx.arc(5 + f * 14, 0, 11, 0, Math.PI * 2), pele);
-      if (NATAL) { forma(() => ctx.arc(1 + f * 14, 0, 11.5, 0, Math.PI * 2), "#ffffff", 2.5); forma(() => ctx.arc(f * 14, 0, 8, 0, Math.PI * 2), "#dc2626", 2); forma(() => ctx.arc(-11 + f * 14, 4, 4.5, 0, Math.PI * 2), "#ffffff", 2); }
+      if (natal) { forma(() => ctx.arc(1 + f * 14, 0, 11.5, 0, Math.PI * 2), "#ffffff", 2.5); forma(() => ctx.arc(f * 14, 0, 8, 0, Math.PI * 2), "#dc2626", 2); forma(() => ctx.arc(-11 + f * 14, 4, 4.5, 0, Math.PI * 2), "#ffffff", 2); }
       else forma(() => ctx.arc(0.5 + f * 14, 0, 11, 0, Math.PI * 2), p.cabelo.cor, 2.5);
     };
     cabeca();
@@ -2305,6 +2698,8 @@
   }
 
   // ---------- desenho ----------
+  // o susto da lava: um pulo só, no começo
+  const pulinho = (p) => p.susto > LAVA.tonto - LAVA.pulo ? Math.sin((LAVA.tonto - p.susto) / LAVA.pulo * Math.PI) * 46 : 0;
   function desenharPessoa(p) {
     if (cima()) { desenharDeCima(p); return; }
     const s = p.figura || (p.papel === "atacante" && (uniformeCarta || uniformes[p.time])) || img[p.sprite];
@@ -2319,11 +2714,12 @@
     if (c) { desenharDefesa(p, s, rig, c); return; }
     const chute = poseDaBomba(p), px = p.x + (chute ? p.dir * chute.x : 0);
     if (chute) pulo = chute.alto;
+    pulo += pulinho(p);
     // sombra
     ctx.fillStyle = "rgba(0,0,0,0.25)";
     ctx.beginPath(); ctx.ellipse(px, p.y, Math.max(12, 24 - pulo * 0.4), 7, 0, 0, Math.PI * 2); ctx.fill();
     if (p === eu && estado.tela !== "inicio") { // marca quem a criança controla
-      ctx.strokeStyle = "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 25, 8, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.save();
@@ -2354,7 +2750,7 @@
     if (chute) fogoNoPe(p, chute);
     // nome de cada jogador acima da cabeça
     if (estado.tela !== "inicio" && p.nome) {
-      const y = p.y - PES - (NATAL ? 26 : 14) - pulo;
+      const y = p.y - PES - (natal ? 26 : 14) - pulo;
       const cor = modoTime ? "#ffffff" : p.time === "azul" ? "#bcd3ff" : "#ffc4c4";
       if (p.apelido) rotulo(p.apelido, p.x, y, cor, 15);
       rotulo(p.nome, p.x, y - (p.apelido ? 16 : 0), cor, 19);
@@ -2425,7 +2821,7 @@
     ctx.fillStyle = `rgba(0,0,0,${0.28 - Math.min(0.12, Math.max(0, c.alto) / 300)})`;
     ctx.beginPath(); ctx.ellipse(cx + p.dir * deitado * 12, p.y, 24 + deitado * 26, 7, 0, 0, Math.PI * 2); ctx.fill();
     if (p === eu && estado.tela !== "inicio") {
-      ctx.strokeStyle = "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 25, 8, 0, 0, Math.PI * 2); ctx.stroke();
     }
     if (mao && e >= 0) efeitosAtras(mao, e);
@@ -2464,7 +2860,7 @@
     ctx.restore();
     if (mao && e >= 0) efeitosNaFrente(p, cx, mao, e);
     if (estado.tela !== "inicio" && p.nome) {
-      const y = p.y - PES - (NATAL ? 26 : 14) - Math.max(0, c.alto) * (1 - deitado) - 38 * c.b * (1 - deitado);
+      const y = p.y - PES - (natal ? 26 : 14) - Math.max(0, c.alto) * (1 - deitado) - 38 * c.b * (1 - deitado);
       rotulo(p.nome, p.x, y, modoTime ? "#ffffff" : p.time === "azul" ? "#bcd3ff" : "#ffc4c4", 19);
     }
   }
@@ -2573,9 +2969,13 @@
       ctx.restore();
     }
     ctx.globalAlpha = 1;
-    // estrelinhas rodando em cima do goleiro caído na rede
-    for (const g of [gAzul, gVermelho]) if (g.levado && g.voo >= VOLTA) for (let i = 0; i < 4; i++) {
-      const a = estado.t * 5 + i * Math.PI / 2, x = g.x + Math.cos(a) * 34, y = g.y - 92 + Math.sin(a) * 9;
+    // estrelinhas rodando em cima do goleiro caído na rede e de quem pisou na lava
+    for (const g of [gAzul, gVermelho]) if (g.levado && g.voo >= VOLTA) estrelinhas(g);
+    if (estado.tela !== "inicio") for (const p of todos) if (p.susto > 0 && p.susto < LAVA.tonto - LAVA.pulo) estrelinhas(p);
+  }
+  function estrelinhas(g) {
+    for (let i = 0; i < 4; i++) {
+      const a = estado.t * 5 + i * Math.PI / 2, x = g.x + Math.cos(a) * 34, y = g.y - (cima() ? 14 : 92) + Math.sin(a) * (cima() ? 34 : 9);
       ctx.save(); ctx.translate(x, y); ctx.rotate(a);
       forma(() => { for (let k = 0; k < 10; k++) { const b = k * Math.PI / 5, d = k % 2 ? 4.5 : 10; ctx.lineTo(Math.cos(b) * d, Math.sin(b) * d); } ctx.closePath(); }, "#f5c518", 2);
       ctx.restore();
@@ -2594,7 +2994,7 @@
     ctx.translate(x, y);
     ctx.rotate(bola.giro);
     const d = RAIO_BOLA * 2 * sc;
-    if (NATAL) {
+    if (natal) {
       const q = d / 28;
       ctx.scale(q, q);
       // contorno irregular, de neve apertada na mão
@@ -2608,7 +3008,7 @@
   }
 
   function desenhar() {
-    if (!fundo) return;
+    if (faltam) return; // as imagens ainda estão chegando
     $("partida").classList.toggle("defendendo", eu.papel === "goleiro" && bola.dono !== eu);
     $("chute").classList.toggle("super", raio.meu);
     $("chute").classList.toggle("defesa", eu.papel === "goleiro" && eu.brilho > 0 && bola.dono !== eu);
@@ -2619,9 +3019,11 @@
     ajustarLente();
     ctx.scale(lente.z, lente.z); ctx.translate(-lente.x, -lente.y);
     ctx.translate(-camera.x, 0);
-    const chao = cima() ? fundoCima : fundo;
+    const chao = chaoDaVez(cima());
     ctx.drawImage(chao, 0, 0);
     if (folga) { ctx.save(); ctx.translate(2 * L, 0); ctx.scale(-1, 1); ctx.drawImage(chao, L - folga, 0, folga, A, L - folga, 0, folga, A); ctx.restore(); } // a folga repete o fim do cenário, espelhado
+
+    desenharPerigos();
 
     // ordem de profundidade: quem está mais embaixo na tela fica na frente
     desenharFotos();
@@ -2692,6 +3094,39 @@
     [3, "3 x 3", [[reforcos[0], 26, 124, 1, 1.15], [reforcos[1], 174, 124, -1, 1.15], [joao, 42, 164, 1, 1.15], [tharcisio, 158, 164, -1, 1.15], [azul, 68, 204, 1, 1.15], [vermelho, 132, 204, -1, 1.15]]],
   ].map(([n, texto, grupo]) => Object.assign(carta(grupo[0][0], texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }));
   const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); escolhido(); }));
+  // tela inicial: o campo da partida e o tema de Natal
+  const cartasCampo = CAMPOS.map((c) => { const k = Object.assign(carta(null, c.nome, "modo", $("campos"), () => { Som.tocar("toque"); escolherCampo(c); irPara("titulo"); }), { campo: c }); k.c.width = 300; k.c.height = 220; return k; });
+  function escolherCampo(c) {
+    campoEscolhido = c;
+    if (estado.tela === "inicio") piso = c;
+    try { localStorage.setItem(MEMORIA_CAMPO, c.id); } catch (e) { /* vale só até fechar */ }
+    marcarCampo();
+  }
+  function marcarCampo() {
+    for (const k of cartasCampo) { const sim = k.campo === campoEscolhido; k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); }
+    $("trocar-campo").setAttribute("aria-label", "Campo: " + campoEscolhido.nome);
+    if (!faltam) miniatura($("trocar-campo").firstElementChild, campoEscolhido);
+  }
+  // o canto do gol da direita, com a torcida e o que há em volta
+  function miniatura(onde, c) {
+    const x = onde.getContext("2d"), k = onde.height / (A - 70), campo = ctx;
+    x.setTransform(k, 0, 0, k, (onde.width / k - 2230) * k, -70 * k);
+    pintarFundo(x, c, false);
+    ctx = x; desenharGol("direita"); ctx = campo;
+  }
+  function desenharMenuInicial() {
+    for (const k of cartasCampo) miniatura(k.c, k.campo);
+    const x = $("tema").firstElementChild.getContext("2d"), campo = ctx;
+    ctx = x; gorro(76, 78, 92, 6); ctx = campo;
+    marcarCampo(); marcarTema();
+  }
+  function marcarTema() { $("tema").classList.toggle("escolhida", natal); $("tema").setAttribute("aria-pressed", String(natal)); }
+  $("tema").addEventListener("click", () => {
+    natal = !natal;
+    try { localStorage.setItem(MEMORIA_TEMA, natal ? "natal" : "padrao"); } catch (e) { /* vale só até fechar */ }
+    Som.ligar(); Som.tocar("toque"); marcarTema(); desenharCartas();
+  });
+  $("trocar-campo").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); irPara("campos"); });
   function escolhido() { if (!naCopa) { comecar(); return; } Som.tocar("toque"); novaCopa(); irPara("copa"); }
   // os aprovados vêm do site; aberto direto do disco, ou sem resposta, o jogo segue só com a turma
   function receberTorcida(lista) {
@@ -2834,7 +3269,7 @@
   }
   $("copa-jogar").addEventListener("click", () => { if (!copa.fim) { comecar(); return; } Som.tocar("toque"); copa = null; irPara("copas"); });
 
-  let passoMenu = "titulo"; // titulo | modo | tamanho | time | rival | personagem | copas | copa | final
+  let passoMenu = "titulo"; // titulo | campos | modo | tamanho | time | rival | personagem | copas | copa | final
   let depoisDoFinal = "copas";
   function irPara(passo) {
     // o final secreto entra na frente da estante ou da tabela; se acabei de ser campeão, a festa da taça vem antes
@@ -2847,7 +3282,8 @@
       $("final-numero").textContent = `Final ${final.numero}/${TOTAL_FINAIS}`;
     }
     passoMenu = passo;
-    $("jogar").hidden = passo !== "titulo";
+    $("jogar").hidden = $("ajustes").hidden = passo !== "titulo";
+    $("campos").hidden = passo !== "campos";
     $("modos").hidden = passo !== "modo";
     $("tamanhos").hidden = passo !== "tamanho";
     $("escolha").hidden = passo !== "personagem";
@@ -2870,7 +3306,7 @@
     mostrar("inicio");
   }
   const anterior = () => {
-    if (passoMenu === "modo") return "titulo";
+    if (passoMenu === "modo" || passoMenu === "campos") return "titulo";
     if (passoMenu === "rival") return "time";
     if (passoMenu === "final") return depoisDoFinal;
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
@@ -2900,7 +3336,7 @@
     for (const { p: um, c, grupo, taca, convidado: j } of quais) {
       const x = c.getContext("2d");
       x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
-      desenharBonecos(x, grupo || [[um, 100, 204, 1, NATAL ? 1.8 : 2.1, j]]);
+      desenharBonecos(x, grupo || [[um, 100, 204, 1, natal ? 1.8 : 2.1, j]]);
       if (taca) { x.setTransform(1, 0, 0, 1, 0, 0); desenharTaca(x, ...taca); }
     }
   }
@@ -2933,6 +3369,8 @@
     confete = [];
     zerarFlash();
     zerarSuper();
+    zerarPerigos();
+    piso = naCopa ? CAMPOS[0] : campoEscolhido;
     if (euExpulso) { eu = euExpulso; euExpulso = null; }
     uniformeCarta = null;
     vestir();
@@ -3031,18 +3469,19 @@
     const [lado, baixo] = naEstante ? [3, 1] : [1, colunas];
     const seta = { ArrowRight: lado, ArrowLeft: -lado, ArrowDown: baixo, ArrowUp: -baixo }[e.key] || 0;
     const confirma = e.key === "Enter" || e.key === " ";
-    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia")) return; // o botão focado responde
+    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia, #ajustes")) return; // o botão focado responde
     if (e.key === "Escape") { voltar(); return; }
     if (!seta && !confirma) return;
     e.preventDefault();
     if (e.repeat) return;
     if (estado.tela === "fim" || ["titulo", "copa", "final"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar" }[passoMenu]).click(); return; }
-    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
+    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "campos" ? cartasCampo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
       if (naGrade) { marcarTime(k.u); k.b.focus(); }
       else if (naEstante) { marcarCopa(k.u); k.b.focus(); }
+      else if (passoMenu === "campos") escolherCampo(k.campo);
       else if (passoMenu === "modo") { naCopa = k.papel === "copa"; modoTime = naCopa || k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
       return;
     }
@@ -3051,7 +3490,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, NATAL, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
