@@ -51,6 +51,6 @@ O campo (estádio, rua, gelo, vulcão ou mar) e o tema de Natal se escolhem na t
 
 - **Código:** [MIT](LICENSE).
 - **Imagens, personagens, nomes e falas:** direitos reservados. Veja [LICENCA-ARTES.md](LICENCA-ARTES.md).
-- **De terceiros:** a fonte Fredoka usa a licença [OFL](fontes/OFL.txt), e o GSAP, no site, tem [licença própria](https://gsap.com/standard-license).
+- **De terceiros:** a fonte Fredoka usa a licença [OFL](fontes/OFL.txt).
 
 O código enviado por pull request entra sob a mesma licença MIT.

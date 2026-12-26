@@ -1,7 +1,5 @@
 // Natal: só com "?natal=1" no endereço; o normal é a página padrão
 if (![null, '0'].includes(new URLSearchParams(location.search).get('natal'))) document.documentElement.classList.add('natal');
-// sem JavaScript, ou com "reduzir movimento" ligado, a página fica parada e completa
-if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('anim');
 // tela de "fora do ar" guardada no aparelho
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('fora.js').catch(() => {});
 // instalar no Android: o navegador avisa quando dá para instalar, e só então o botão aparece; já instalado, ele some

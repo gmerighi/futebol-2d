@@ -35,6 +35,5 @@
       li.append(n, nome); ul.append(li);
     }
     caixa.hidden = !lista.length;
-    if (window.ScrollTrigger) ScrollTrigger.refresh();
   }).catch(() => {});
 })();
