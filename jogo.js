@@ -45,8 +45,18 @@
   })();
   let piso = campoEscolhido; // onde a partida acontece
 
+  // estilo do desenho (estilos.js), guardado no aparelho; "?estilo=blocos" força, para teste e vídeo
+  const MEMORIA_ESTILO = "futebol-estilo";
+  let estilo = (() => {
+    let id = new URLSearchParams(location.search).get("estilo");
+    try { id = id || localStorage.getItem(MEMORIA_ESTILO); } catch (e) { /* sem memória, começa no original */ }
+    return Estilos.lista.find((e) => e.id === id) || Estilos.lista[0];
+  })();
+
   const canvas = document.getElementById("campo");
   let ctx = canvas.getContext("2d");
+  const principal = ctx, nomesCtx = document.getElementById("nomes").getContext("2d");
+  let rotulos = []; // com estilo, os nomes ficam por cima do filtro, para continuar dando para ler
   const $ = (id) => document.getElementById(id);
 
   // ---------- imagens ----------
@@ -142,13 +152,20 @@
   }
 
   // ---------- tamanho do canvas ----------
+  let leve = false, lento = 0; // aparelho que não acompanha o estilo passa a desenhar com menos pixels
+  const saida = { w: 0, h: 0, un: 1, cel: 1 }; // tamanho na tela, em pixels, quando há estilo
   let escala = 1, folga = 0;      // folga: em tela comprida a câmera passa um pouco do fim do cenário, para os botões não cobrirem o gol da direita
   function redimensionar() {
     const r = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(r.width * dpr);
-    canvas.height = Math.round(r.height * dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, leve && estilo.n ? 1 : 2);
     if (r.width && r.height) VISTA = Math.min(L, A * r.width / r.height);
+    saida.w = Math.round(r.width * dpr); saida.h = Math.round(r.height * dpr); saida.un = saida.w / VISTA;
+    // no quadradinho grande não adianta desenhar fino: o jogo sai menor e o filtro completa
+    saida.cel = estilo.n ? Math.max(estilo.cel * saida.un, estilo.menor * dpr) : 1;
+    const menos = estilo.n && estilo.id !== "quadrinhos" ? Math.min(1, 4 / saida.cel) : 1;
+    canvas.width = Math.round(saida.w * menos);
+    canvas.height = Math.round(saida.h * menos);
+    nomesCtx.canvas.width = estilo.n ? saida.w : 1; nomesCtx.canvas.height = estilo.n ? saida.h : 1;
     folga = limitar(VISTA - 960 / ZOOM, 0, 50);
     camera.x = limitar(camera.x, 0, L - VISTA + folga);
     escala = canvas.width / VISTA;
@@ -2112,6 +2129,7 @@
     ultimo = ts;
     if (!pausadoRetrato()) atualizar(ritmo(dt));
     desenhar();
+    if (estilo.n && !leve) { lento += (dt - lento) * 0.02; if (lento > 0.026) { leve = true; redimensionar(); } }
     requestAnimationFrame(quadro);
   }
 
@@ -2177,6 +2195,7 @@
   // ---------- personagens da arquibancada e do céu ----------
   const TINTA = "#1a1a1a";
   function rotulo(texto, x, y, cor, tam = 16) {
+    if (estilo.n && ctx === principal && !Estilos.quebrado) { rotulos.push([texto, x, y, cor, tam, ctx.getTransform()]); return; }
     ctx.font = '700 ' + tam + 'px "Fredoka", "Trebuchet MS", sans-serif';
     ctx.textAlign = "center"; ctx.textBaseline = "bottom";
     ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = TINTA;
@@ -3007,6 +3026,19 @@
     ctx.restore();
   }
 
+  // passa o quadro pronto pelo filtro e escreve os nomes por cima
+  function aplicarEstilo() {
+    const k = saida.un * lente.z, x = -(camera.x + lente.x) * k, y = -lente.y * k;
+    const foi = !!estilo.n && Estilos.aplicar(estilo, canvas, saida.w, saida.h, k, saida.cel * lente.z, x, y);
+    if (Estilos.canvas.hidden === foi) Estilos.canvas.hidden = nomesCtx.canvas.hidden = !foi;
+    if (!foi) { rotulos.length = 0; if (estilo.n && Estilos.quebrado) { estilo = Estilos.lista[0]; redimensionar(); } return; }
+    const lista = rotulos, m = saida.w / canvas.width; rotulos = [];
+    nomesCtx.setTransform(1, 0, 0, 1, 0, 0); nomesCtx.clearRect(0, 0, saida.w, saida.h);
+    ctx = nomesCtx;
+    for (const [texto, rx, ry, cor, tam, t] of lista) { ctx.setTransform(t.a * m, t.b * m, t.c * m, t.d * m, t.e * m, t.f * m); rotulo(texto, rx, ry, cor, tam); }
+    ctx = principal;
+  }
+
   function desenhar() {
     if (faltam) return; // as imagens ainda estão chegando
     $("partida").classList.toggle("defendendo", eu.papel === "goleiro" && bola.dono !== eu);
@@ -3069,6 +3101,7 @@
       ctx.restore();
       ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.stroke();
     }
+    aplicarEstilo();
   }
 
   // ---------- escolha do modo e do personagem ----------
@@ -3100,12 +3133,32 @@
     campoEscolhido = c;
     if (estado.tela === "inicio") piso = c;
     try { localStorage.setItem(MEMORIA_CAMPO, c.id); } catch (e) { /* vale só até fechar */ }
-    marcarCampo();
+    marcarCampo(); marcarEstilo();
   }
   function marcarCampo() {
     for (const k of cartasCampo) { const sim = k.campo === campoEscolhido; k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); }
     $("trocar-campo").setAttribute("aria-label", "Campo: " + campoEscolhido.nome);
     if (!faltam) miniatura($("trocar-campo").firstElementChild, campoEscolhido);
+  }
+  // estilo do desenho: cada carta mostra o Miguel no campo escolhido, já no estilo dela
+  const cartasEstilo = Estilos.lista.map((e) => { const k = Object.assign(carta(null, e.nome, "modo", $("estilos"), () => { Som.tocar("toque"); escolherEstilo(e); irPara("titulo"); }), { estilo: e }); k.c.width = 300; k.c.height = 220; return k; });
+  function escolherEstilo(e) {
+    estilo = e;
+    try { localStorage.setItem(MEMORIA_ESTILO, e.id); } catch (erro) { /* vale só até fechar */ }
+    redimensionar(); marcarEstilo();
+  }
+  function marcarEstilo() {
+    for (const k of cartasEstilo) { const sim = k.estilo === estilo; k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); }
+    $("trocar-estilo").setAttribute("aria-label", "Estilo: " + estilo.nome);
+    if (!faltam) amostra($("trocar-estilo").firstElementChild, estilo);
+    $("trocar-estilo").hidden = Estilos.quebrado;
+  }
+  function amostra(onde, e) {
+    const x = onde.getContext("2d"), k = onde.height / 220;
+    miniatura(onde, campoEscolhido);
+    x.setTransform(1, 0, 0, 1, 0, 0); desenharBonecos(x, [[azul, onde.width / 2 - 22 * k, onde.height * 0.95, 1, 1.35 * k]]);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (e.n && Estilos.aplicar(e, onde, onde.width, onde.height, 1.3 * k, e.cel * 1.3 * k, 0, 0)) x.drawImage(Estilos.canvas, 0, 0);
   }
   // o canto do gol da direita, com a torcida e o que há em volta
   function miniatura(onde, c) {
@@ -3119,6 +3172,8 @@
     const x = $("tema").firstElementChild.getContext("2d"), campo = ctx;
     ctx = x; gorro(76, 78, 92, 6); ctx = campo;
     marcarCampo(); marcarTema();
+    if (!Estilos.quebrado) { const teste = tela(4, 4), t = teste.getContext("2d"); t.drawImage(img.bola, 0, 0, 4, 4); Estilos.aplicar(Estilos.lista[1], teste, 4, 4, 1, 1, 0, 0); } // descobre já se o aparelho aguenta
+    marcarEstilo();
   }
   function marcarTema() { $("tema").classList.toggle("escolhida", natal); $("tema").setAttribute("aria-pressed", String(natal)); }
   $("tema").addEventListener("click", () => {
@@ -3127,6 +3182,7 @@
     Som.ligar(); Som.tocar("toque"); marcarTema(); desenharCartas();
   });
   $("trocar-campo").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); irPara("campos"); });
+  $("trocar-estilo").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); irPara("estilos"); });
   function escolhido() { if (!naCopa) { comecar(); return; } Som.tocar("toque"); novaCopa(); irPara("copa"); }
   // os aprovados vêm do site; aberto direto do disco, ou sem resposta, o jogo segue só com a turma
   function receberTorcida(lista) {
@@ -3269,7 +3325,7 @@
   }
   $("copa-jogar").addEventListener("click", () => { if (!copa.fim) { comecar(); return; } Som.tocar("toque"); copa = null; irPara("copas"); });
 
-  let passoMenu = "titulo"; // titulo | campos | modo | tamanho | time | rival | personagem | copas | copa | final
+  let passoMenu = "titulo"; // titulo | campos | estilos | modo | tamanho | time | rival | personagem | copas | copa | final
   let depoisDoFinal = "copas";
   function irPara(passo) {
     // o final secreto entra na frente da estante ou da tabela; se acabei de ser campeão, a festa da taça vem antes
@@ -3284,6 +3340,8 @@
     passoMenu = passo;
     $("jogar").hidden = $("ajustes").hidden = passo !== "titulo";
     $("campos").hidden = passo !== "campos";
+    $("estilos").hidden = passo !== "estilos";
+    if (passo === "estilos") for (const k of cartasEstilo) amostra(k.c, k.estilo);
     $("modos").hidden = passo !== "modo";
     $("tamanhos").hidden = passo !== "tamanho";
     $("escolha").hidden = passo !== "personagem";
@@ -3306,7 +3364,7 @@
     mostrar("inicio");
   }
   const anterior = () => {
-    if (passoMenu === "modo" || passoMenu === "campos") return "titulo";
+    if (["modo", "campos", "estilos"].includes(passoMenu)) return "titulo";
     if (passoMenu === "rival") return "time";
     if (passoMenu === "final") return depoisDoFinal;
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
@@ -3475,13 +3533,14 @@
     e.preventDefault();
     if (e.repeat) return;
     if (estado.tela === "fim" || ["titulo", "copa", "final"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar" }[passoMenu]).click(); return; }
-    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "campos" ? cartasCampo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
+    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "campos" ? cartasCampo : passoMenu === "estilos" ? cartasEstilo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
       if (naGrade) { marcarTime(k.u); k.b.focus(); }
       else if (naEstante) { marcarCopa(k.u); k.b.focus(); }
       else if (passoMenu === "campos") escolherCampo(k.campo);
+      else if (passoMenu === "estilos") escolherEstilo(k.estilo);
       else if (passoMenu === "modo") { naCopa = k.papel === "copa"; modoTime = naCopa || k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
       return;
     }
@@ -3490,7 +3549,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
