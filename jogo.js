@@ -133,7 +133,7 @@
     pocas = []; // o jogo recomeça com o chão limpo
     bola.super = false;
     bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
-    bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null;
+    bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null; bola.curva = null;
     // quem sofreu o gol começa mais perto da bola
     if (saida === "azul") a.x = CENTRO.x - 30;
     if (saida === "vermelho") v.x = CENTRO.x + 30;
@@ -1050,9 +1050,46 @@
     const v = 380 + 560 * forca;
     bola.vx = dx / m * v; bola.vy = dy / m * v;
     bola.vz = rasteiro ? 80 + 60 * forca : 120 + 260 * forca;
-    bola.dono = null; bola.livreDe = p; bola.livreT = 0.35; bola.recebe = null;
+    bola.dono = null; bola.livreDe = p; bola.livreT = 0.35; bola.recebe = null; bola.curva = null;
     p.chuteT = 0.32;
     Som.tocar("chute");
+  }
+
+  // curva: solta o chute com o direcional para cima ou para baixo e a bola abre para aquele lado, por fora, antes de voltar.
+  // Ela sempre termina na mira; quem se engana é o goleiro, que lê a direção do momento
+  const CURVA = { aponta: 0.5, perto: 170, abre: 0.12, maior: 85, vida: 0.3 };
+  function aberturaDaCurva(e, dx, dy) { // quanto a bola se afasta da reta no meio do caminho; 0 é chute reto
+    if (Math.abs(e.y) < CURVA.aponta || Math.abs(dx) < CURVA.perto) return 0;
+    const lado = e.y < 0 ? -1 : 1, meio = bola.y + dy / 2, cabe = lado > 0 ? CAMPO.y2 - 14 - meio : meio - CAMPO.y1 - 16;
+    const canto = limitar(((bola.y + dy - MEIO_GOL) * lado - 45) / 45, 0, 1); // só no canto: no meio do gol a curva levaria o goleiro para a bola
+    return lado * canto * limitar(Math.abs(dx) * CURVA.abre, 0, Math.min(CURVA.maior, Math.max(0, cabe)));
+  }
+  function darCurva(dx, dy, abre) {
+    bola.curva = { x: bola.x, y: bola.y, dx, dy, abre, vx: bola.vx, vy: bola.vy };
+    inclinarCurva(bola.curva, 0);
+  }
+  function inclinarCurva(c, s) { c.vx = bola.vx; c.vy = bola.vy = bola.vx * (c.dy + c.abre * 4 * (1 - 2 * s)) / c.dx; }
+  function seguirCurva() {
+    const c = bola.curva, s = (bola.x - c.x) / c.dx;
+    if (s >= 1) { bola.curva = null; return; }
+    bola.y = c.y + c.dy * s + c.abre * 4 * s * (1 - s);
+    inclinarCurva(c, s);
+    bola.giro += Math.sign(c.abre) * 0.25;
+    rastro.push({ x: bola.x, y: bola.y - RAIO_BOLA - bola.z, vida: CURVA.vida, leve: true });
+  }
+
+  // cavadinha: toque rápido no chute, perto do gol e com a mira na tela. A bola sobe devagar e cai em cima da linha.
+  // O goleiro pode cair antes da hora para o outro lado; se não cair, segura fácil
+  const CAVADINHA = { toque: 0.35, longe: 420, engana: 0.7, esperto: 0.25, tomba: 330 };
+  function cavar(p, dx, dy) {
+    chutar(p, dx, dy, 0, true);
+    const voo = limitar(Math.abs(dx) / 380, 0.62, 0.95), a = piso.atrito, k = a / (1 - Math.exp(-a * voo));
+    bola.vx = dx * k; bola.vy = dy * k; bola.vz = 450 * voo;
+    const g = p.time === "azul" ? gVermelho : gAzul;
+    if (g === eu || g.brilho > 0 || g.levado || foraDaArea(g) || Math.random() > CAVADINHA.engana - CAVADINHA.esperto * aperto()) return;
+    g.enganado = voo + 0.15; g.mergulho = 0.5;
+    const alvo = bola.y + dy + 28 - g.y; // cai para o lado que tem mais gol, longe de onde a bola vai
+    g.vy = (Math.abs(alvo) > 25 ? -Math.sign(alvo) : g.y > MEIO_GOL + 28 ? -1 : 1) * CAVADINHA.tomba;
   }
 
   // super chute: de tempos em tempos um raio aparece num lugar sorteado do campo. Quem passar por cima, da criança ou do
@@ -1066,7 +1103,8 @@
   const CALMO = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const FOGO = ["#fff3a8", "#f5c518", "#f07a1c", "#dc2626"];
   function zerarSuper() {
-    raio.ativo = false; raio.dono = null; raio.espera = SUPER.espera[0]; bola.super = false; arma.p = null;
+    raio.ativo = false; raio.dono = null; raio.espera = SUPER.espera[0]; bola.super = false; bola.curva = null; arma.p = null;
+    gAzul.enganado = gVermelho.enganado = 0;
     gAzul.usouDefesa = gVermelho.usouDefesa = false;
     apagarLuva(gAzul); apagarLuva(gVermelho);
     rastro = []; faiscas = []; ondas = []; show.lento = show.treme = 0; show.zunindo = false;
@@ -1307,6 +1345,8 @@
   function atualizarBola(dt) {
     if (bola.livreT > 0) { bola.livreT -= dt; if (bola.livreT <= 0) bola.livreDe = null; }
     if (bola.recebe && ((bola.recebeT -= dt) <= 0 || bola.dono || bola.fora || bola.noGol)) bola.recebe = null;
+    // alguém tocou na bola (defesa, trave, lava, onda): acabou a curva
+    if (bola.curva && (bola.vx !== bola.curva.vx || bola.vy !== bola.curva.vy)) bola.curva = null;
     // posse: a bola rola colada à frente do dono
     if (bola.dono) {
       const p = bola.dono;
@@ -1321,9 +1361,11 @@
       bola.vx *= atr; bola.vy *= atr;
     }
     const x0 = bola.x;
+    if (bola.curva && (bola.dono || bola.fora || bola.noGol || bola.super)) bola.curva = null;
     if (bola.super && (bola.dono || bola.fora || bola.noGol || Math.hypot(bola.vx, bola.vy) < 420)) bola.super = false;
     bola.x += bola.vx * dt; bola.y += bola.vy * dt;
     bola.giro += bola.vx * dt / RAIO_BOLA;
+    if (bola.curva) seguirCurva();
     // altura (só visual + passa por cima do goleiro se estiver alta)
     bola.vz -= 900 * dt; bola.z += bola.vz * dt;
     if (bola.z < 0) { bola.z = 0; bola.vz = Math.abs(bola.vz) > 60 ? -bola.vz * piso.quique : 0; }
@@ -1720,6 +1762,11 @@
 
     if (g.levado) { levar(g, dt); return; }
     if (g === eu) { goleiroEu(g, dt, lado); if (!foraDaArea(g) || podeTomar(g, dt)) defender(g); return; }
+    if (g.enganado > 0) { // caiu na cavadinha: fica no chão até a bola chegar; se ela passar nele, ainda é dele
+      g.enganado -= dt; g.vx = 0;
+      g.y = limitar(g.y + g.vy * dt, GOL.y1 + 40, GOL.y2 + 8); g.vy *= Math.exp(-3 * dt);
+      defender(g); return;
+    }
     // no super chute ele se joga na frente da bola com toda a coragem, e vai junto
     if (bola.super && bola.vx * lado < 0 && vaiEntrar(gx - lado * 44)) {
       const y = bola.y + bola.vy / bola.vx * (g.x - bola.x) + 24;
@@ -2026,7 +2073,8 @@
     ctx.globalAlpha = dentro ? 1 : 0.7;
     ctx.lineCap = "round";
     ctx.setLineDash([2, 14]); ctx.lineWidth = 5; ctx.strokeStyle = piso.marca || "rgba(255,255,255,0.75)";
-    ctx.beginPath(); ctx.moveTo(bola.x, bola.y - RAIO_BOLA); ctx.lineTo(x, y); ctx.stroke();
+    const abre = raio.meu ? 0 : aberturaDaCurva(Controles.eixo(), x - bola.x, mira.y - bola.y); // a linha já mostra a curva
+    ctx.beginPath(); ctx.moveTo(bola.x, bola.y - RAIO_BOLA); ctx.quadraticCurveTo((bola.x + x) / 2, (bola.y - RAIO_BOLA + y) / 2 + abre * 2, x, y); ctx.stroke();
     ctx.setLineDash([]);
     ctx.translate(x, y);
     for (const [c, l] of [[TINTA, 9], [cor, 4.5]]) {
@@ -2097,7 +2145,12 @@
         if (comMira) { dx = (frente === 1 ? CAMPO.x2 : CAMPO.x1) - bola.x; dy = mira.y - bola.y; }
         mira.ativa = false;
         if (comMira && raio.meu && forca >= SUPER.vermelho) armarSuper(eu, dx, dy);
-        else chutar(eu, dx, dy, forca, comMira);
+        else if (comMira && forca < CAVADINHA.toque && Math.abs(dx) < CAVADINHA.longe) cavar(eu, dx, dy);
+        else {
+          chutar(eu, dx, dy, forca, comMira);
+          const abre = comMira ? aberturaDaCurva(e, dx, dy) : 0;
+          if (abre) darCurva(dx, dy, abre);
+        }
       }
     }
   }
@@ -2965,10 +3018,13 @@
   }
   // cometa: camadas de fogo que afinam para trás da bola
   function desenharRastro() {
+    ctx.fillStyle = "#ffffff";
+    for (const f of rastro) if (f.leve) { ctx.globalAlpha = 0.5 * f.vida / CURVA.vida; ctx.beginPath(); ctx.arc(f.x, f.y, RAIO_BOLA * 0.75 * f.vida / CURVA.vida, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1;
     for (const [cor, k] of [["#dc2626", 2.1], ["#f07a1c", 1.65], ["#f5c518", 1.15], ["#fff7e8", 0.6]]) {
       ctx.fillStyle = cor;
       for (const f of rastro) {
-        const v = f.vida / 0.45;
+        const v = f.leve ? 0 : f.vida / 0.45;
         if (v < 0.12) continue;
         ctx.beginPath(); ctx.arc(f.x, f.y + Math.sin(f.x * 0.09 + estado.t * 30) * 4 * (1 - v), RAIO_BOLA * k * v, 0, Math.PI * 2); ctx.fill();
       }
@@ -3549,7 +3605,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { CURVA, CAVADINHA, cavar, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
