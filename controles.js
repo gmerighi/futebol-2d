@@ -7,7 +7,7 @@
   var CARGA_MAX = 0.9;  // segundos segurando para a força máxima
   var FORCA_MIN = 0.15, FORCA_MAX = 1.2; // toque rápido e botão segurado até o fim
 
-  var tela, stick, img, botao, botaoPasse, botaoDrible;
+  var tela, stick, img, botao, botaoPasse, botaoDrible, botaoCorrer;
   var iniciado = false;
 
   // estado do stick por toque
@@ -25,6 +25,8 @@
   var passePronto = false;
   // drible
   var driblePronto = false;
+  // correr: vale enquanto o dedo (ou o Shift) está apertado
+  var correrId = null;
 
   function agora() { return performance.now() / 1000; }
 
@@ -66,6 +68,28 @@
     return !!(el && el.closest && el.closest('button'));
   }
 
+  function soltarCorrer() {
+    correrId = null;
+    if (botaoCorrer) botaoCorrer.classList.remove('apertado');
+  }
+
+  function dentro(el, e) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  }
+
+  // o polegar escorrega do correr para outro botão sem levantar
+  function escorregar(e) {
+    if (dentro(botao, e) && botaoId === null) {
+      soltarCorrer();
+      botaoId = e.pointerId;
+      try { botao.setPointerCapture(e.pointerId); } catch (x) {}
+      iniciarChute();
+    } else if (dentro(botaoPasse, e)) { soltarCorrer(); passePronto = true; }
+    else if (dentro(botaoDrible, e)) { soltarCorrer(); driblePronto = true; }
+  }
+
   function aoDescer(e) {
     if (e.target === botao || (botao && botao.contains(e.target))) {
       if (botaoId === null) {
@@ -83,6 +107,15 @@
     }
     if (botaoDrible && botaoDrible.contains(e.target)) {
       driblePronto = true;
+      e.preventDefault();
+      return;
+    }
+    if (botaoCorrer && botaoCorrer.contains(e.target)) {
+      if (correrId === null) {
+        correrId = e.pointerId;
+        botaoCorrer.classList.add('apertado');
+        try { botaoCorrer.setPointerCapture(e.pointerId); } catch (x) {}
+      }
       e.preventDefault();
       return;
     }
@@ -106,6 +139,7 @@
   }
 
   function aoMover(e) {
+    if (e.pointerId === correrId) { escorregar(e); e.preventDefault(); return; }
     if (e.pointerId === stickId) {
       toqueX = e.clientX; toqueY = e.clientY;
       atualizarStick();
@@ -115,6 +149,7 @@
 
   function aoSubir(e) {
     if (e.pointerId === stickId) soltarStick();
+    if (e.pointerId === correrId) soltarCorrer();
     if (e.pointerId === botaoId) { botaoId = null; soltarChute(); }
   }
 
@@ -125,6 +160,7 @@
       if (baixo) { if (!e.repeat) iniciarChute(); } else soltarChute();
       return;
     }
+    if (k === 'Shift') { teclas.correr = baixo; return; }
     if (k === 'x' || k === 'X') {
       if (baixo && !e.repeat) passePronto = true;
       return;
@@ -152,6 +188,7 @@
       botao = document.getElementById('chute');
       botaoPasse = document.getElementById('passe');
       botaoDrible = document.getElementById('drible');
+      botaoCorrer = document.getElementById('correr');
       if (!tela) return;
       iniciado = true;
       tela.addEventListener('pointerdown', aoDescer);
@@ -164,6 +201,7 @@
       }
       if (botaoPasse) botaoPasse.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       if (botaoDrible) botaoDrible.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      if (botaoCorrer) botaoCorrer.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       window.addEventListener('keydown', function (e) { aoTecla(e, true); });
       window.addEventListener('keyup', function (e) { aoTecla(e, false); });
       window.addEventListener('blur', Controles.zerar);
@@ -215,6 +253,9 @@
       return d;
     },
 
+    // o botão de correr está apertado
+    correndo: function () { return correrId !== null || !!teclas.correr; },
+
     carregando: function () { return chuteInicio !== 0; },
 
     carga: carga,
@@ -222,6 +263,7 @@
     // solta tudo (pausa, troca de tela)
     zerar: function () {
       soltarStick();
+      soltarCorrer();
       botaoId = null;
       teclas = {};
       chuteInicio = 0;

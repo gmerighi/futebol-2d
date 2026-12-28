@@ -80,6 +80,13 @@
     raio: function (t) {
       [660, 880, 1320].forEach(function (f, i) { osc('square', f, f, t + i * 0.07, 0.12, 0.14); });
     },
+    // campainha de bicicleta: trim-trim
+    campainha: function (t) {
+      [0, 0.24].forEach(function (d) {
+        for (var i = 0; i < 6; i++) osc('triangle', i % 2 ? 2640 : 2210, 0, t + d + i * 0.03, 0.11, 0.16);
+        osc('sine', 3320, 0, t + d + 0.15, 0.4, 0.08);
+      });
+    },
     // sobe enquanto a força do super chute carrega; "carga-fim" corta
     carga: function (t) {
       var o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();

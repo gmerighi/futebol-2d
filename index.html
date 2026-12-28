@@ -94,7 +94,7 @@
       pointer-events: none;
     }
     #stick img { display: block; width: 100%; height: auto; transition: transform 0.08s; }
-    #chute, #passe, #drible, .acao {
+    #chute, #passe, #drible, #correr, .acao {
       border: 0;
       padding: 0;
       background: url("design/ancoras/botao.png") center / 100% 100% no-repeat;
@@ -128,22 +128,42 @@
       font-size: clamp(15px, 2.2vw, 22px);
       transition: opacity 0.15s;
     }
-    #drible.cansado { opacity: 0.45; }
+    #drible.cansado, #correr.cansado { opacity: 0.45; }
+    /* correr fica ao lado do chute: o polegar segura ali e escorrega para os outros */
+    #correr {
+      position: absolute;
+      right: calc(var(--dir) + 3.7 * var(--u) + max(80px, 13 * var(--u)));
+      bottom: 3%;
+      width: max(66px, 10 * var(--u));
+      aspect-ratio: 1;
+      font-size: clamp(14px, 2.1vw, 21px);
+      transition: opacity 0.15s;
+    }
     /* 1 x 1 não tem para quem passar: o drible desce para o lugar do passe */
-    .sozinho #passe, .no-gol #drible { display: none; }
+    .sozinho #passe, .no-gol #drible, .no-gol #correr { display: none; }
     .sozinho #drible { bottom: calc(6.5% + max(80px, 13 * var(--u))); }
+    /* celular comprido deitado: os quatro formam um bloco em volta do polegar, à direita do gol */
+    @media (min-aspect-ratio: 19/10) {
+      #partida:not(.sozinho) #drible {
+        right: calc(var(--dir) + 4.7 * var(--u) + max(70px, 10.5 * var(--u)));
+        bottom: calc(5% + max(70px, 10.5 * var(--u)));
+      }
+    }
     /* sem a bola, o drible vira rasteira */
     #drible svg { display: none; width: 58%; height: 58%; margin: auto; fill: var(--creme); stroke: var(--tinta); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     #drible.rasteira svg { display: block; }
     #drible.rasteira span { display: none; }
-    #passe:active, #drible:active { transform: scale(0.94); }
-    #chute.apertado, #chute:active, #passe:active, #drible:active, .acao:active { background-image: url("design/ancoras/botao-press.png"); }
+    #passe:active, #drible:active, #correr.apertado { transform: scale(0.94); }
+    #chute.apertado, #chute:active, #correr.apertado, #passe:active, #drible:active, .acao:active { background-image: url("design/ancoras/botao-press.png"); }
     #chute.apertado { transform: scale(0.94); }
     #chute.super { filter: drop-shadow(0 0 3px #f5c518) drop-shadow(0 0 10px #f5c518); } /* carregado com o raio */
     #chute.defesa { filter: drop-shadow(0 0 3px #38bdf8) drop-shadow(0 0 12px #38bdf8); } /* luva brilhando */
+    #chute.super.bici { filter: drop-shadow(0 0 3px #38bdf8) drop-shadow(0 0 10px #38bdf8); } /* carregado com a bicicleta */
     /* goleiro sem a bola: o botão vira a luva do pulo e o passe some */
     #chute svg { display: none; width: 56%; height: 56%; margin: auto; fill: var(--goleiro-azul); stroke: var(--tinta); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    .defendendo #chute svg { display: block; }
+    .defendendo #chute svg:not(.bici), #chute.bici .bici { display: block; }
+    #chute .bici { width: 72%; height: auto; stroke: var(--azul); }
+    #chute.bici span { display: none; }
     .defendendo #chute span { display: none; }
     .defendendo #passe { visibility: hidden; }
 
@@ -330,7 +350,8 @@
       </button>
       <button id="drible" type="button"><span>Drible</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3l5 1v7l6 3.5a2 2 0 0 1-1 3.5H8.5L8 12z"/><path d="M2 9h3M1 13h4M2 17h3" fill="none"/></svg></button>
       <button id="passe" type="button">Passe</button>
-      <button id="chute" type="button"><span>Chute</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-5L3.6 12.2a1.6 1.6 0 0 1 2.5-2L8 12V5.2a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v1.2a1.5 1.5 0 0 1 3 0V7.5a1.5 1.5 0 0 1 3 0V15l-2 3v3z"/><path d="M11 5.2V10M14 5.2V10M17 7.5V10.5M7 18h11"/></svg></button>
+      <button id="chute" type="button"><span>Chute</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-5L3.6 12.2a1.6 1.6 0 0 1 2.5-2L8 12V5.2a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v1.2a1.5 1.5 0 0 1 3 0V7.5a1.5 1.5 0 0 1 3 0V15l-2 3v3z"/><path d="M11 5.2V10M14 5.2V10M17 7.5V10.5M7 18h11"/></svg><svg class="bici" viewBox="0 0 64 44" aria-hidden="true"><g fill="none" stroke-width="5"><circle cx="15" cy="30" r="10"/><circle cx="49" cy="30" r="10"/><path d="M15 30l9-15h19L30 30zM30 30L22.5 10M49 30L42 9M18 9.5h9M42 9l6-2"/></g></svg></button>
+      <button id="correr" type="button">Correr</button>
     </div>
 
     <button id="tela-cheia" type="button" aria-label="Tela cheia">
