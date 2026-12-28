@@ -1,0 +1,6 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "online.glamos.futebol", "sha256_cert_fingerprints": ["5F:CC:88:31:EC:F0:60:35:C6:90:7B:75:4E:D4:28:2B:84:67:47:D8:EC:ED:8D:57:3E:73:55:44:9D:5E:DE:4C"] }
+  }
+]

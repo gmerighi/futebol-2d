@@ -38,6 +38,7 @@ section[id] { position: relative; scroll-margin-top: 4.6rem; }
 .botao:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--tinta); }
 #instalar { font-family: inherit; font-weight: inherit; line-height: inherit; cursor: pointer; }
 #instalar[hidden] { display: none; }
+@media (display-mode: fullscreen), (display-mode: standalone) { #apk { display: none; } }
 .botao.vazado { background: var(--creme); }
 .botao.vazado:hover { background: #fff; }
 a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
@@ -182,6 +183,9 @@ a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset:
 footer { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem 2.5rem; padding: 1.8rem var(--margem) calc(1.8rem + env(safe-area-inset-bottom)); border-top: 6px solid var(--tinta); }
 footer a { color: var(--creme); text-underline-offset: .3em; text-decoration-color: rgb(255 247 232 / .4); padding: .4rem 0; }
 footer a:hover { color: var(--goleiro-azul); }
+footer p { flex-basis: 100%; text-align: center; color: var(--creme); font-size: .85em; }
+footer span { white-space: nowrap; }
+@media (max-width: 44rem) { footer span { display: block; } footer i { display: none; } }
 
 @media (max-width: 60rem) {
   .topo nav { display: none; }

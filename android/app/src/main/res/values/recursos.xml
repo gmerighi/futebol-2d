@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Futebol</string>
+    <string name="dono_do_site" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://futebol.glamos.online\"}}]</string>
+    <color name="fundo">#143024</color>
+    <color name="gramado">#3dae4a</color>
+    <style name="Tema" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>
