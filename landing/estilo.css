@@ -38,7 +38,7 @@ section[id] { position: relative; scroll-margin-top: 4.6rem; }
 .botao:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--tinta); }
 #instalar { font-family: inherit; font-weight: inherit; line-height: inherit; cursor: pointer; }
 #instalar[hidden] { display: none; }
-@media (display-mode: fullscreen), (display-mode: standalone) { #apk { display: none; } }
+@media (display-mode: fullscreen) and (pointer: coarse), (display-mode: standalone) and (pointer: coarse) { #apk { display: none; } }
 .botao.vazado { background: var(--creme); }
 .botao.vazado:hover { background: #fff; }
 a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
