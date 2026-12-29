@@ -27,8 +27,13 @@
   var driblePronto = false;
   // correr: vale enquanto o dedo (ou o Shift) está apertado
   var correrId = null;
+  // chapéu: um toque rápido no correr (apertar e soltar antes de TOQUE_CHAPEU segundos)
+  var TOQUE_CHAPEU = 0.22;
+  var correrInicio = 0, shiftInicio = 0, chapeuPronto = false;
 
   function agora() { return performance.now() / 1000; }
+
+  function toqueRapido(inicio) { if (agora() - inicio < TOQUE_CHAPEU) chapeuPronto = true; }
 
   // quanto da força já carregou, de 0 a 1
   function carga() { return chuteInicio ? Math.min((agora() - chuteInicio) / CARGA_MAX, 1) : 0; }
@@ -113,6 +118,7 @@
     if (botaoCorrer && botaoCorrer.contains(e.target)) {
       if (correrId === null) {
         correrId = e.pointerId;
+        correrInicio = agora();
         botaoCorrer.classList.add('apertado');
         try { botaoCorrer.setPointerCapture(e.pointerId); } catch (x) {}
       }
@@ -149,7 +155,10 @@
 
   function aoSubir(e) {
     if (e.pointerId === stickId) soltarStick();
-    if (e.pointerId === correrId) soltarCorrer();
+    if (e.pointerId === correrId) {
+      if (e.type === 'pointerup') toqueRapido(correrInicio); // escorregar para outro botão ou o sistema cancelar não conta
+      soltarCorrer();
+    }
     if (e.pointerId === botaoId) { botaoId = null; soltarChute(); }
   }
 
@@ -160,7 +169,12 @@
       if (baixo) { if (!e.repeat) iniciarChute(); } else soltarChute();
       return;
     }
-    if (k === 'Shift') { teclas.correr = baixo; return; }
+    if (k === 'Shift') {
+      if (baixo && !teclas.correr) shiftInicio = agora();
+      if (!baixo && teclas.correr) toqueRapido(shiftInicio);
+      teclas.correr = baixo;
+      return;
+    }
     if (k === 'x' || k === 'X') {
       if (baixo && !e.repeat) passePronto = true;
       return;
@@ -253,6 +267,13 @@
       return d;
     },
 
+    // pedido de chapéu, uma única vez
+    pegarChapeu: function () {
+      var c = chapeuPronto;
+      chapeuPronto = false;
+      return c;
+    },
+
     // o botão de correr está apertado
     correndo: function () { return correrId !== null || !!teclas.correr; },
 
@@ -271,6 +292,7 @@
       apertoPronto = false;
       passePronto = false;
       driblePronto = false;
+      chapeuPronto = false;
       if (botao) botao.classList.remove('apertado');
     }
   };

@@ -84,6 +84,7 @@
     t: 0,
   };
   const bola = { x: CENTRO.x, y: CENTRO.y, vx: 0, vy: 0, z: 0, vz: 0, giro: 0, dono: null, livreDe: null, livreT: 0, fora: null, foraT: 0, noGol: null };
+  let chapeu = null; // o chapéu que está no ar, se houver
   function pessoa(time, papel, sprite, nome, cabelo, apelido) {
     return { time, papel, sprite, nome, cabelo, apelido, x: 0, y: 0, vx: 0, vy: 0, dir: time === "azul" ? 1 : -1, passo: 0, roubo: 0, pensa: 0, erro: 0, alvoY: CENTRO.y };
   }
@@ -131,6 +132,7 @@
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
     for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; p.caido = p.levado = false; p.voo = p.rasteira = p.chao = p.salva = p.turbo = p.golpe = p.susto = p.imune = 0; p.folego = 1; p.esgotado = false; }
     pocas = []; // o jogo recomeça com o chão limpo
+    chapeu = null;
     bola.super = bola.bike = false;
     bola.x = CENTRO.x; bola.y = CENTRO.y; bola.vx = bola.vy = bola.z = bola.vz = 0;
     bola.dono = null; bola.livreDe = null; bola.fora = null; bola.noGol = null; bola.reposicao = null; bola.recebe = null; bola.curva = null;
@@ -277,6 +279,7 @@
     ["RMA", "Real Madrid", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
     ["CHE", "Chelsea", "lisa", ["#1a3fb5"], "#1a3fb5", "#ffffff"],
     ["BAR", "Barcelona", "listras", ["#1d3f94", "#a3123f"], "#1d3f94", "#1d3f94"],
+    ["PFC", "Predadores F.C", "faixa", ["#5b2a9d", "#b4f000"], "#262626", "#b4f000"], // time de um inscrito
     // daqui para baixo, só nas competições
     ["LIV", "Liverpool", "lisa", ["#c8102e"], "#c8102e", "#c8102e"],
     ["ARS", "Arsenal", "lisa", ["#e0202b"], "#ffffff", "#e0202b"],
@@ -345,7 +348,7 @@
     ["MEX", "México", "lisa", ["#0b7a3b"], "#ffffff", "#d81920"],
     ["EUA", "Estados Unidos", "lisa", ["#ffffff"], "#1d3f94", "#d81920"],
   ].map(([sigla, nome, desenho, cores, calcao, meia]) => ({ sigla, nome, desenho, cores, calcao, meia }));
-  const DO_MODO_TIME = 25; // os primeiros da lista
+  const DO_MODO_TIME = 26; // os primeiros da lista
   const porSigla = (s) => TIMES.find((u) => u.sigla === s);
   let modoTime = false, meuTime = TIMES[0], rival = TIMES[1];
 
@@ -1181,7 +1184,7 @@
     }
     if (arma.t < BOMBA.arma) return;
     arma.p = null; p.golpe = BOMBA.depois;
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); // o que foi apertado durante a cena não vira outra jogada
+    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarChapeu(); // o que foi apertado durante a cena não vira outra jogada
     superChute(p, arma.dx, arma.dy);
   }
   // gol de bicicleta: levanta a bola, vira de costas, salta e chuta por cima da cabeça. No fim cai deitado e levanta
@@ -1193,7 +1196,7 @@
     bola.z = BICI.z * u + 240 * u * (1 - u); bola.vz = 0; bola.giro += 0.2;
     if (u < 1) return;
     arma.p = null; p.golpe = BICI.depois;
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible();
+    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarChapeu();
     const dx = arma.x + arma.dx - bola.x, dy = arma.y + arma.dy - bola.y;
     superChute(p, dx, dy, true);
     // desce do alto e chega rente ao chão na linha do gol, onde a mira estava
@@ -1559,7 +1562,7 @@
       for (const p of linha) if (p.time !== bola.super && dist(p, bola) < SUPER.empurra) p.tonto = SUPER.tonto;
       return;
     }
-    if (bola.z > 40 || bola.fora || bola.noGol) return;
+    if (chapeu || bola.z > 40 || bola.fora || bola.noGol) return;
     for (const p of linha) {
       p.roubo = Math.max(0, p.roubo - dt);
       if (bola.livreDe === p || p.roubo > 0) continue;
@@ -1623,7 +1626,7 @@
     bola.dono = vitima; bola.livreDe = null; bola.livreT = 0; bola.recebe = null; bola.reposicao = null;
     bola.protegeT = FALTA.livre;
     // o que foi apertado com o jogo parado não vale
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto();
+    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto(); Controles.pegarChapeu();
     estado.falta = null;
     estado.tela = "jogo";
     Som.tocar("apito");
@@ -1770,7 +1773,7 @@
     invasao.gente = []; cao.em = cao.morde = false; invasao.espera = entre(INVASAO.depois);
     juiz.x = CENTRO.x; juiz.y = CENTRO.y - 70; juiz.indo = "embora";
     posicionar(null);
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto();
+    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto(); Controles.pegarChapeu();
     estado.tela = "jogo";
     Som.tocar("apito");
   }
@@ -2152,13 +2155,73 @@
     return !quer ? 240 : bola.dono === eu ? FOLEGO.comBola : FOLEGO.vel;
   }
 
+  // chapéu: toque rápido no correr com um marcador na frente. Na distância certa (de perto a longe) a bola passa por cima e
+  // ele pega do outro lado; colado demais ou cedo demais, o marcador fica com ela
+  const CHAPEU = { perto: 55, longe: 115, ve: 190, lado: 50, depois: 60, alto: 130, voo: 0.5, cedo: 0.45, colado: 0.2, desvio: 42 };
+  function tentarChapeu(e) {
+    let dx = e.x, dy = e.y;
+    if (Math.hypot(dx, dy) < 0.25) { dx = eu.dir; dy = 0; }
+    const m = Math.hypot(dx, dy); dx /= m; dy /= m;
+    // o marcador mais próximo na direção em que estou indo
+    let marcador = null, d = CHAPEU.ve;
+    for (const o of linha) {
+      const frente = (o.x - eu.x) * dx + (o.y - eu.y) * dy, lado = Math.abs((o.y - eu.y) * dx - (o.x - eu.x) * dy);
+      if (o.time !== eu.time && frente > 0 && frente < d && lado < CHAPEU.lado) { marcador = o; d = frente; }
+    }
+    if (!marcador) return false;
+    const certo = d >= CHAPEU.perto && d <= CHAPEU.longe;
+    const tempo = certo ? CHAPEU.voo : d < CHAPEU.perto ? CHAPEU.colado : CHAPEU.cedo;
+    // onde a bola cai: atrás dele se deu certo, no pé dele se errou
+    const ate = certo ? d + CHAPEU.depois : d - 14;
+    chapeu = {
+      marcador, certo, tempo, t: 0, dx, dy,
+      alto: certo ? CHAPEU.alto : d < CHAPEU.perto ? 30 : 90,
+      bx: bola.x, by: bola.y, ex: eu.x, ey: eu.y,
+      x: limitar(eu.x + dx * ate, CAMPO.x1 + 30, CAMPO.x2 - 30), y: limitar(eu.y + dy * ate, CAMPO.y1 + 8, CAMPO.y2 - 6),
+    };
+    bola.dono = null; bola.livreDe = null; bola.livreT = 0; bola.recebe = null; bola.curva = null;
+    if (Math.abs(dx) > 0.2) eu.dir = dx > 0 ? 1 : -1;
+    eu.chuteT = 0.32; eu.vx = eu.vy = 0;
+    marcador.tonto = tempo; // fica olhando a bola passar
+    Som.tocar("chute");
+    return true;
+  }
+  // roda depois da física da bola: enquanto dura o chapéu, a posição dela é a do arco
+  function atualizarChapeu(dt) {
+    const c = chapeu;
+    // o goleiro pegou, a lava queimou ou a bola saiu: o lance acabou
+    if (bola.dono || bola.fora || bola.noGol || eu.susto > 0) { chapeu = null; return; }
+    c.t += dt;
+    const s = Math.min(1, c.t / c.tempo);
+    bola.x = c.bx + (c.x - c.bx) * s; bola.y = c.by + (c.y - c.by) * s;
+    bola.z = c.alto * Math.sin(s * Math.PI);
+    bola.vx = bola.vy = bola.vz = 0;
+    bola.giro += 0.2;
+    if (c.certo) { // dá a volta nele por um lado enquanto a bola passa por cima
+      const lado = (c.marcador.y > CENTRO.y ? -1 : 1) * (c.dx < 0 ? -1 : 1), volta = Math.sin(s * Math.PI) * CHAPEU.desvio * lado;
+      const x = limitar(c.ex + (c.x - c.dx * 24 - c.ex) * s - c.dy * volta, CAMPO.x1 - 20, CAMPO.x2 + 20);
+      const y = limitar(c.ey + (c.y - c.dy * 24 - c.ey) * s + c.dx * volta, CAMPO.y1, CAMPO.y2 + 6);
+      eu.vx = (x - eu.x) / Math.max(dt, 0.001); eu.vy = (y - eu.y) / Math.max(dt, 0.001);
+      eu.x = x; eu.y = y;
+    }
+    if (s < 1) return;
+    chapeu = null;
+    bola.z = 0;
+    bola.dono = c.certo ? eu : c.marcador;
+    bola.protegeT = 0.9;
+    if (c.certo) c.marcador.tonto = 0.5;
+    else { c.marcador.tonto = 0; eu.roubo = 1; Som.tocar("defesa"); }
+  }
+
   const podeRasteira = () => bola.dono !== eu && bola.dono?.time !== eu.time && !devolveEspaco(eu);
   function jogador(dt) {
     const e = Controles.eixo();
-    const drible = Controles.pegarDrible();
+    const drible = Controles.pegarDrible(), toque = Controles.pegarChapeu();
+    if (chapeu) { Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; } // no meio do chapéu
     eu.cansa = Math.max(0, (eu.cansa || 0) - dt);
     if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
     if (noChao(eu, dt)) { Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
+    if (toque && bola.dono === eu && !(eu.dribla > 0) && !devolveEspaco(eu) && tentarChapeu(e)) { mira.ativa = false; return; }
     if (drible && !eu.cansa) {
       if (bola.dono === eu) driblar(e);
       else if (podeRasteira()) { // sem apontar, vai na direção da bola
@@ -2298,6 +2361,7 @@
       }
       atualizarLava(dt); atualizarOnda(dt);
       atualizarBola(dt);
+      if (chapeu) atualizarChapeu(dt);
       if (estado.tempo <= 0 && !desempate()) terminar();
     } else if (estado.tela === "gol") {
       atualizarOnda(dt);
