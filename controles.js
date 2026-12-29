@@ -21,8 +21,9 @@
   var chutePronto = null;    // força aguardando ser pega
   var apertoPronto = false;  // botão acabou de descer (pulo do goleiro)
 
-  // passe
-  var passePronto = false;
+  // passe: toque rápido passa; segurando SEGURA_PASSE segundos, lança por cima
+  var SEGURA_PASSE = 0.3;
+  var passeId = null, passeInicio = 0, passePronto = false; // passePronto: false, "toque" ou "alto"
   // drible
   var driblePronto = false;
   // correr: vale enquanto o dedo (ou o Shift) está apertado
@@ -50,6 +51,21 @@
     chuteInicio = agora();
     apertoPronto = true;
     if (botao) botao.classList.add('apertado');
+  }
+
+  function iniciarPasse(id) {
+    if (passeInicio) return;
+    passeId = id;
+    passeInicio = agora();
+    if (botaoPasse) botaoPasse.classList.add('apertado');
+  }
+
+  // vale: o dedo saiu do botão de verdade, e não porque o sistema cancelou o toque
+  function soltarPasse(vale) {
+    if (vale && passeInicio) passePronto = agora() - passeInicio < SEGURA_PASSE ? 'toque' : 'alto';
+    passeId = null;
+    passeInicio = 0;
+    if (botaoPasse) botaoPasse.classList.remove('apertado');
   }
 
   function moverImg(dx, dy) {
@@ -91,7 +107,11 @@
       botaoId = e.pointerId;
       try { botao.setPointerCapture(e.pointerId); } catch (x) {}
       iniciarChute();
-    } else if (dentro(botaoPasse, e)) { soltarCorrer(); passePronto = true; }
+    } else if (dentro(botaoPasse, e) && !passeInicio) {
+      soltarCorrer();
+      try { botaoPasse.setPointerCapture(e.pointerId); } catch (x) {}
+      iniciarPasse(e.pointerId);
+    }
     else if (dentro(botaoDrible, e)) { soltarCorrer(); driblePronto = true; }
   }
 
@@ -106,7 +126,8 @@
       return;
     }
     if (botaoPasse && botaoPasse.contains(e.target)) {
-      passePronto = true; // sai na hora, sem carregar força
+      try { botaoPasse.setPointerCapture(e.pointerId); } catch (x) {}
+      iniciarPasse(e.pointerId);
       e.preventDefault();
       return;
     }
@@ -159,6 +180,7 @@
       if (e.type === 'pointerup') toqueRapido(correrInicio); // escorregar para outro botão ou o sistema cancelar não conta
       soltarCorrer();
     }
+    if (e.pointerId === passeId) soltarPasse(e.type === 'pointerup');
     if (e.pointerId === botaoId) { botaoId = null; soltarChute(); }
   }
 
@@ -177,7 +199,7 @@
       return;
     }
     if (k === 'x' || k === 'X') {
-      if (baixo && !e.repeat) passePronto = true;
+      if (baixo) { if (!e.repeat) iniciarPasse(null); } else soltarPasse(true);
       return;
     }
     if (k === 'c' || k === 'C') {
@@ -254,8 +276,12 @@
       return a;
     },
 
-    // pedido de passe, uma única vez
+    // pedido de passe, uma única vez: "toque", "alto" (segurou o botão) ou false
     pegarPasse: function () {
+      if (passeInicio && agora() - passeInicio >= SEGURA_PASSE) { // segurou o bastante: lança sem esperar soltar
+        passeInicio = 0;
+        passePronto = 'alto';
+      }
       var p = passePronto;
       passePronto = false;
       return p;
@@ -286,6 +312,7 @@
     zerar: function () {
       soltarStick();
       soltarCorrer();
+      soltarPasse(false);
       botaoId = null;
       teclas = {};
       chuteInicio = 0;
