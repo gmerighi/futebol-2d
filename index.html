@@ -227,7 +227,7 @@
     #tamanhos .carta.escolhida { transform: scale(1.04); }
     #escolha #personalizar { order: -2; }
     #escolha .meu { order: -1; }
-    #modos .carta { width: clamp(98px, 17.2 * var(--lw), 230px); padding-inline: 2px; font-size: clamp(15px, 2.4 * var(--lw), 30px); }
+    #modos .carta { width: clamp(82px, 14.2 * var(--lw), 205px); padding-inline: 2px; font-size: clamp(12.5px, 2.05 * var(--lw), 26px); }
     /* jogar com amigos */
     #amigos, #sala { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4 * var(--lh), 22px); }
     #amigos > div, .sala-linha { display: flex; align-items: center; gap: clamp(8px, 1.4 * var(--lw), 18px); }
@@ -275,6 +275,10 @@
     #estilos .carta { width: clamp(80px, 14.3 * var(--lw), 200px); font-size: clamp(12px, 2 * var(--lw), 24px); }
     #campos .carta canvas, #estilos .carta canvas { width: 100%; height: auto; border-radius: 10px; }
     #campos .carta.escolhida, #estilos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #fases .carta, #bolinhas .carta { width: clamp(100px, 16.4 * var(--lw), 220px); font-size: clamp(16px, 2.6 * var(--lw), 30px); }
+    #fases .carta canvas, #bolinhas .carta canvas { height: clamp(100px, 32 * var(--lh), 230px); }
+    #fases .carta:disabled { cursor: default; }
+    #fases .carta.escolhida, #bolinhas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #escolha { max-width: calc(96 * var(--lw) - var(--esq) - var(--dir)); padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
     #escolha .carta { flex: none; }
     #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8 * var(--lw), 10px); }
@@ -446,6 +450,8 @@
         <div id="estilos" class="cartas" role="group" aria-label="Estilo" hidden></div>
         <div id="modos" class="cartas" role="group" aria-label="Modo" hidden></div>
         <div id="tamanhos" class="cartas" role="group" aria-label="Jogadores" hidden></div>
+        <div id="fases" class="cartas" role="group" aria-label="Fase" hidden></div>
+        <div id="bolinhas" class="cartas" role="group" aria-label="Bolinha" hidden></div>
         <div id="copas" class="cartas" role="group" aria-label="Competição" hidden></div>
         <div id="times" class="cartas" role="group" aria-label="Times" hidden></div>
         <div id="escolha" class="cartas" role="group" aria-label="Personagem" hidden></div>
@@ -525,6 +531,7 @@
   <script src="partidas.js"></script>
   <script src="estilos.js"></script>
   <script src="sala.js"></script>
+  <script src="bichos.js"></script>
   <script src="jogo.js"></script>
 </body>
 </html>

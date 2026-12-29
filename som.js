@@ -181,6 +181,10 @@
       ruido('lowpass', 700, 0.7, t, 3.2, 0.7, 1.4);
       ruido('bandpass', 2200, 0.7, t + 0.8, 2.4, 0.25, 1);
     },
+    // dragão-pato: dois grasnados roucos
+    quack: function (t) {
+      [0, 0.2].forEach(function (d) { osc('sawtooth', 520, 250, t + d, 0.15, 0.3); osc('square', 260, 180, t + d, 0.15, 0.12); ruido('bandpass', 1500, 2.5, t + d, 0.13, 0.35); });
+    },
     latido: function (t) {
       [0, 0.17].forEach(function (d) { osc('sawtooth', 720, 330, t + d, 0.11, 0.35); ruido('bandpass', 1100, 1.5, t + d, 0.09, 0.4); });
     },

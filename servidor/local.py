@@ -13,7 +13,7 @@ from main import app  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 PASTAS = {'design', 'fontes', 'musica'}
-ARQUIVOS = {'index.html', 'estilo.css', 'jogo.js', 'controles.js', 'som.js', 'partidas.js', 'estilos.js', 'sala.js'}
+ARQUIVOS = {'index.html', 'estilo.css', 'jogo.js', 'controles.js', 'som.js', 'partidas.js', 'estilos.js', 'sala.js', 'bichos.js'}
 
 
 @app.get('/jogar/{nome:path}')

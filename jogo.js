@@ -1,11 +1,10 @@
 // Futebol 2D: laço, física, IA e desenho. O campo é maior que a tela e a câmera acompanha a bola.
 (function () {
   "use strict";
-
   // página antiga guardada no aparelho com este arquivo novo: busca a página nova uma vez e recomeça
-  if (!document.getElementById("sala")) {
+  if (!document.getElementById("sala") || !document.getElementById("fases") || typeof Bichos === "undefined") {
     let ja = true;
-    try { ja = sessionStorage.getItem("futebol-pagina"); sessionStorage.setItem("futebol-pagina", "1"); } catch (e) { /* sem memória, não insiste */ }
+    try { ja = sessionStorage.getItem("futebol-pagina-bolinha"); sessionStorage.setItem("futebol-pagina-bolinha", "1"); } catch (e) { /* sem memória, não insiste */ }
     if (!ja) fetch(location.href, { cache: "reload" }).finally(() => location.reload());
     return;
   }
@@ -491,7 +490,7 @@
     return r;
   }
   // semifinal e final não terminam empatadas: o jogo segue até sair um gol
-  const desempate = () => naCopa && copa.fase >= SEMI && estado.gols.azul === estado.gols.vermelho;
+  const desempate = () => (modoBolinha || (naCopa && copa.fase >= SEMI)) && estado.gols.azul === estado.gols.vermelho;
   // guarda o placar, joga as outras partidas da rodada e anda a competição. Devolve o que aparece no fim do jogo
   function registrarJogo(meus, deles) {
     const f = copa.fase;
@@ -1226,7 +1225,7 @@
   // longe de todo mundo, para ninguém ganhar de presente
   function sortearRaio() {
     let longe = -1;
-    raio.tipo = raio.vez ? "raio" : "bicicleta"; raio.vez = !raio.vez;
+    raio.tipo = raio.vez || modoBolinha ? "raio" : "bicicleta"; raio.vez = !raio.vez;
     for (let i = 0; i < 12; i++) {
       const c = { x: CAMPO.x1 + 260 + Math.random() * (CAMPO.x2 - CAMPO.x1 - 520), y: CAMPO.y1 + 70 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 110) };
       const d = pocas.some((q) => dist(q, c) < 120) ? 0 : Math.min(260, ...linha.map((p) => dist(p, c)));
@@ -1328,6 +1327,7 @@
   }
   // quadril e pé do chute, na tela
   function peDaBomba(p, c) {
+    if (p.bicho) { const x = p.x + p.dir * c.x, y = p.y - c.alto - (cima() ? 12 : 8); return { x: x + p.dir * 14, y, qx: x, qy: y - 14 }; }
     if (cima()) { const y = p.y - 6; return { x: p.x + p.dir * (c.x + 6 - c.perna * 17), y, qx: p.x + p.dir * c.x, qy: y }; }
     const k = ALT_PESSOA / 320, gira = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
     const [lx, ly] = gira(20, 74, c.perna), [qx, qy] = gira(-18, -88, c.giro), [fx, fy] = gira(-18 + lx, -88 + ly, c.giro), x = p.x + p.dir * c.x, y = p.y - c.alto;
@@ -1367,6 +1367,7 @@
   function apagarLuva(g) { g.brilho = 0; g.brilhoEspera = entre(g === eu ? DEFESA.minha : doRival(g) ? DEFESA.rival : DEFESA.espera); }
   function atualizarLuva(g, dt) {
     g.salva = Math.max(0, (g.salva || 0) - dt);
+    if (modoBolinha) return; // bicho não usa luva
     if (estado.tela !== "jogo" || bola.super || (doRival(g) && g.usouDefesa)) return;
     if (g.brilho > 0) { if (g !== eu && !doRival(g) && (g.brilho -= dt) <= 0) apagarLuva(g); }
     else if ((g.brilhoEspera -= dt) <= 0) { g.brilho = DEFESA.fica; Som.tocar("luva"); }
@@ -1621,7 +1622,7 @@
     if ((proximaPoca -= dt) <= 0) { proximaPoca = entre(LAVA.espera); if (pocas.length < LAVA.juntas) sortearPoca(); }
     for (const q of pocas) {
       if (!aberta(q)) continue;
-      const p = todos.find((o) => !o.imune && !o.levado && !nasMaos(o) && naPoca(q, o));
+      const p = todos.find((o) => !o.imune && !o.levado && !nasMaos(o) && !(o.bicho && (o.bicho.elemento === "fogo" || o.bicho.tipo === "chefe")) && naPoca(q, o));
       if (p) queimar(p, q);
       // bola parada ali dentro ninguém pegaria: a lava cospe para fora
       if (!bola.dono && !bola.fora && !bola.noGol && !bola.super && bola.z < 3 && Math.hypot(bola.vx, bola.vy) < 130 && naPoca(q, bola)) {
@@ -1854,7 +1855,7 @@
     Object.assign(juiz, { em: true, cartao: false, indo: "lado", x: CENTRO.x + 90, y: CAMPO.y1 - LATERAL.fora, vx: 0, vy: 0, dir: -1 });
   }
   function podeInvadir() {
-    return estado.tempo > 10 && !bola.super && !bola.fora && !bola.noGol && !nasMaos(bola.dono) && !Controles.carregando()
+    return !modoBolinha && estado.tempo > 10 && !bola.super && !bola.fora && !bola.noGol && !nasMaos(bola.dono) && !Controles.carregando()
       && (bola.dono || Math.hypot(bola.vx, bola.vy) < 400) && !gAzul.levado && !gVermelho.levado;
   }
   const naTela = (margem) => limitar(camera.x + margem + Math.random() * (VISTA - 2 * margem), CAMPO.x1 + 30, CAMPO.x2 - 30);
@@ -1924,9 +1925,10 @@
   const misturar = (a, b, k) => Object.fromEntries(Object.keys(a).map((c) => [c, a[c] + (b[c] - a[c]) * k]));
   NIVEL.distraido = { vel: 45, salto: 70, reflexo: 0.12, erro: 130 };
   // goleiro: lê a trajetória, sai um pouco para fechar o ângulo, mergulha e agarra tudo que encosta nele
+  NIVEL.pesado = { vel: 66, salto: 105, reflexo: 0.18, erro: 95 }; // o chefe robô tapa mais gol e se mexe menos
   function goleiro(g, dt, gx) {
     const lado = g === gAzul ? 1 : -1;          // para onde o goleiro olha
-    const nivel = eu.papel === "goleiro" ? NIVEL.distraido : !temGente(g.time) ? misturar(NIVEL.rival, NIVEL.esperto, aperto()) : misturar(NIVEL.nosso, NIVEL.rival, APERTO.goleiro * aperto()); // o goleiro contra a criança é mais fácil
+    const nivel = eu.papel === "goleiro" ? NIVEL.distraido : g.bicho && g.bicho.tipo === "chefe" ? NIVEL.pesado : !temGente(g.time) ? misturar(NIVEL.rival, NIVEL.esperto, aperto()) : misturar(NIVEL.nosso, NIVEL.rival, APERTO.goleiro * aperto()); // o goleiro contra a criança é mais fácil
     g.dir = lado;
     g.mergulho = Math.max(0, (g.mergulho || 0) - dt);
 
@@ -2083,7 +2085,7 @@
   function defender(g) {
     const cy = bola.y - RAIO_BOLA - bola.z;
     if (bola.dono !== g && bola.livreDe !== g && !bola.fora && !bola.noGol &&
-        Math.abs(bola.x - g.x) < (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time) ? DEFESA.alcance : 32) && cy > g.y - PES - 8 && cy < g.y + 6) {
+        Math.abs(bola.x - g.x) < (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time) ? DEFESA.alcance : corpoDe(g).largo) && cy > g.y - corpoDe(g).alto && cy < g.y + 6) {
       if (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time && !g.levado)) { superDefesa(g); return; }
       if (bola.super && bola.super !== g.time && vaiEntrar(g === gAzul ? CAMPO.x1 : CAMPO.x2)) {
         if (!g.levado) {
@@ -2221,6 +2223,7 @@
       }
     }
     [ax, ay] = desviarDaLava(p, ax, ay);
+    if (modoBolinha && p.time !== eu.time) vel *= faseDaVez.ritmo;
     mover(p, ax, ay, vel, dt);
     // perto da bola, vira de frente para ela
     if (bola.dono !== p && dist(p, bola) < 44 && Math.abs(bola.x - p.x) > 4) p.dir = bola.x > p.x ? 1 : -1;
@@ -2429,6 +2432,7 @@
   }
   function soltarFesta(time, bike) {
     Som.tocar("gol");
+    if (modoBolinha && time === "azul") Som.tocar("latido");
     if (bike) { explodirBicicletas(time); return; }
     const gx = time === "azul" ? CAMPO.x2 : CAMPO.x1;
     const cores = ["#f5c518", "#ffffff", "#2563eb", "#dc2626", "#3dae4a"];
@@ -2474,6 +2478,113 @@
   }
 
   // ---------- laço ----------
+  // ---------- modo Bolinha: cachorros contra robôs ----------
+  // um elemento por fase (ritmo é a velocidade dos robôs): o campo dela, o chefe no gol e a bola especial, que libera o Bolinha daquele elemento. Fase nova: "pronta"
+  const FASES = [
+    { id: "fogo", nome: "Fogo", campo: "vulcao", pronta: true, ritmo: 0.88 },
+    { id: "agua", nome: "Água", campo: "mar" },
+    { id: "gelo", nome: "Gelo", campo: "gelo" },
+    { id: "raio", nome: "Raio", campo: "estadio" },
+    { id: "pedra", nome: "Pedra", campo: "rua" },
+  ];
+  const MEMORIA_BOLINHA = "futebol-bolinha", NOMES_CAES = ["Paçoca", "Pipoca", "Farofa", "Thor", "Mel", "Luna", "Nina", "Tufão", "Biscoito", "Amora", "Fubá", "Zeca"];
+  let modoBolinha = false, faseDaVez = FASES[0], bolinhaNova = false, elementoDoBolinha = null; // null é o Bolinha de sempre
+  let bolasGanhas = (() => { try { const l = JSON.parse(localStorage.getItem(MEMORIA_BOLINHA)); return Array.isArray(l) ? FASES.map((f) => f.id).filter((id) => l.includes(id)) : []; } catch (e) { return []; } })();
+  const faseLiberada = (f) => { const i = FASES.indexOf(f); return !!f.pronta && (!i || bolasGanhas.includes(FASES[i - 1].id)); };
+  function soltarBichos() {
+    const racas = sortear(Object.keys(Bichos.RACAS).filter((r) => r !== "bolinha")), apelidos = sortear(NOMES_CAES);
+    let robos = 0;
+    todos.forEach((p, i) => {
+      p.bicho = p === eu ? { tipo: "cao", raca: "bolinha", elemento: elementoDoBolinha, nome: "Bolinha" }
+        : p.time === eu.time ? { tipo: "cao", raca: racas.pop(), nome: apelidos.pop() }
+        : p.papel === "goleiro" ? { tipo: "chefe" } : { tipo: "robo", n: robos++ };
+      p.bicho.t = i * 0.9;
+    });
+  }
+  function recolherBichos() { for (const p of [...elenco, ...reforcos]) p.bicho = null; }
+  // caixa da defesa, no tamanho do desenho: o chefe é mais largo e mais alto, o cachorro é mais baixo
+  const corpoDe = (g) => !g.bicho ? { largo: 32, alto: PES + 8 } : g.bicho.tipo === "chefe" ? { largo: 42, alto: 126 } : { largo: 36, alto: 98 };
+  function vencerFase() {
+    bolinhaNova = !bolasGanhas.includes(faseDaVez.id);
+    if (!bolinhaNova) return;
+    bolasGanhas.push(faseDaVez.id); elementoDoBolinha = faseDaVez.id;
+    try { localStorage.setItem(MEMORIA_BOLINHA, JSON.stringify(bolasGanhas)); } catch (e) { /* vale só até fechar */ }
+  }
+
+  function desenharBicho(p) {
+    const b = p.bicho, c = p.papel === "atacante" ? poseDaBomba(p) : null, t = estado.t + b.t, cao = b.tipo === "cao", chefe = b.tipo === "chefe";
+    const corre = Math.min(1, Math.hypot(p.vx, p.vy) / 190), pula = p.mergulho > 0 ? Math.sin((1 - p.mergulho / 0.5) * Math.PI) : 0;
+    const tombado = p.caido || p.rasteira > 0 || p.chao > 0, k = cao ? (p.papel === "goleiro" ? 1.35 : 1.15) : chefe ? 0.95 : 1.12;
+    const o = {
+      raca: b.raca, elemento: b.elemento, tipo: b.n, t, fase: p.m ? p.m.fase : 0, corre: tombado || c ? 0 : corre, abre: pula, bandana: natal ? "#dc2626" : null,
+      chute: p.chuteT > 0 ? 1 - p.chuteT / 0.32 : 0, pata: c ? c.perna : null, gorro: natal ? gorro : null, pisca: b.t,
+      humor: p.susto > 0 || p.tonto > 0 || p.levado || p.caido ? "tonto" : (estado.tela === "gol" || estado.tela === "fim") && (estado.tela === "gol" ? estado.ultimoGol === p.time : estado.gols[p.time] > estado.gols[p.time === "azul" ? "vermelho" : "azul"]) ? "festa" : c ? "bravo" : "normal",
+    };
+    const festa = o.humor === "festa" ? Math.abs(Math.sin(t * 9)) * 13 : 0, alto = (c ? c.alto : 0) + pulinho(p) + festa + pula * (chefe ? 8 : 20), x = p.x + (c ? p.dir * c.x : 0);
+    if (cima()) {
+      ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x + 4, p.y - 8, chefe ? 34 : 28, chefe ? 50 : 18, 0, 0, Math.PI * 2); ctx.fill();
+      if (p === eu) { ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, p.y - 12, 40, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.save(); ctx.translate(x, p.y - (chefe ? 42 : 12)); ctx.scale(p.dir, 1);
+      if (!chefe) ctx.rotate(limitar(Math.atan2(p.vy, Math.max(90, Math.abs(p.vx))), -0.8, 0.8));
+      if (p.levado) ctx.rotate(-p.voo);
+      const q = k * (1 + alto / 220); ctx.scale(q, q);
+      (cao ? Bichos.cachorroDeCima : chefe ? Bichos.chefeDeCima : Bichos.roboDeCima)(ctx, o);
+      ctx.restore();
+      if (b.nome) rotulo(b.nome, p.x, p.y - 38, "#bcd3ff", 19);
+      return;
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x - (cao ? p.dir * 8 : 0), p.y, Math.max(14, (chefe ? 44 : cao ? 32 : 25) - alto * 0.3), chefe ? 11 : 7.5, 0, 0, Math.PI * 2); ctx.fill();
+    if (p === eu && estado.tela !== "inicio") { ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.75)"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x - p.dir * 6, p.y, 36, 10, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.save();
+    ctx.translate(x + (c && arma.p === p && !CALMO ? Math.sin(estado.t * 90) * 1.3 * c.fogo : 0), p.y - alto); ctx.scale(p.dir * k, k);
+    const meio = chefe ? 66 : 36; // gira pelo meio do corpo
+    if (p.levado) { ctx.translate(0, -meio - Math.sin(p.voo / VOLTA * Math.PI) * 70); ctx.rotate(-p.voo); ctx.translate(0, meio); }
+    else if (tombado) { ctx.translate(0, -(chefe ? 34 : 18)); ctx.rotate(p.caido ? -1.5 : -0.5); ctx.translate(0, meio * (p.caido ? 0.9 : 0.6)); }
+    else if (pula && cao) { ctx.translate(0, -meio); ctx.rotate((p.vy < 0 ? -0.55 : 0.4) * pula); ctx.translate(0, meio); }
+    else if (c) { ctx.rotate(c.giro * 0.6); }
+    (cao ? Bichos.cachorro : chefe ? Bichos.chefe : Bichos.robo)(ctx, o);
+    if (c && c.fogo > 0.05) for (const [dx, i] of [[6, 1], [-4, 2], [14, 3]]) Bichos.chama(ctx, dx - 2, 2, 26 * c.fogo, 13, t, i, 0.3 * (i - 2));
+    ctx.restore();
+    if (b.nome && estado.tela !== "inicio") rotulo(b.nome, p.x, p.y - alto - (natal ? 96 : 80) * k - 2, p.time === "azul" ? "#bcd3ff" : "#ffc4c4", 19);
+  }
+
+  // dragão-pato: atravessa a tela voando e cospe uma bola de fogo, que abre uma poça de lava onde cai
+  const PATO = { primeira: [7, 11], espera: [13, 22], vel: 340, alto: 185, cai: 0.6 };
+  const pato = { em: false, x: 0, y: 0, dir: 1, espera: 8, alvo: null, sopra: 0, fogo: null };
+  function zerarPato() { pato.em = false; pato.fogo = pato.alvo = null; pato.sopra = 0; pato.espera = entre(PATO.primeira); }
+  function chamarPato() {
+    const x1 = Math.max(CAMPO.x1 + AREA.larg + 90, camera.x + VISTA * 0.3), x2 = Math.min(CAMPO.x2 - AREA.larg - 90, camera.x + VISTA * 0.7);
+    if (x2 < x1) { pato.espera = 1.5; return; } // a câmera está em cima de um gol: volta daqui a pouco
+    const alvo = { x: x1 + Math.random() * (x2 - x1), y: CAMPO.y1 + 60 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 105) };
+    if (pocas.some((q) => dist(q, alvo) < 200)) { pato.espera = 1.5; return; }
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    Object.assign(pato, { em: true, dir, alvo, y: alvo.y, x: dir > 0 ? camera.x - 130 : camera.x + VISTA + 130, sopra: 0 });
+    Som.tocar("quack");
+  }
+  function atualizarPato(dt) {
+    if (pato.fogo && (pato.fogo.t += dt / PATO.cai) >= 1) { // a poça já nasce na metade do aviso: a bola de fogo avisou antes
+      abrirPoca(pato.fogo.x, pato.fogo.y); pocas[pocas.length - 1].t = LAVA.aviso * 0.5;
+      estouro(pato.fogo.x, pato.fogo.y, 14, 260); Som.tocar("queima"); pato.fogo = null;
+    }
+    if (!pato.em) { if ((pato.espera -= dt) <= 0) chamarPato(); return; }
+    pato.x += pato.dir * PATO.vel * dt;
+    pato.sopra = pato.fogo ? 1 : Math.max(0, pato.sopra - dt * 4);
+    if (pato.alvo && (pato.alvo.x - pato.x) * pato.dir < 60) {
+      pato.fogo = { ...pato.alvo, de: pato.x + pato.dir * 72, t: 0 }; pato.alvo = null; Som.tocar("quack");
+    }
+    if (!pato.alvo && (pato.x < camera.x - 160 || pato.x > camera.x + VISTA + 160)) { pato.em = false; pato.espera = entre(PATO.espera); }
+  }
+  function desenharPato() {
+    if (pato.fogo) {
+      const { x, y, de, t } = pato.fogo, fx = de + (x - de) * t, fy = y - PATO.alto * (cima() ? 0.4 : 1) * (1 - t * t) - 26 * (1 - t);
+      ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x, y, 10 + 16 * t, 5 + 7 * t, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.atan2(PATO.alto * 2 * t, x - de) - Math.PI / 2 + Math.PI); Bichos.chama(ctx, 0, 10, 58, 36, estado.t, 1); ctx.restore();
+    }
+    if (!pato.em) return;
+    ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.beginPath(); ctx.ellipse(pato.x, pato.y, 50, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(pato.x, pato.y - PATO.alto * (cima() ? 0.4 : 1)); ctx.scale(pato.dir * 1.15, 1.15); Bichos.dragao(ctx, { t: estado.t, sopra: pato.sopra }); ctx.restore();
+  }
+
   let ultimo = 0;
   function quadro(ts) {
     const dt = Math.min(0.033, (ts - ultimo) / 1000 || 0);
@@ -2501,6 +2612,7 @@
     atualizarJuiz(dt);
 
     if (estado.tela === "jogo" && arma.p) { atualizarArma(dt); return; }
+    if (modoBolinha && estado.tela === "jogo") atualizarPato(dt);
     if (estado.tela === "jogo") {
       estado.tempo -= dt;
       if (!online && (invasao.espera -= dt) <= 0 && podeInvadir()) { invadir(); return; }
@@ -2823,82 +2935,29 @@
   // Bolinha: lhasa apso branco (macho) na arquibancada, com a língua de fora; pula quando sai gol
   const bolinha = { x: 1280, y: 168 };
   function desenharBolinha() {
-    if (cao.em) return; // está no campo
+    if (cao.em || modoBolinha) return; // está no campo
     if (cima()) { desenharCaoDeCima(bolinha.x, bolinha.y - 14, Math.PI / 2, 0); rotulo("Bolinha", bolinha.x, bolinha.y - 44, "#ffffff"); return; }
-    const t = estado.t;
-    const festa = estado.tela === "gol";
-    const pulo = festa ? Math.abs(Math.sin(t * 12)) * 16 : Math.abs(Math.sin(t * 2.5)) * 2;
-    ctx.save();
-    ctx.translate(bolinha.x, bolinha.y - pulo);
-    // corpo peludo
-    forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#f7f6f0");
-    ctx.strokeStyle = "#cfcbbf"; ctx.lineWidth = 2;
-    if (natal) {
-      forma(() => ctx.ellipse(0, -14, 26, 18, 0, 0, Math.PI * 2), "#dc2626");
-      forma(() => ctx.roundRect(-25, -11, 50, 8, 4), TINTA, 1);
-      forma(() => ctx.rect(-5, -13, 10, 11), "#f5c518", 2);
-    } else for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(i * 7, -20); ctx.quadraticCurveTo(i * 7 + 3, -8, i * 7, 2); ctx.stroke(); }
-    // rabinho abanando
-    const abana = Math.sin(t * (festa ? 22 : 9)) * 0.5;
-    ctx.save(); ctx.translate(22, -24); ctx.rotate(-0.6 + abana);
-    forma(() => ctx.ellipse(8, 0, 12, 7, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
-    // patinhas no parapeito
-    forma(() => ctx.ellipse(-10, 2, 7, 5, 0, 0, Math.PI * 2), "#ffffff", 2.5);
-    forma(() => ctx.ellipse(10, 2, 7, 5, 0, 0, Math.PI * 2), "#ffffff", 2.5);
-    // cabeça com franja e orelhas compridas
-    const inclina = Math.sin(t * 1.3) * 0.12;
-    ctx.translate(0, -36); ctx.rotate(inclina);
-    forma(() => ctx.ellipse(-18, 8, 8, 17, 0.25, 0, Math.PI * 2), "#e7e4da");
-    forma(() => ctx.ellipse(18, 8, 8, 17, -0.25, 0, Math.PI * 2), "#e7e4da");
-    forma(() => ctx.ellipse(0, 0, 19, 17, 0, 0, Math.PI * 2), "#fbfaf5");
-    // topete branco arrepiado
-    forma(() => { ctx.moveTo(-8, -14); ctx.quadraticCurveTo(-4, -26, 0, -16); ctx.quadraticCurveTo(4, -27, 8, -14); }, "#fbfaf5", 2);
-    if (natal) gorro(0, -13, 36, 7);
-    // olhos e focinho
-    ctx.fillStyle = TINTA;
-    ctx.beginPath(); ctx.arc(-7, -2, 3, 0, 7); ctx.arc(7, -2, 3, 0, 7); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-6, -3, 1, 0, 7); ctx.arc(8, -3, 1, 0, 7); ctx.fill();
-    forma(() => ctx.ellipse(0, 6, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2);
-    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.ellipse(0, 4, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-    // língua de fora, balançando
-    const lingua = 7 + Math.sin(t * (festa ? 18 : 6)) * 2;
-    forma(() => ctx.ellipse(1, 10 + lingua / 2, 4, lingua / 2 + 2, Math.sin(t * 6) * 0.15, 0, Math.PI * 2), "#fb7185", 2);
-    ctx.strokeStyle = "#be123c"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(1, 12); ctx.lineTo(1, 10 + lingua); ctx.stroke();
+    const festa = estado.tela === "gol", pulo = festa ? Math.abs(Math.sin(estado.t * 12)) * 16 : 0;
+    desenharCao(bolinha.x, bolinha.y + 8 - pulo, bola.x < bolinha.x ? -1 : 1, 0, festa ? "festa" : "normal"); // olha para o lado da bola
+    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (natal ? 92 : 76), "#ffffff");
+  }
+  function desenharCao(x, y, dir, corre, humor) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+    Bichos.cachorro(ctx, { raca: "bolinha", t: estado.t, fase: estado.t * 20, corre, humor, bandana: natal ? "#dc2626" : null, gorro: natal ? gorro : null });
     ctx.restore();
-    rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (natal ? 74 : 60), "#ffffff");
   }
 
   // de lado, correndo pelo campo
   function desenharCaoCorrendo() {
     if (cima()) { desenharCaoDeCima(cao.x, cao.y - 12, Math.atan2(cao.vy, cao.vx || cao.dir), 1); return; }
-    const t = estado.t * 22, pulo = Math.abs(Math.sin(t * 0.5)) * 6;
+    const pulo = Math.abs(Math.sin(estado.t * 11)) * 6;
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(cao.x, cao.y, 30, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(cao.x, cao.y - pulo); ctx.scale(cao.dir, 1);
-    for (const [px, fase] of [[-16, 0], [-9, 1.2], [9, 3.1], [16, 4.3]]) {
-      ctx.save(); ctx.translate(px, -12); ctx.rotate(Math.sin(t + fase) * 0.9); forma(() => ctx.roundRect(-4, 0, 8, 14, 4), "#ffffff", 2.5); ctx.restore();
-    }
-    ctx.save(); ctx.translate(-24, -26); ctx.rotate(-0.8 + Math.sin(t) * 0.4); forma(() => ctx.ellipse(-8, 0, 12, 7, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
-    forma(() => ctx.ellipse(0, -20, 28, 14, 0, 0, Math.PI * 2), natal ? "#dc2626" : "#f7f6f0");
-    if (natal) forma(() => ctx.roundRect(-4, -34, 8, 28, 3), TINTA, 1);
-    ctx.translate(24, -32); ctx.rotate(Math.sin(t * 0.5) * 0.12);
-    forma(() => ctx.ellipse(0, 0, 17, 15, 0, 0, Math.PI * 2), "#fbfaf5");
-    forma(() => ctx.ellipse(13, 5, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2.5);
-    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(6, -4, 3, 0, 7); ctx.arc(20, 3, 3, 0, 7); ctx.fill();
-    forma(() => ctx.ellipse(-8, 6, 7, 14, 0.5 + Math.sin(t) * 0.25, 0, Math.PI * 2), "#e7e4da", 2.5);
-    if (natal) gorro(-2, -12, 34, 7);
-    ctx.restore();
-    rotulo("Bolinha", cao.x, cao.y - pulo - (natal ? 72 : 54), "#ffffff");
+    desenharCao(cao.x, cao.y - pulo, cao.dir, 1, "normal");
+    rotulo("Bolinha", cao.x, cao.y - pulo - (natal ? 98 : 82), "#ffffff");
   }
   function desenharCaoDeCima(x, y, ang, corre) {
-    const t = estado.t * 22;
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-    for (const [px, py, f] of [[14, 11, 0], [14, -11, 3.1], [-14, 11, 3.1], [-14, -11, 0]]) forma(() => ctx.ellipse(px + Math.sin(t + f) * 7 * corre, py, 7, 4.5, 0, 0, Math.PI * 2), "#ffffff", 2);
-    ctx.save(); ctx.translate(-24, 0); ctx.rotate(Math.sin(estado.t * 14) * 0.5); forma(() => ctx.ellipse(-9, 0, 12, 5, 0, 0, Math.PI * 2), "#f7f6f0", 2.5); ctx.restore();
-    forma(() => ctx.ellipse(0, 0, 26, 13, 0, 0, Math.PI * 2), natal ? "#dc2626" : "#f7f6f0");
-    forma(() => ctx.ellipse(20, 12, 10, 5, 0.5, 0, Math.PI * 2), "#e7e4da", 2); forma(() => ctx.ellipse(20, -12, 10, 5, -0.5, 0, Math.PI * 2), "#e7e4da", 2);
-    forma(() => ctx.ellipse(34, 0, 9, 6, 0, 0, Math.PI * 2), "#ffffff", 2);
-    forma(() => ctx.arc(24, 0, 13, 0, Math.PI * 2), "#fbfaf5");
-    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(41, 0, 3, 0, 7); ctx.fill();
+    Bichos.cachorroDeCima(ctx, { raca: "bolinha", t: estado.t, fase: estado.t * 20, corre, bandana: natal ? "#dc2626" : null });
     ctx.restore();
   }
 
@@ -3076,6 +3135,7 @@
   // o susto da lava: um pulo só, no começo
   const pulinho = (p) => p.susto > LAVA.tonto - LAVA.pulo ? Math.sin((LAVA.tonto - p.susto) / LAVA.pulo * Math.PI) * 46 : 0;
   function desenharPessoa(p) {
+    if (p.bicho) { desenharBicho(p); return; }
     if (cima()) { desenharDeCima(p); return; }
     const s = p.figura || (p.papel === "atacante" && (uniformeCarta || uniformes[p.time])) || img[p.sprite];
     if (!s.naturalWidth && !s.width) return;
@@ -3448,6 +3508,7 @@
     desenharFoco();
     if (juiz.em && juiz.cartao && estado.tela !== "inicio") desenharCartao(juiz.x + juiz.dir * (cima() ? 34 : 14), juiz.y - (cima() ? 14 : 112)); // por cima dos nomes
     desenharFaiscas();
+    if (modoBolinha && estado.tela !== "inicio") desenharPato();
     desenharClarao();
 
     if (estado.tela === "jogo" && mira.ativa && bola.dono === eu) desenharMira();
@@ -3516,6 +3577,33 @@
   }
   const tamanhos = [1, 2, 3, 4, 5, 10].map((n) => [n, `${n} x ${n}`, multidao(n)]
   ).map(([n, texto, grupo]) => { const k = Object.assign(carta(null, texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }); k.c.width = 300; k.c.height = 200; return k; });
+  // modo Bolinha: a fase e, depois da primeira bola especial, qual Bolinha entra em campo
+  const cartaoBolinha = Object.assign(carta(azul, "Bolinha", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); entrarNoBolinha(); irPara("fases"); }), { papel: "bolinha",
+    pinta(x) { em(x, 121, 196, 1.62, () => Bichos.cachorro(x, { raca: "bolinha", t: 1, gorro: natal ? gorro : null, bandana: natal ? "#dc2626" : null })); } });
+  modos.push(cartaoBolinha);
+  function em(x, px, py, k, desenho) { x.save(); x.translate(px, py); x.scale(k, k); x.fillStyle = "rgba(0,0,0,0.2)"; x.beginPath(); x.ellipse(-7, 0, 34, 7, 0, 0, Math.PI * 2); x.fill(); desenho(); x.restore(); }
+  function entrarNoBolinha() { modoTime = naCopa = false; modoBolinha = true; escolherTamanho(3); escolher(azul); }
+  const cartasFase = FASES.map((f) => { const k = Object.assign(carta(azul, f.nome, "modo", $("fases"), () => { Som.tocar("toque"); marcarFase(f); if (bolasGanhas.length) irPara("bolinhas"); else comecar(); }), { fase: f }); return k; });
+  function marcarFase(f) { faseDaVez = f; for (const k of cartasFase) { k.b.classList.toggle("escolhida", k.fase === f); k.b.setAttribute("aria-pressed", String(k.fase === f)); } }
+  // a vencida mostra o Bolinha que ela libera; a da vez mostra o chefe; a que não abriu é sombra com cadeado
+  function desenharFases() {
+    for (const { fase: f, b, c } of cartasFase) {
+      const x = c.getContext("2d"), ganhou = bolasGanhas.includes(f.id);
+      b.disabled = !faseLiberada(f);
+      x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, 200, 220);
+      if (!ganhou && !b.disabled) { em(x, 88, 206, 1.36, () => Bichos.chefe(x, { t: 1 })); x.save(); x.translate(168, 188); Bichos.bola(x, f.id, 19, 1); x.restore(); continue; }
+      em(x, 118, 200, 1.9, () => Bichos.cachorro(x, { elemento: f.id, t: 1 }));
+      if (ganhou) { x.save(); x.translate(30, 182); Bichos.bola(x, f.id, 17, 1); x.restore(); continue; }
+      x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(26,26,26,0.72)"; x.fillRect(0, 0, 200, 220);
+      x.globalCompositeOperation = "source-over"; desenharCadeado(x, 100, 112);
+    }
+  }
+  const cartasBolinha = [{ id: null, nome: "Bolinha" }, ...FASES].map((f) => Object.assign(carta(azul, f.nome, "modo", $("bolinhas"), () => { marcarBolinha(f.id); comecar(); }), { elemento: f.id,
+    pinta(x) { em(x, 118, 200, 1.9, () => Bichos.cachorro(x, { raca: "bolinha", elemento: f.id, t: 1 })); } }));
+  function marcarBolinha(el) {
+    elementoDoBolinha = el;
+    for (const k of cartasBolinha) { k.b.hidden = !!k.elemento && !bolasGanhas.includes(k.elemento); k.b.classList.toggle("escolhida", k.elemento === el); k.b.setAttribute("aria-pressed", String(k.elemento === el)); }
+  }
   const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); escolhido(); }));
   // tela inicial: o campo da partida e o tema de Natal
   const cartasCampo = CAMPOS.map((c) => { const k = Object.assign(carta(null, c.nome, "modo", $("campos"), () => { Som.tocar("toque"); escolherCampo(c); irPara("titulo"); }), { campo: c }); k.c.width = 300; k.c.height = 220; return k; });
@@ -3661,7 +3749,7 @@
       if (b.disabled) { x.globalCompositeOperation = "source-over"; desenharCadeado(x, 100, 112); }
     }
   }
-  const festaDaTaca = () => estado.tela === "inicio" && (passoMenu === "final" || (passoMenu === "copa" && !!copa && copa.fim === "campeao"));
+  const festaDaTaca = () => estado.tela === "inicio" && ((passoMenu === "fases" && bolinhaNova) || passoMenu === "final" || (passoMenu === "copa" && !!copa && copa.fim === "campeao"));
   const no = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
   function camisa(u) {
     const c = no("canvas"); c.width = 84; c.height = 126;
@@ -3728,6 +3816,12 @@
       $("final-numero").textContent = `Final ${final.numero}/${TOTAL_FINAIS}`;
     }
     passoMenu = passo;
+    const noBolinha = passo === "fases" || passo === "bolinhas";
+    if (!noBolinha) { modoBolinha = bolinhaNova = false; recolherBichos(); }
+    $("titulo").textContent = noBolinha ? "Bolinha e a Montanha" : "Futebol";
+    $("fases").hidden = passo !== "fases"; $("bolinhas").hidden = passo !== "bolinhas";
+    if (passo === "fases") { marcarFase(faseDaVez); desenharFases(); }
+    if (passo === "bolinhas") { bolinhaNova = false; marcarBolinha(elementoDoBolinha); desenharCartas(cartasBolinha); }
     $("jogar").hidden = $("ajustes").hidden = passo !== "titulo";
     $("campos").hidden = passo !== "campos";
     $("estilos").hidden = passo !== "estilos";
@@ -3761,6 +3855,7 @@
     if (["modo", "campos", "estilos"].includes(passoMenu)) return "titulo";
     if (passoMenu === "rival") return "time";
     if (passoMenu === "boneco") return "personagem";
+    if (passoMenu === "bolinhas") return "fases";
     if (passoMenu === "final") return depoisDoFinal;
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
     if (passoMenu === "time") return naCopa ? "copas" : "modo";
@@ -3870,7 +3965,7 @@
     mira.ativa = false;
     const marcar = (k, sim) => { k.b.classList.toggle("escolhida", sim); k.b.setAttribute("aria-pressed", String(sim)); };
     for (const k of cartas) { marcar(k, k.p === p && (k.convidado || null) === j); k.b.hidden = !modoTime && k.p.papel !== p.papel; }
-    for (const k of modos) marcar(k, k.papel === (naCopa ? "copa" : modoTime ? "time" : p.papel));
+    for (const k of modos) marcar(k, k.papel === (modoBolinha ? "bolinha" : naCopa ? "copa" : modoTime ? "time" : p.papel));
   }
   function escolherTamanho(n) {
     porTime = n;
@@ -3883,9 +3978,10 @@
   let uniformeCarta = null; // no modo time, a escolha do personagem mostra todos com a camisa do meu time
   // usa o mesmo desenho do campo, trocando o canvas por um instante
   function desenharCartas(quais = [...modos, ...tamanhos, ...cartas]) {
-    for (const { p: um, c, grupo, taca, convidado: j } of quais) {
+    for (const { p: um, c, grupo, taca, convidado: j, pinta } of quais) {
       const x = c.getContext("2d");
       x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+      if (pinta) { const campo = ctx; ctx = x; pinta(x); ctx = campo; continue; }
       desenharBonecos(x, grupo || [[um, 100, 204, 1, natal ? 1.8 : 2.1, j]]);
       if (taca) { x.setTransform(1, 0, 0, 1, 0, 0); desenharTaca(x, ...taca); }
     }
@@ -4356,20 +4452,22 @@
     Som.ligar();
     Som.tocar("toque");
     estado.gols.azul = estado.gols.vermelho = 0;
-    estado.tempo = naCopa ? DURACAO_COPA : DURACAO;
+    estado.tempo = naCopa || modoBolinha ? DURACAO_COPA : DURACAO;
     $("gols-azul").textContent = "0";
     $("gols-vermelho").textContent = "0";
     confete = [];
     zerarFlash();
     zerarSuper();
     zerarPerigos();
-    piso = online ? online.piso : naCopa ? CAMPOS[0] : campoEscolhido;
+    piso = online ? online.piso : naCopa ? CAMPOS[0] : modoBolinha ? CAMPOS.find((c) => c.id === faseDaVez.campo) : campoEscolhido;
+    zerarPato();
     if (euEscolhido) { eu = euEscolhido; euEscolhido = null; }
     uniformeCarta = null;
     vestir();
     medirCampo(eu.papel === "atacante" && porTime === 10 && !modoTime);
     escalar();
     batizarReforcos();
+    recolherBichos(); if (modoBolinha) soltarBichos();
     prepararGente();
     zerarGente();
     $("partida").classList.toggle("sozinho", linha.length === 2);
@@ -4400,7 +4498,7 @@
     largar(); // o que foi apertado durante a legenda não vira jogada
     estado.tela = "jogo";
     if (!visitante()) Som.tocar("apito");
-    window.Partidas?.comecar(online ? (online.dono ? "amigos" : "amigo") : naCopa ? "copa" : modoTime ? "time" : eu.papel === "goleiro" ? "goleiro" : linha.length === 2 ? "1x1" : linha.length === 4 ? "2x2" : `${linha.length / 2}x${linha.length / 2}`);
+    window.Partidas?.comecar(online ? (online.dono ? "amigos" : "amigo") : modoBolinha ? "bolinha" : naCopa ? "copa" : modoTime ? "time" : eu.papel === "goleiro" ? "goleiro" : linha.length === 2 ? "1x1" : linha.length === 4 ? "2x2" : `${linha.length / 2}x${linha.length / 2}`);
   }
   function fecharLegenda() {
     if (estado.tela !== "legenda" || $("legenda").hidden || estado.lida < LEGENDA.trava) return; // toque duplo na carta não pula a legenda
@@ -4427,7 +4525,8 @@
     window.Partidas?.terminar(estado.gols[eu.time], estado.gols[eu.time === "azul" ? "vermelho" : "azul"]);
     const aviso = naCopa ? registrarJogo(estado.gols[eu.time], estado.gols[eu.time === "azul" ? "vermelho" : "azul"]) : "";
     $("fim-copa").textContent = aviso; $("fim-copa").hidden = !aviso;
-    $("de-novo").textContent = naCopa || online ? "Continuar" : "Jogar de novo";
+    if (modoBolinha && estado.gols.azul > estado.gols.vermelho) vencerFase();
+    $("de-novo").textContent = naCopa || online || (modoBolinha && bolinhaNova) ? "Continuar" : "Jogar de novo";
     if (online) acabarPartidaDaSala();
     mostrar("fim");
   }
@@ -4469,7 +4568,7 @@
   marcarVisao();
   const abrirModos = () => { Som.ligar(); Som.tocar("toque"); irPara("modo"); };
   $("jogar").addEventListener("click", abrirModos);
-  $("de-novo").addEventListener("click", () => { if (online) { Som.tocar("toque"); irPara("sala"); } else if (naCopa) { Som.tocar("toque"); irPara("copa"); } else abrirModos(); });
+  $("de-novo").addEventListener("click", () => { if (online) { Som.tocar("toque"); irPara("sala"); } else if (naCopa || modoBolinha) { Som.tocar("toque"); irPara(naCopa ? "copa" : "fases"); } else abrirModos(); });
   $("voltar").addEventListener("click", voltar);
   $("final-continuar").addEventListener("click", () => { Som.tocar("toque"); irPara(depoisDoFinal); });
   document.addEventListener("keydown", (e) => {
@@ -4489,7 +4588,7 @@
     if (e.repeat) return;
     if (passoMenu === "amigos" || passoMenu === "sala") return;
     if (estado.tela === "fim" || ["titulo", "copa", "final", "boneco"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar", boneco: "boneco-jogar" }[passoMenu]).click(); return; }
-    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "campos" ? cartasCampo : passoMenu === "estilos" ? cartasEstilo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
+    const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "fases" ? cartasFase.filter((k) => !k.b.disabled) : passoMenu === "bolinhas" ? cartasBolinha.filter((k) => !k.b.hidden) : passoMenu === "campos" ? cartasCampo : passoMenu === "estilos" ? cartasEstilo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
       const k = opcoes[(i + seta + opcoes.length) % opcoes.length];
@@ -4497,7 +4596,9 @@
       else if (naEstante) { marcarCopa(k.u); k.b.focus(); }
       else if (passoMenu === "campos") escolherCampo(k.campo);
       else if (passoMenu === "estilos") escolherEstilo(k.estilo);
-      else if (passoMenu === "modo") { naCopa = k.papel === "copa"; modoTime = naCopa || k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+      else if (passoMenu === "fases") marcarFase(k.fase);
+      else if (passoMenu === "bolinhas") marcarBolinha(k.elemento);
+      else if (passoMenu === "modo") { modoBolinha = k.papel === "bolinha"; if (modoBolinha) { entrarNoBolinha(); return; } if (k.papel === "amigos") { modoTime = naCopa = false; escolherModo("atacante"); for (const m of modos) { m.b.classList.toggle("escolhida", m === k); m.b.setAttribute("aria-pressed", String(m === k)); } return; } naCopa = k.papel === "copa"; modoTime = naCopa || k.papel === "time"; if (modoTime) escolher(eu, convidado); else escolherModo(k.papel); } else if (passoMenu === "tamanho") escolherTamanho(k.n); else { escolher(k.p, k.convidado); k.b.scrollIntoView({ inline: "nearest", block: "nearest" }); }
       return;
     }
     // Tab leva o foco para outra carta: vale a que está em foco
@@ -4506,6 +4607,8 @@
 
   // gancho para o teste automático (só com #teste na URL)
   if (location.hash === "#teste") window.__teste = { get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+
+  if (window.__teste) Object.defineProperties(window.__teste, Object.getOwnPropertyDescriptors({ FASES, pato, chamarPato, entrarNoBolinha, marcarFase, vencerFase, irPara, corpoDe, get modoBolinha() { return modoBolinha; }, get bolasGanhas() { return bolasGanhas; }, set bolasGanhas(l) { bolasGanhas = l; }, set elemento(e) { elementoDoBolinha = e; }, set novaBolinha(v) { bolinhaNova = v; } }));
 
   escolher(azul);
   lerCopa();
