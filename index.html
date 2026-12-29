@@ -33,6 +33,9 @@
       position: relative;
       /* de 16:9 para cima ocupa a tela toda (celular é mais comprido); a câmera mostra mais campo dos lados */
       --u: min(1vw, 100dvh * 16 / 900); /* 1% da largura em 16:9: botões e placar não crescem com o palco */
+      /* 1% da largura e da altura do palco: em janela alta ele é menor que a janela, e os menus têm de caber nele */
+      --lw: min(1vw, 100dvh * 2.6 / 100);
+      --lh: min(1dvh, 100vw * 9 / 1600);
       --esq: env(safe-area-inset-left, 0px);
       --dir: env(safe-area-inset-right, 0px);
       width: min(100vw, calc(100dvh * 2.6));
@@ -63,7 +66,7 @@
       top: 18%;
       width: 32%;
       text-align: center;
-      font-size: clamp(20px, 4.4vw, 44px);
+      font-size: clamp(20px, 4.4 * var(--lw), 44px);
       line-height: 1;
     }
     .marcador span:first-of-type { left: 12%; color: var(--azul); }
@@ -79,7 +82,7 @@
       border-radius: 999px;
       background: rgba(26, 26, 26, 0.7);
       color: var(--creme);
-      font-size: clamp(16px, 2.6vw, 24px);
+      font-size: clamp(16px, 2.6 * var(--lw), 24px);
       white-space: nowrap;
       pointer-events: none;
       opacity: 0;
@@ -109,7 +112,7 @@
       bottom: 4%;
       width: max(80px, 13 * var(--u));
       aspect-ratio: 1;
-      font-size: clamp(16px, 2.6vw, 26px);
+      font-size: clamp(16px, 2.6 * var(--lw), 26px);
     }
     #passe {
       position: absolute;
@@ -117,7 +120,7 @@
       bottom: calc(6.5% + max(80px, 13 * var(--u))); /* logo acima do chute */
       width: max(70px, 10.5 * var(--u));
       aspect-ratio: 1;
-      font-size: clamp(15px, 2.2vw, 22px);
+      font-size: clamp(15px, 2.2 * var(--lw), 22px);
     }
     #drible {
       position: absolute;
@@ -125,7 +128,7 @@
       bottom: calc(9% + max(80px, 13 * var(--u)) + max(70px, 10.5 * var(--u))); /* logo acima do passe */
       width: max(70px, 10.5 * var(--u));
       aspect-ratio: 1;
-      font-size: clamp(15px, 2.2vw, 22px);
+      font-size: clamp(15px, 2.2 * var(--lw), 22px);
       transition: opacity 0.15s;
     }
     #drible.cansado, #correr.cansado { opacity: 0.45; }
@@ -136,7 +139,7 @@
       bottom: 3%;
       width: max(66px, 10 * var(--u));
       aspect-ratio: 1;
-      font-size: clamp(14px, 2.1vw, 21px);
+      font-size: clamp(14px, 2.1 * var(--lw), 21px);
       transition: opacity 0.15s;
     }
     /* 1 x 1 não tem para quem passar: o drible desce para o lugar do passe */
@@ -167,40 +170,85 @@
     .defendendo #chute span { display: none; }
     .defendendo #passe { visibility: hidden; }
 
-    #jogo .acao { min-width: 200px; height: clamp(64px, 12vh, 84px); padding: 0 32px; font-size: clamp(26px, 3.6vw, 38px); white-space: nowrap; }
+    /* botão largo: os cantos ficam do tamanho certo e só o meio estica */
+    #inicio .acao, #fim .acao { border: 0 solid; background: none; border-image: url("design/ancoras/botao.png") 40 fill / 18px; }
+    #inicio .acao:active, #fim .acao:active { border-image-source: url("design/ancoras/botao-press.png"); }
+    #jogo .acao { min-width: 200px; height: clamp(64px, 12 * var(--lh), 84px); padding: 0 32px; font-size: clamp(26px, 3.6 * var(--lw), 38px); white-space: nowrap; }
     #inicio {
       display: none;
       background: url("design/ancoras/arquibancada.jpg") center 20% / cover;
     }
     #inicio.ativa, #fim.ativa { display: grid; place-items: center; }
     .miolo { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-    .cartas { display: flex; gap: clamp(8px, 1.6vw, 18px); }
+    .cartas { display: flex; gap: clamp(8px, 1.6 * var(--lw), 18px); }
     #inicio [hidden] { display: none; }
     .carta {
       display: flex;
       flex-direction: column;
       align-items: center;
-      width: clamp(92px, 15vw, 160px);
+      width: clamp(92px, 15 * var(--lw), 160px);
       padding: 6px 4px 8px;
       border: 4px solid var(--tinta);
       border-radius: 18px;
       background: var(--creme);
       color: var(--tinta);
-      font: 700 clamp(13px, 1.9vw, 20px)/1.1 var(--fonte);
+      font: 700 clamp(13px, 1.9 * var(--lw), 20px)/1.1 var(--fonte);
       white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
       transition: transform 0.12s;
     }
-    .carta canvas { width: auto; height: clamp(84px, 24vh, 170px); max-width: 100%; object-fit: contain; }
+    .carta canvas { width: auto; height: clamp(84px, 24 * var(--lh), 170px); max-width: 100%; object-fit: contain; }
     .carta.escolhida { transform: scale(1.07); color: white; }
     .carta.azul.escolhida { background: var(--azul); }
     .carta.vermelho.escolhida { background: var(--vermelho); }
-    #modos .carta, #tamanhos .carta { width: clamp(140px, 22vw, 230px); font-size: clamp(20px, 3vw, 32px); }
-    #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32vh, 230px); }
+    #modos .carta, #tamanhos .carta { width: clamp(140px, 22 * var(--lw), 230px); font-size: clamp(20px, 3 * var(--lw), 32px); }
+    #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32 * var(--lh), 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
+    #tamanhos { display: grid; grid-template-columns: repeat(3, auto); }
+    /* duas fileiras: a largura segue o lado mais apertado da tela, e o desenho acompanha a carta */
+    #tamanhos .carta { width: clamp(118px, min((100 * var(--lw) - 180px) / 3, 45 * var(--lh)), 330px); padding: 4px 6px 6px; font-size: clamp(17px, min(2.5 * var(--lw), 4.6 * var(--lh)), 32px); }
+    #tamanhos .carta canvas { width: 100%; height: auto; }
+    #tamanhos .carta.escolhida { transform: scale(1.04); }
+    #escolha #personalizar { order: -2; }
+    #escolha .meu { order: -1; }
+    #modos .carta { width: clamp(98px, 17.2 * var(--lw), 230px); padding-inline: 2px; font-size: clamp(15px, 2.4 * var(--lw), 30px); }
+    /* jogar com amigos */
+    #amigos, #sala { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4 * var(--lh), 22px); }
+    #amigos > div, .sala-linha { display: flex; align-items: center; gap: clamp(8px, 1.4 * var(--lw), 18px); }
+    #jogo #amigos div .acao, #jogo #sala .acao { min-width: 0; height: clamp(50px, 13 * var(--lh), 76px); padding: 0 22px; font-size: clamp(20px, 2.8 * var(--lw), 34px); }
+    #sala-digitar { width: clamp(150px, 24 * var(--lw), 280px); height: clamp(50px, 13 * var(--lh), 76px); padding: 0 8px; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); color: var(--tinta); font: 700 clamp(22px, 3.4 * var(--lw), 38px)/1 var(--fonte); letter-spacing: 0.12em; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+    #sala-codigo { padding: 4px 18px; border: 4px solid var(--tinta); border-radius: 16px; background: var(--goleiro-azul); font-size: clamp(30px, 5 * var(--lw), 56px); line-height: 1.1; letter-spacing: 0.14em; user-select: text; -webkit-user-select: text; }
+    .sala-times { display: flex; gap: clamp(8px, 1.4 * var(--lw), 18px); }
+    .sala-times > div { display: flex; justify-content: center; align-items: center; gap: 6px; width: clamp(250px, 41 * var(--lw), 520px); height: clamp(124px, 40 * var(--lh), 300px); padding: 6px; border: 4px solid var(--tinta); border-radius: 18px; cursor: pointer; touch-action: manipulation; }
+    #sala-azul { background: var(--azul); }
+    #sala-vermelho { background: var(--vermelho); }
+    .sala-times .carta { width: 24%; min-width: 0; padding: 3px 1px 5px; border-width: 3px; border-radius: 12px; font-size: clamp(11px, 1.35 * var(--lw), 17px); line-height: 1; white-space: normal; }
+    .sala-times .carta canvas { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+    .sala-times .carta.escolhida { transform: none; background: var(--goleiro-azul); color: var(--tinta); }
+    .sala-times .carta:disabled { color: var(--tinta); cursor: default; }
+    #sala-tamanho:disabled { opacity: 1; color: var(--tinta); cursor: default; }
+    #aviso-sala { position: fixed; left: 50%; bottom: 8%; z-index: 5; transform: translateX(-50%); padding: 10px 22px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--creme); font-size: clamp(18px, 2.4 * var(--lw), 28px); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    #aviso-sala.visivel { opacity: 1; }
+    /* Personalizar */
+    #boneco { --lado: clamp(30px, min(5.1 * var(--lw), 12 * var(--lh)), 72px); display: flex; align-items: center; gap: clamp(8px, 1.5 * var(--lw), 28px); padding-top: clamp(0px, calc(80px - 9 * var(--lh)), 50px); }
+    .boneco-lado, .boneco-opcoes { display: flex; flex-direction: column; align-items: center; gap: clamp(5px, 1.6 * var(--lh), 14px); }
+    #boneco-previa { height: clamp(140px, 44 * var(--lh), 420px); width: auto; border: 4px solid var(--tinta); border-radius: 18px; background: var(--grama-clara); }
+    #jogo #boneco .acao { min-width: 0; height: clamp(48px, 13 * var(--lh), 76px); padding: 0 24px; font-size: clamp(22px, 3 * var(--lw), 34px); }
+    .boneco-opcoes > div { display: flex; justify-content: center; gap: clamp(4px, 0.7 * var(--lw), 10px); }
+    .boneco-opcoes button { width: var(--lado); height: var(--lado); padding: 0; border: 3px solid var(--tinta); border-radius: 12px; background: var(--creme); color: var(--tinta); font: 700 clamp(13px, 1.7 * var(--lw), 20px)/1 var(--fonte); overflow: hidden; cursor: pointer; touch-action: manipulation; }
+    .boneco-opcoes button.escolhida { background: var(--goleiro-azul); box-shadow: 0 0 0 3px var(--goleiro-azul); }
+    .boneco-opcoes button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    .boneco-opcoes button:disabled { color: #b5aa98; border-color: #b5aa98; cursor: default; }
+    .boneco-opcoes canvas, .boneco-opcoes i { display: block; width: 100%; height: 100%; }
+    .boneco-opcoes > div:first-child { align-items: center; min-height: max(var(--lado), clamp(40px, 12 * var(--lh), 60px)); } /* as fileiras das duas colunas na mesma altura */
+    #boneco-parte button { width: auto; padding: 0 clamp(3px, 0.8 * var(--lw), 12px); font-size: clamp(12px, 1.7 * var(--lw), 20px); }
+    #boneco-paleta { flex-wrap: wrap; row-gap: clamp(5px, 1.6 * var(--lh), 14px); max-width: calc(6 * var(--lado) + 5 * clamp(4px, 0.7 * var(--lw), 10px)); }
+    #boneco input { height: clamp(40px, 12 * var(--lh), 60px); padding: 0 10px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--creme); color: var(--tinta); font: 700 clamp(17px, 2.2 * var(--lw), 26px)/1 var(--fonte); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+    #boneco-nome { width: clamp(150px, 21 * var(--lw), 280px); }
+    #boneco-numero { width: clamp(56px, 7 * var(--lw), 90px); text-align: center; }
     #ajustes { display: flex; gap: 12px; }
-    #ajustes button { height: clamp(64px, 15vh, 96px); padding: 0; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); overflow: hidden; cursor: pointer; touch-action: manipulation; transition: transform 0.12s; }
+    #ajustes button { height: clamp(64px, 15 * var(--lh), 96px); padding: 0; border: 4px solid var(--tinta); border-radius: 16px; background: var(--creme); overflow: hidden; cursor: pointer; touch-action: manipulation; transition: transform 0.12s; }
     #ajustes button:active { transform: scale(0.94); }
     #ajustes button:focus-visible { outline: 4px solid white; outline-offset: 2px; }
     #ajustes canvas { display: block; height: 100%; width: auto; }
@@ -208,54 +256,55 @@
     #tema canvas { opacity: 0.45; }
     #tema.escolhida { background: var(--goleiro-azul); }
     #tema.escolhida canvas { opacity: 1; }
-    #campos .carta, #estilos .carta { width: clamp(108px, 17.6vw, 230px); padding: 5px 5px 8px; font-size: clamp(16px, 2.4vw, 28px); }
+    #campos .carta, #estilos .carta { width: clamp(98px, 17.6 * var(--lw), 230px); padding: 5px 5px 8px; font-size: clamp(16px, 2.4 * var(--lw), 28px); }
+    #estilos .carta { width: clamp(80px, 14.3 * var(--lw), 200px); font-size: clamp(12px, 2 * var(--lw), 24px); }
     #campos .carta canvas, #estilos .carta canvas { width: 100%; height: auto; border-radius: 10px; }
     #campos .carta.escolhida, #estilos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
-    #escolha { max-width: calc(96vw - var(--esq) - var(--dir)); padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
+    #escolha { max-width: calc(96 * var(--lw) - var(--esq) - var(--dir)); padding: 10px 8px; overflow-x: auto; scrollbar-width: none; }
     #escolha .carta { flex: none; }
-    #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8vw, 10px); }
-    #times .carta { width: clamp(52px, 8.4vw, 104px); padding: 3px 2px 4px; border-width: 3px; border-radius: 12px; font-size: clamp(12px, 1.6vw, 18px); }
-    #times .carta canvas { height: clamp(38px, 12vh, 92px); }
+    #times { display: grid; grid-template-columns: repeat(9, auto); gap: clamp(4px, 0.8 * var(--lw), 10px); }
+    #times .carta { width: clamp(52px, 8.4 * var(--lw), 104px); padding: 3px 2px 4px; border-width: 3px; border-radius: 12px; font-size: clamp(12px, 1.6 * var(--lw), 18px); }
+    #times .carta canvas { height: clamp(38px, 12 * var(--lh), 92px); }
     #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
-    #times .carta:disabled { opacity: 0.4; cursor: default; }
+    #times .carta:disabled { filter: grayscale(1) brightness(0.7); cursor: default; }
     #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três: as seis primeiras, as da segunda etapa e as da terceira */
-    #copas { gap: clamp(5px, 1.6vh, 16px) clamp(6px, 1.1vw, 18px); }
-    #copas .carta { width: clamp(112px, (100vw - 196px) / 4, 250px); padding-inline: 0; padding-block: clamp(2px, 0.8vh, 8px); font-size: clamp(12px, min(1.8vw, 3.4vh), 25px); white-space: nowrap; }
-    #copas .carta canvas { height: clamp(48px, 19vh, 180px); }
+    #copas { gap: clamp(5px, 1.6 * var(--lh), 16px) clamp(6px, 1.1 * var(--lw), 18px); }
+    #copas .carta { width: clamp(98px, (100 * var(--lw) - 214px) / 4, 250px); padding-inline: 0; padding-block: clamp(2px, 0.8 * var(--lh), 8px); font-size: clamp(9px, min(1.6 * var(--lw), 3.4 * var(--lh)), 25px); white-space: nowrap; }
+    #copas .carta canvas { height: clamp(48px, 19 * var(--lh), 180px); }
     #copas .carta:disabled { cursor: default; }
     #copas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); transform: scale(1.04); }
     #inicio.festa { background: rgba(20, 48, 36, 0.35); }
     /* final secreto: o desenho do Miguel com a frase dele */
-    #final { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2vh, 18px); }
-    #final #final-texto { max-width: 24em; padding: 0 12px; font-size: clamp(20px, min(3.6vw, 6.4vh), 48px); line-height: 1.12; text-align: center; text-wrap: balance; }
-    #final img { max-width: 88vw; height: 48vh; object-fit: contain; border: 4px solid var(--tinta); border-radius: 18px; background: white; }
-    #final-numero { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(16px, 2.2vw, 26px); }
+    #final { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2 * var(--lh), 18px); }
+    #final #final-texto { max-width: 24em; padding: 0 12px; font-size: clamp(20px, min(3.6 * var(--lw), 6.4 * var(--lh)), 48px); line-height: 1.12; text-align: center; text-wrap: balance; }
+    #final img { max-width: calc(88 * var(--lw)); height: calc(48 * var(--lh)); object-fit: contain; border: 4px solid var(--tinta); border-radius: 18px; background: white; }
+    #final-numero { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(16px, 2.2 * var(--lw), 26px); }
     .final-pe { display: flex; align-items: center; gap: 16px; }
-    #copa { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4vh, 20px); }
-    #copa #copa-nome { font-size: clamp(28px, 4.6vw, 56px); }
-    #copa-taca { height: clamp(150px, 48vh, 400px); width: auto; }
-    .copa-lados { display: flex; align-items: center; gap: clamp(16px, 4vw, 48px); }
-    #copa-tabela { width: clamp(230px, 36vw, 420px); padding: 8px; border: 4px solid var(--tinta); border-radius: 18px; background: var(--creme); color: var(--tinta); font-size: clamp(17px, 2.5vw, 30px); line-height: 1.1; }
+    #copa { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2.4 * var(--lh), 20px); }
+    #copa #copa-nome { font-size: clamp(28px, 4.6 * var(--lw), 56px); }
+    #copa-taca { height: clamp(150px, 48 * var(--lh), 400px); width: auto; }
+    .copa-lados { display: flex; align-items: center; gap: clamp(16px, 4 * var(--lw), 48px); }
+    #copa-tabela { width: clamp(230px, 36 * var(--lw), 420px); padding: 8px; border: 4px solid var(--tinta); border-radius: 18px; background: var(--creme); color: var(--tinta); font-size: clamp(17px, 2.5 * var(--lw), 30px); line-height: 1.1; }
     #copa-tabela .linha { display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-left: 6px solid transparent; border-radius: 8px; }
-    #copa-tabela .linha canvas, #copa-tabela .linha i { height: clamp(32px, 9.5vh, 62px); width: auto; aspect-ratio: 2 / 3; }
+    #copa-tabela .linha canvas, #copa-tabela .linha i { height: clamp(32px, 9.5 * var(--lh), 62px); width: auto; aspect-ratio: 2 / 3; }
     #copa-tabela .linha span { flex: 1; }
     #copa-tabela .topo { font-size: 0.72em; }
     #copa-tabela .topo span + span { text-align: right; }
     #copa-tabela .passa { border-left-color: var(--grama-clara); }
     #copa-tabela .eu { background: var(--goleiro-azul); }
     #copa-tabela .chave { justify-content: center; }
-    #copa-tabela .chave canvas, #copa-tabela .chave i { height: clamp(28px, 8vh, 54px); }
+    #copa-tabela .chave canvas, #copa-tabela .chave i { height: clamp(28px, 8 * var(--lh), 54px); }
     #copa-tabela .chave b { white-space: nowrap; }
     #copa-tabela .chave b + span { text-align: right; }
-    .copa-proximo { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2vh, 16px); }
-    #copa-fase { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(17px, 2.4vw, 28px); }
-    #copa-confronto { height: clamp(90px, 28vh, 230px); width: auto; }
+    .copa-proximo { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2 * var(--lh), 16px); }
+    #copa-fase { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(17px, 2.4 * var(--lw), 28px); }
+    #copa-confronto { height: clamp(90px, 28 * var(--lh), 230px); width: auto; }
     .festa #copa-fase { display: none; }
     #fim [hidden] { display: none; }
-    #confronto { height: clamp(80px, 22vh, 190px); width: auto; }
+    #confronto { height: clamp(80px, 22 * var(--lh), 190px); width: auto; }
     .siglas { position: absolute; top: 100%; left: 0; right: 0; display: flex; justify-content: space-around; margin-top: 2px; }
     .siglas[hidden] { display: none; }
-    .siglas b { padding: 2px 8px; border-radius: 999px; background: var(--tinta); color: var(--creme); font: 700 clamp(12px, 1.6vw, 18px)/1.2 var(--fonte); }
+    .siglas b { padding: 2px 8px; border-radius: 999px; background: var(--tinta); color: var(--creme); font: 700 clamp(12px, 1.6 * var(--lw), 18px)/1.2 var(--fonte); }
     #voltar {
       position: absolute;
       top: 2%;
@@ -275,15 +324,15 @@
     #voltar svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     .carta:focus-visible { outline: 4px solid white; outline-offset: 2px; }
     #inicio strong, #fim strong {
-      font-size: clamp(34px, 6vw, 72px);
+      font-size: clamp(34px, 6 * var(--lw), 72px);
       line-height: 1;
       color: white;
       -webkit-text-stroke: 7px var(--tinta);
       paint-order: stroke fill;
     }
     #fim { background: rgba(20, 48, 36, 0.45); z-index: 6; }
-    #fim .marcador { width: clamp(130px, 22vw, 260px); }
-    #fim .marcador span { font-size: clamp(16px, 3.4vw, 40px); }
+    #fim .marcador { width: clamp(130px, 22 * var(--lw), 260px); }
+    #fim .marcador span { font-size: clamp(16px, 3.4 * var(--lw), 40px); }
 
     #tela-cheia, #visao {
       position: absolute;
@@ -376,6 +425,32 @@
         <div id="copas" class="cartas" role="group" aria-label="Competição" hidden></div>
         <div id="times" class="cartas" role="group" aria-label="Times" hidden></div>
         <div id="escolha" class="cartas" role="group" aria-label="Personagem" hidden></div>
+        <div id="boneco" hidden>
+          <div class="boneco-lado">
+            <canvas id="boneco-previa" width="260" height="300" aria-hidden="true"></canvas>
+            <button id="boneco-jogar" class="acao" type="button">Jogar</button>
+          </div>
+          <div class="boneco-opcoes">
+            <div><input id="boneco-nome" type="text" maxlength="12" placeholder="Nome" aria-label="Nome" autocomplete="off" spellcheck="false" enterkeyhint="done"><input id="boneco-numero" type="text" inputmode="numeric" maxlength="2" placeholder="Nº" aria-label="Número" autocomplete="off" enterkeyhint="done"></div>
+            <div id="boneco-cabelo" role="group" aria-label="Cabelo"></div>
+            <div id="boneco-cor" role="group" aria-label="Cor do cabelo"></div>
+            <div id="boneco-pele" role="group" aria-label="Pele"></div>
+          </div>
+          <div id="boneco-roupa" class="boneco-opcoes">
+            <div id="boneco-camisa" role="group" aria-label="Camisa"></div>
+            <div id="boneco-parte" role="group" aria-label="Peça"></div>
+            <div id="boneco-paleta" role="group" aria-label="Cor"></div>
+          </div>
+        </div>
+        <div id="amigos" hidden>
+          <button id="sala-criar" class="acao" type="button">Criar sala</button>
+          <div><input id="sala-digitar" type="text" maxlength="5" placeholder="Código" aria-label="Código" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button id="sala-entrar" class="acao" type="button">Entrar</button></div>
+        </div>
+        <div id="sala" hidden>
+          <div class="sala-linha"><strong id="sala-codigo" aria-label="Código"></strong><button id="sala-compartilhar" class="acao" type="button">Compartilhar</button></div>
+          <div class="sala-times"><div id="sala-azul" role="group" aria-label="Azul"></div><div id="sala-vermelho" role="group" aria-label="Vermelho"></div></div>
+          <div class="sala-linha"><button id="sala-tamanho" class="acao" type="button"></button><button id="sala-jogar" class="acao" type="button">Jogar</button></div>
+        </div>
         <div id="final" hidden>
           <strong id="final-texto"></strong>
           <img id="final-desenho" alt="">
@@ -413,6 +488,7 @@
     </div>
   </div>
 
+  <div id="aviso-sala" role="status"></div>
   <div id="retrato">
     <div class="miolo">
       <img alt="" src="design/ancoras/icone.png">
@@ -424,6 +500,7 @@
   <script src="som.js"></script>
   <script src="partidas.js"></script>
   <script src="estilos.js"></script>
+  <script src="sala.js"></script>
   <script src="jogo.js"></script>
 </body>
 </html>

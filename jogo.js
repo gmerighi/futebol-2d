@@ -2,7 +2,17 @@
 (function () {
   "use strict";
 
-  const L = 2260, A = 670;        // tamanho do mundo
+  // página antiga guardada no aparelho com este arquivo novo: busca a página nova uma vez e recomeça
+  if (!document.getElementById("sala")) {
+    let ja = true;
+    try { ja = sessionStorage.getItem("futebol-pagina"); sessionStorage.setItem("futebol-pagina", "1"); } catch (e) { /* sem memória, não insiste */ }
+    if (!ja) fetch(location.href, { cache: "reload" }).finally(() => location.reload());
+    return;
+  }
+
+  // tamanho do mundo: L e ALT mudam com o campo (medirCampo); A é a altura que aparece na tela
+  const A = 670;
+  let L = 2260, ALT = A;
   const ZOOM = 540 / A;           // a altura do mundo cabe inteira na tela; a largura rola
   let VISTA = 960 / ZOOM;         // quanto da largura aparece de cada vez: 16:9 aqui, e mais em tela comprida (redimensionar)
   const DURACAO = 120;            // segundos de partida
@@ -15,9 +25,28 @@
   const VAO = { alto: 296, baixo: 540, ferro: 18 };
   const FUNDO_GOL = 94;           // profundidade da rede, na proporção de um gol de verdade (7,32 m por 2,44 m)
   const GOL = { y1: VAO.alto + RAIO_BOLA, y2: VAO.baixo + RAIO_BOLA }; // o mesmo vão com a bola no chão
-  const MEIO_GOL = (GOL.y1 + GOL.y2) / 2;
+  let MEIO_GOL = (GOL.y1 + GOL.y2) / 2;
   const AREA = { larg: 230, y1: VAO.alto - 44, y2: VAO.baixo + 44 };
-  const RECUO = AREA.larg + 70;   // distância que o adversário dá quando o goleiro está com a bola na mão
+  const RECUO = 300;    // distância que o adversário dá quando o goleiro está com a bola na mão
+
+  // campo grande: só do 10 x 10. A torcida continua em cima, o gol tem o mesmo tamanho e fica no meio da linha de fundo
+  const PALCO = { x1: 206, x2: 2054, y2: 662 }; // o contorno do campo que flutua ou brota no meio de outra coisa
+  let grande = false;
+  function medirCampo(sim) {
+    if (sim === grande) return;
+    grande = sim;
+    L = sim ? 3390 : 2260; ALT = sim ? 1030 : A;
+    CAMPO.x2 = L - 340; CAMPO.y2 = ALT - 18;
+    CENTRO.x = (CAMPO.x1 + CAMPO.x2) / 2; CENTRO.y = (CAMPO.y1 + CAMPO.y2) / 2;
+    const desce = (ALT - A) / 2;
+    VAO.alto = 296 + desce; VAO.baixo = 540 + desce;
+    GOL.y1 = VAO.alto + RAIO_BOLA; GOL.y2 = VAO.baixo + RAIO_BOLA; MEIO_GOL = (GOL.y1 + GOL.y2) / 2;
+    const sobra = sim ? 110 : 44;
+    AREA.larg = sim ? 330 : 230; AREA.y1 = VAO.alto - sobra; AREA.y2 = VAO.baixo + sobra;
+    PALCO.x2 = L - 206; PALCO.y2 = ALT - 8;
+    bolinha.x = CENTRO.x + 150;
+    fundos.de = null;
+  }
 
   // Natal: opção da tela inicial, guardada no aparelho. "?natal=1" e "?natal=0" forçam, para teste e vídeo
   const MEMORIA_TEMA = "futebol-tema";
@@ -96,8 +125,26 @@
   const gVermelho = pessoa("vermelho", "goleiro", "gVermelho", "Vovô Paulo", { tipo: "curto", cor: "#d9dce1" });
   const elenco = [azul, joao, vermelho, tharcisio, gAzul, gVermelho];
   // o terceiro de cada time, só no 3 x 3: não tem carta de escolha, e o nome é sorteado a cada partida
-  const reforcos = [pessoa("azul", "atacante", "azul", "", { tipo: "franja", cor: "#e0b04a" }), pessoa("vermelho", "atacante", "vermelho", "", { tipo: "cacheado", cor: "#231a16" })];
-  const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito"];
+  const reforcos = [["franja", "#e0b04a"], ["cacheado", "#231a16"], ["curto", "#4a2c17"], ["espetado", "#231a16"], ["topete", "#c4501f"], ["franja", "#231a16"], ["cacheado", "#8a5426"], ["curto", "#e0b04a"],
+    ["espetado", "#8a5426"], ["topete", "#231a16"], ["franja", "#4a2c17"], ["curto", "#c4501f"], ["curto", "#231a16"], ["franja", "#8a5426"], ["topete", "#e0b04a"], ["cacheado", "#4a2c17"]]
+    .map(([tipo, cor], i) => pessoa(i % 2 ? "vermelho" : "azul", "atacante", i % 2 ? "vermelho" : "azul", "", { tipo, cor }));
+  const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito", "Nico", "Gael", "Bento", "Otto", "Ravi", "Luan", "Hugo", "Yuri"];
+  // posição de cada um: o atacante corre mais e o zagueiro, menos. No 1 x 1 não há posição
+  const RITMO = { atacante: 1.06, meia: 1, zagueiro: 0.93 };
+  // de 4 em diante cada um tem o seu lugar: posição, avanço (0 é o próprio gol, 1 é o do adversário) e lado (-1 é em cima, 1 é embaixo)
+  const Z = "zagueiro", M = "meia", T = "atacante";
+  const FORMACAO = {
+    4: [[T, 0.72, 0.15], [M, 0.5, -0.45], [Z, 0.26, 0.45], [Z, 0.26, -0.4]],
+    5: [[T, 0.76, 0.35], [T, 0.72, -0.4], [M, 0.5, 0], [Z, 0.26, 0.5], [Z, 0.26, -0.5]],
+    10: [[T, 0.8, 0.05], [T, 0.74, -0.72], [T, 0.74, 0.72], [M, 0.54, 0], [M, 0.48, -0.5], [M, 0.48, 0.5], [Z, 0.24, -0.25], [Z, 0.24, 0.25], [Z, 0.3, -0.78], [Z, 0.3, 0.78]],
+  };
+  function darPosicoes() {
+    for (const time of ["azul", "vermelho"]) {
+      const l = linha.filter((p) => p.time === time).sort((a, b) => humano(b) - humano(a)); // o personagem escolhido é sempre o atacante
+      const f = FORMACAO[l.length];
+      l.forEach((p, i) => { p.lugar = f ? f[i] : null; p.posicao = f ? f[i][0] : l.length === 1 ? "" : i === 0 ? T : i === l.length - 1 ? Z : M; });
+    }
+  }
   function batizarReforcos() {
     const livres = NOMES.filter((n) => !todos.some((p) => p.nome === n && !reforcos.includes(p))); // sem repetir o jogador da torcida
     for (const p of reforcos) p.nome = livres.splice(Math.floor(Math.random() * livres.length), 1)[0];
@@ -106,27 +153,38 @@
   azul.parceiro = joao; joao.parceiro = azul;
   vermelho.parceiro = tharcisio; tharcisio.parceiro = vermelho;
   let eu = azul; // quem a criança controla, escolhido na tela inicial
+  // jogar com amigos: a partida roda no aparelho de quem criou a sala, e cada pessoa controla um jogador. Fora da sala, online é nulo
+  let online = null, Cmd = Controles; // Cmd: os comandos de quem está jogando agora
+  const daSala = (p) => online && online.jogando ? online.gente.find((h) => h.p === p) : undefined;
+  const humano = (p) => p === eu || !!daSala(p);
+  const temGente = (time) => online && online.jogando ? online.gente.some((h) => h.p && h.p.time === time) : time === eu.time; // time com gente de verdade
   let confete = [];
   let porTime = 2; // jogadores de linha em cada time: 1, 2 ou 3
   azul.duelo = vermelho; vermelho.duelo = azul;
   joao.duelo = tharcisio; tharcisio.duelo = joao;
   // no 1 x 1 ficam só a criança, o rival dela e os goleiros
   function escalar() {
+    if (online) { linha = ordemDaSala(porTime); todos = [...linha, gAzul, gVermelho]; darPosicoes(); return; }
     const dupla = eu.papel === "goleiro" || porTime > 1;
     linha = elenco.slice(0, 4).filter((p) => dupla || p === eu || p === eu.duelo);
-    if (eu.papel === "atacante" && porTime === 3) linha.push(...reforcos);
+    if (eu.papel === "atacante" && porTime > 2) linha.push(...reforcos.slice(0, (porTime - 2) * 2));
     todos = [...linha, gAzul, gVermelho];
+    darPosicoes();
   }
   const companheiros = (p) => linha.filter((o) => o !== p && o.time === p.time);
 
   function posicionar(saida) {
     // na frente de cada time sai o personagem escolhido, ou o titular
-    const titular = (time) => linha.includes(eu) && eu.time === time ? eu : linha.find((p) => p.time === time);
+    const titular = (time) => !online && linha.includes(eu) && eu.time === time ? eu : linha.find((p) => p.time === time);
     const a = titular("azul"), v = titular("vermelho");
     a.x = CENTRO.x - 130; a.y = CENTRO.y + 10;
     v.x = CENTRO.x + 130; v.y = CENTRO.y - 10;
     companheiros(a).forEach((p, i) => { p.x = CENTRO.x - 330; p.y = CENTRO.y + (i ? 120 : -120); });
     companheiros(v).forEach((p, i) => { p.x = CENTRO.x + 330; p.y = CENTRO.y + (i ? -120 : 120); });
+    for (const p of linha) if (p.lugar && p !== a && p !== v) { // cada um no seu lugar, no próprio campo
+      const f = p.time === "azul" ? 1 : -1, meio = (CAMPO.x2 - CAMPO.x1) / 2;
+      p.x = CENTRO.x - f * (meio - 60) * (1 - p.lugar[1] * 0.9 + 0.02); p.y = CENTRO.y + p.lugar[2] * (CAMPO.y2 - CAMPO.y1) * 0.42;
+    }
     for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
     gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
@@ -142,7 +200,7 @@
   }
 
   // ---------- câmera ----------
-  const camera = { x: CENTRO.x - VISTA / 2 };
+  const camera = { x: CENTRO.x - VISTA / 2, y: 0 };
   function atualizarCamera(dt) {
     let x = bola.x + limitar(bola.vx * 0.25, -110, 110) - VISTA / 2;
     // quem a criança controla nunca sai da tela
@@ -152,6 +210,10 @@
     if (eu.papel === "goleiro") x = limitar(x, bola.x - VISTA + 120, bola.x - 120);
     x = limitar(x, 0, L - VISTA + folga);
     camera.x += (x - camera.x) * (1 - Math.exp(-4.5 * dt));
+    // no campo grande ela também sobe e desce
+    let y = bola.y + limitar(bola.vy * 0.2, -70, 70) - A * 0.55;
+    if (estado.tela === "jogo") y = limitar(y, eu.y - A + 60, eu.y - 170);
+    camera.y += (limitar(y, 0, ALT - A) - camera.y) * (1 - Math.exp(-4.5 * dt));
   }
 
   // ---------- tamanho do canvas ----------
@@ -170,7 +232,7 @@
     canvas.height = Math.round(saida.h * menos);
     nomesCtx.canvas.width = estilo.n ? saida.w : 1; nomesCtx.canvas.height = estilo.n ? saida.h : 1;
     folga = limitar(VISTA - 960 / ZOOM, 0, 140);
-    camera.x = limitar(camera.x, 0, L - VISTA + folga);
+    camera.x = limitar(camera.x, 0, L - VISTA + folga); camera.y = limitar(camera.y, 0, ALT - A);
     escala = canvas.width / VISTA;
   }
   window.addEventListener("resize", redimensionar);
@@ -502,6 +564,7 @@
     peca(() => x.roundRect(-32, -16, 64, 16, 5), "#7a4a24");
     x.restore();
   }
+  const roupas = { azul: null, vermelho: null }; // o uniforme que cada lado está usando: { desenho, cores, calcao, meia }
   const uniformes = { azul: null, vermelho: null }; // boneco pintado de cada lado; vazio é o azul contra vermelho
 
   // camisa, calção e meia ficam lado a lado em uniforme.png, em cinza: a cor entra por multiplicação e o sombreado fica
@@ -530,8 +593,9 @@
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const corMedia = (u) => { const m = [0, 0, 0]; const l = u.desenho === "listras" || u.desenho === "aros" ? u.cores : u.cores.slice(0, 1); for (const h of l) rgb(h).forEach((v, i) => { m[i] += v / l.length; }); return m; };
   const parecidos = (a, b) => { const x = corMedia(a), y = corMedia(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 125; };
+  const meu = () => meuTime, dele = () => rival;
   // camisas parecidas: o adversário joga de branco, ou de escuro quando a minha já é clara
-  function uniformeDoRival() {
+  function uniformeDoRival(meuTime = meu(), rival = dele()) {
     if (!parecidos(meuTime, rival)) return rival;
     const claro = corMedia(meuTime).reduce((s, v) => s + v, 0) > 480;
     const escura = [...rival.cores, rival.calcao, rival.meia].find((h) => rgb(h).reduce((s, v) => s + v, 0) < 400) || "#262626";
@@ -564,7 +628,7 @@
     return c;
   }
   function vestirConvidado() {
-    const agora = vestido + "|" + (convidado ? convidado.id : "");
+    const agora = vestido + "|" + (convidado ? convidado.id + "." + (convidado.versao || 0) : "");
     if (agora === vestirConvidado.feito) return;
     vestirConvidado.feito = agora;
     for (const [p, o] of originais) Object.assign(p, o);
@@ -575,14 +639,17 @@
     p.rig = montarRig(p.figura, RIG[p.papel]);
   }
 
+  const VERMELHO = { desenho: "lisa", cores: ["#dc2626"], calcao: "#ffffff", meia: "#dc2626" };
   let vestido = ""; // o que os bonecos estão usando: só remonta quando muda
   function vestir() {
-    const agora = modoTime ? [eu.time, meuTime.sigla, rival.sigla].join() : "";
+    const minha = !modoTime && convidado && convidado.uniforme; // a roupa do Personalizar veste o time todo
+    const agora = modoTime ? [eu.time, meuTime.sigla, rival.sigla].join() : minha ? JSON.stringify(minha) : "";
     if (agora === vestido) { vestirConvidado(); return; }
     vestido = agora;
     const outro = eu.time === "azul" ? "vermelho" : "azul";
-    uniformes[eu.time] = modoTime ? pintarUniforme(meuTime) : null;
-    uniformes[outro] = modoTime ? pintarUniforme(uniformeDoRival()) : null;
+    roupas[eu.time] = modoTime ? meuTime : minha || null;
+    roupas[outro] = modoTime ? uniformeDoRival() : minha && parecidos(minha, VERMELHO) ? uniformeDoRival(minha, VERMELHO) : null;
+    for (const k of ["azul", "vermelho"]) uniformes[k] = roupas[k] ? pintarUniforme(roupas[k]) : null;
     for (const k of ["azul", "vermelho"]) rigs[k] = montarRig(uniformes[k] || img[k], RIG.atacante);
     $("siglas").hidden = $("fim-siglas").hidden = !modoTime;
     for (const id of ["siglas", "fim-siglas"]) {
@@ -657,19 +724,20 @@
   function chaoDaVez(deCima) {
     if (fundos.de !== piso) Object.assign(fundos, { de: piso, lado: null, cima: null });
     const k = deCima ? "cima" : "lado";
-    if (!fundos[k]) { fundos[k] = tela(L, A); pintarFundo(fundos[k].getContext("2d"), piso, deCima); }
+    if (!fundos[k]) { fundos[k] = tela(L, ALT); pintarFundo(fundos[k].getContext("2d"), piso, deCima); }
     return fundos[k];
   }
   function pintarEstadio(f, deCima, topo) {
     // céu + arquibancada (faixa de cima)
-    f.fillStyle = "#4aa3d8"; f.fillRect(0, 0, L, A);
+    f.fillStyle = "#4aa3d8"; f.fillRect(0, 0, L, ALT);
     const arq = img.arquibancada;
     if (deCima) torcidaDeCima(f);
     else if (arq.naturalWidth) {
-      // duas metades espelhadas, para a emenda não aparecer
-      const w = L / 2, h = w * arq.naturalHeight / arq.naturalWidth;
-      for (const lado of [-1, 1]) {
-        f.save(); f.translate(w, 0); f.scale(lado, 1);
+      // pedaços espelhados, para a emenda não aparecer
+      const w = 1130, h = w * arq.naturalHeight / arq.naturalWidth;
+      for (let i = 0; i * w < L; i++) {
+        const lado = i % 2 ? 1 : -1;
+        f.save(); f.translate(i % 2 ? i * w : (i + 1) * w, 0); f.scale(lado, 1);
         f.drawImage(arq, 0, 0, arq.naturalWidth, arq.naturalHeight * 0.62, 0, -h * 0.1, w, h * 0.62);
         f.restore();
       }
@@ -680,14 +748,14 @@
       f.translate(0, topo);
       f.scale(0.22, 0.22);
       f.fillStyle = f.createPattern(img.grama, "repeat");
-      f.fillRect(0, 0, L / 0.22, (A - topo) / 0.22);
+      f.fillRect(0, 0, L / 0.22, (ALT - topo) / 0.22);
       f.restore();
     } else {
-      f.fillStyle = "#3dae4a"; f.fillRect(0, topo, L, A - topo);
+      f.fillStyle = "#3dae4a"; f.fillRect(0, topo, L, ALT - topo);
     }
     // faixas claras/escuras
     for (let i = 0; i * 80 < L; i++) {
-      if (i % 2) { f.fillStyle = "rgba(20,80,30,0.13)"; f.fillRect(i * 80, topo, 80, A - topo); }
+      if (i % 2) { f.fillStyle = "rgba(20,80,30,0.13)"; f.fillRect(i * 80, topo, 80, ALT - topo); }
     }
     // sombra da arquibancada no gramado
     const g = f.createLinearGradient(0, topo, 0, topo + 26);
@@ -701,7 +769,7 @@
     f.strokeStyle = campo.linha || "rgba(255,255,255,0.9)"; f.lineWidth = 4;
     f.strokeRect(CAMPO.x1, CAMPO.y1, CAMPO.x2 - CAMPO.x1, CAMPO.y2 - CAMPO.y1);
     f.beginPath(); f.moveTo(CENTRO.x, CAMPO.y1); f.lineTo(CENTRO.x, CAMPO.y2); f.stroke();
-    f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, deCima ? 92 : 110, deCima ? 92 : 76, 0, 0, Math.PI * 2); f.stroke();
+    f.beginPath(); const roda = grande ? 1.6 : 1; f.ellipse(CENTRO.x, CENTRO.y, (deCima ? 92 : 110) * roda, (deCima ? 92 : 76) * roda, 0, 0, Math.PI * 2); f.stroke();
     f.fillStyle = campo.linha || "white"; f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 5, 4, 0, 0, Math.PI * 2); f.fill();
     f.strokeRect(CAMPO.x1, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
     f.strokeRect(CAMPO.x2 - AREA.larg, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
@@ -740,8 +808,6 @@
     for (let i = 1; i < 6; i++) { a += (sorte(n + i) - 0.5) * 1.5; x += Math.cos(a) * passo; y += Math.sin(a) * passo * 0.6; f.lineTo(x, y); }
     f.stroke();
   }
-  // o contorno irregular do campo que flutua ou brota no meio de outra coisa
-  const PALCO = { x1: 206, x2: 2054, y2: 662 };
   function palco(f, topo, treme) {
     const { x1, x2, y2 } = PALCO, borda = (n) => (sorte(n) - 0.5) * treme;
     f.moveTo(x1, topo); f.lineTo(x2, topo);
@@ -755,6 +821,8 @@
     cores.forEach((c, i) => g.addColorStop(i / (cores.length - 1), c));
     f.fillStyle = g; f.fillRect(0, y1, L, y2 - y1);
   }
+  // quanto o campo da vez é maior que o de sempre: os enfeites do chão se espalham e aumentam na mesma conta
+  const aLargo = () => L / 2260, aFundo = () => (ALT - TOPO) / (A - TOPO), quantos = (n) => Math.round(n * aLargo() * aFundo());
   const CENARIO = {
     estadio: pintarEstadio,
 
@@ -799,18 +867,18 @@
         f.restore();
       }
       // asfalto
-      f.fillStyle = "#737a84"; f.fillRect(0, topo, L, A - topo);
-      for (let i = 0; i < 2600; i++) { f.fillStyle = i % 2 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.13)"; f.fillRect(sorte(i) * L, topo + sorte(i + 5000) * (A - topo), 3, 2.4); }
-      for (let i = 0; i < 9; i++) { f.fillStyle = "rgba(40,44,52,0.22)"; f.beginPath(); f.roundRect(260 + i * 205 + sorte(i) * 60, 220 + sorte(i + 30) * 340, 90 + sorte(i + 60) * 60, 44 + sorte(i + 80) * 26, 10); f.fill(); }
-      f.strokeStyle = "rgba(30,34,40,0.45)"; f.lineWidth = 2.5; for (let i = 0; i < 16; i++) rachadura(f, 250 + i * 118, 215 + sorte(i + 200) * 400, i * 11, 20);
-      for (const [x, y] of [[760, 590], [1530, 262]]) { pinta(f, () => f.ellipse(x, y, 27, deCima ? 27 : 17, 0, 0, Math.PI * 2), "#575d66", 2.5); f.lineWidth = 2; for (const k of [-9, 0, 9]) { f.beginPath(); f.moveTo(x - 16, y + k * (deCima ? 1 : 0.6)); f.lineTo(x + 16, y + k * (deCima ? 1 : 0.6)); f.stroke(); } }
+      f.fillStyle = "#737a84"; f.fillRect(0, topo, L, ALT - topo);
+      for (let i = 0; i < quantos(2600); i++) { f.fillStyle = i % 2 ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.13)"; f.fillRect(sorte(i) * L, topo + sorte(i + 5000) * (ALT - topo), 3, 2.4); }
+      for (let i = 0; i < quantos(9); i++) { f.fillStyle = "rgba(40,44,52,0.22)"; f.beginPath(); f.roundRect(260 + i * 205 / aFundo() + sorte(i) * 60, 220 + sorte(i + 30) * 340 * aFundo(), 90 + sorte(i + 60) * 60, 44 + sorte(i + 80) * 26, 10); f.fill(); }
+      f.strokeStyle = "rgba(30,34,40,0.45)"; f.lineWidth = 2.5; for (let i = 0; i < quantos(16); i++) rachadura(f, 250 + i * 118 / aFundo(), 215 + sorte(i + 200) * 400 * aFundo(), i * 11, 20);
+      for (const [x, y] of [[760, ALT - 80], [L - 730, 262]]) { pinta(f, () => f.ellipse(x, y, 27, deCima ? 27 : 17, 0, 0, Math.PI * 2), "#575d66", 2.5); f.lineWidth = 2; for (const k of [-9, 0, 9]) { f.beginPath(); f.moveTo(x - 16, y + k * (deCima ? 1 : 0.6)); f.lineTo(x + 16, y + k * (deCima ? 1 : 0.6)); f.stroke(); } }
       // calçada dos lados e meio-fio embaixo
       for (const [x, w] of [[0, PALCO.x1], [PALCO.x2, L - PALCO.x2]]) {
-        f.fillStyle = "#cdc6b8"; f.fillRect(x, topo, w, A - topo);
-        f.strokeStyle = "rgba(0,0,0,0.13)"; f.lineWidth = 2; for (let k = 0; k < 13; k++) { f.beginPath(); f.moveTo(x, topo + k * 42); f.lineTo(x + w, topo + k * 42); f.stroke(); } for (let k = 1; k * 52 < w; k++) { f.beginPath(); f.moveTo(x + k * 52, topo); f.lineTo(x + k * 52, A); f.stroke(); }
-        pinta(f, () => f.rect(x ? x - 5 : w - 5, topo, 10, A), "#e8e3d8", 2);
+        f.fillStyle = "#cdc6b8"; f.fillRect(x, topo, w, ALT - topo);
+        f.strokeStyle = "rgba(0,0,0,0.13)"; f.lineWidth = 2; for (let k = 0; k * 42 < ALT - topo; k++) { f.beginPath(); f.moveTo(x, topo + k * 42); f.lineTo(x + w, topo + k * 42); f.stroke(); } for (let k = 1; k * 52 < w; k++) { f.beginPath(); f.moveTo(x + k * 52, topo); f.lineTo(x + k * 52, ALT); f.stroke(); }
+        pinta(f, () => f.rect(x ? x - 5 : w - 5, topo, 10, ALT), "#e8e3d8", 2);
       }
-      pinta(f, () => f.rect(-5, 661, L + 10, 20), "#e8e3d8", 2.5);
+      pinta(f, () => f.rect(-5, ALT - 9, L + 10, 20), "#e8e3d8", 2.5);
       const g = f.createLinearGradient(0, topo, 0, topo + 26);
       g.addColorStop(0, "rgba(0,0,0,0.3)"); g.addColorStop(1, "rgba(0,0,0,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 26);
     },
@@ -823,12 +891,12 @@
       };
       if (deCima) {
         f.fillStyle = "#eaf5fc"; f.fillRect(0, 0, L, topo + 4);
-        for (let i = 0; i < 40; i++) { f.fillStyle = "rgba(150,195,225,0.25)"; f.beginPath(); f.ellipse(sorte(i) * L, sorte(i + 60) * 150, 60, 16, 0, 0, 7); f.fill(); }
+        for (let i = 0; i < 40 * aLargo(); i++) { f.fillStyle = "rgba(150,195,225,0.25)"; f.beginPath(); f.ellipse(sorte(i) * L, sorte(i + 60) * 150, 60, 16, 0, 0, 7); f.fill(); }
         for (let i = 0; i * 108 < L; i++) pinheiro(i * 108 + sorte(i) * 40, 30 + sorte(i + 5) * 22, 0.9);
         for (let r = 0; r < 2; r++) for (let i = 0; i * 38 < L; i++) if (sorte(i + r * 70) > 0.2) torcedorDeCima(f, i * 38 + r * 18, 108 + r * 34, i + r * 100);
       } else {
         degrade(f, 0, topo, "#7fc4ee", "#e3f4fd");
-        for (let i = 0; i < 9; i++) { // montanhas com neve
+        for (let i = 0; i * 290 < L + 60; i++) { // montanhas com neve
           const x = i * 290 - 40 + sorte(i) * 60, h = 100 + sorte(i + 4) * 46, w = 180;
           pinta(f, () => { f.moveTo(x - w, 160); f.lineTo(x, 160 - h); f.lineTo(x + w, 160); f.closePath(); }, i % 2 ? "#8fb3cf" : "#7da5c4");
           pinta(f, () => { const q = 0.36; f.moveTo(x - w * q, 160 - h * (1 - q)); f.lineTo(x, 160 - h); f.lineTo(x + w * q, 160 - h * (1 - q)); f.lineTo(x + w * 0.17, 160 - h * 0.72); f.lineTo(x, 160 - h * 0.58); f.lineTo(x - w * 0.17, 160 - h * 0.72); f.closePath(); }, "#ffffff", 2.5);
@@ -841,17 +909,17 @@
         pinta(f, () => { f.moveTo(-10, topo + 10); f.lineTo(-10, 160); for (let x = 0; x <= L; x += 70) f.quadraticCurveTo(x + 35, 146 + sorte(x) * 8, x + 70, 160); f.lineTo(L + 80, topo + 10); f.closePath(); }, "#ffffff"); // barranco de neve
       }
       // gelo
-      degrade(f, topo, A, "#a5d6ee", "#c4e8f7", "#a9daf0");
-      f.save(); f.beginPath(); f.rect(0, topo, L, A - topo); f.clip();
-      for (let i = 0; i < 26; i++) { const x = sorte(i + 7) * L, w = 16 + sorte(i) * 60; f.fillStyle = "rgba(255,255,255,0.22)"; f.beginPath(); f.moveTo(x, topo); f.lineTo(x + w, topo); f.lineTo(x + w - 260, A); f.lineTo(x - 260, A); f.closePath(); f.fill(); }
-      f.strokeStyle = "rgba(255,255,255,0.7)"; f.lineWidth = 2; for (let i = 0; i < 60; i++) { const x = 230 + sorte(i + 40) * 1780, y = 215 + sorte(i + 90) * 430; f.beginPath(); f.arc(x, y, 40 + sorte(i) * 90, sorte(i + 3) * 6, sorte(i + 3) * 6 + 0.7); f.stroke(); }
-      f.strokeStyle = "rgba(70,130,170,0.4)"; f.lineWidth = 2; for (let i = 0; i < 13; i++) rachadura(f, 260 + i * 140, 220 + sorte(i + 150) * 400, i * 17 + 3, 26);
+      degrade(f, topo, ALT, "#a5d6ee", "#c4e8f7", "#a9daf0");
+      f.save(); f.beginPath(); f.rect(0, topo, L, ALT - topo); f.clip();
+      for (let i = 0; i < 26 * aLargo(); i++) { const x = sorte(i + 7) * L, w = 16 + sorte(i) * 60; f.fillStyle = "rgba(255,255,255,0.22)"; f.beginPath(); f.moveTo(x, topo); f.lineTo(x + w, topo); f.lineTo(x + w - 260, ALT); f.lineTo(x - 260, ALT); f.closePath(); f.fill(); }
+      f.strokeStyle = "rgba(255,255,255,0.7)"; f.lineWidth = 2; for (let i = 0; i < quantos(60); i++) { const x = 230 + sorte(i + 40) * (L - 480), y = 215 + sorte(i + 90) * 430 * aFundo(); f.beginPath(); f.arc(x, y, 40 + sorte(i) * 90, sorte(i + 3) * 6, sorte(i + 3) * 6 + 0.7); f.stroke(); }
+      f.strokeStyle = "rgba(70,130,170,0.4)"; f.lineWidth = 2; for (let i = 0; i < quantos(13); i++) rachadura(f, 260 + i * 140 / aFundo(), 220 + sorte(i + 150) * 400 * aFundo(), i * 17 + 3, 26);
       f.restore();
       // neve em volta
-      const neve = (x, l) => { pinta(f, () => { f.moveTo(x - l * 400, topo); f.lineTo(x, topo); for (let y = topo, i = 0; y < A; y += 50) f.quadraticCurveTo(x + l * (12 + sorte(i++ + x) * 18), y + 25, x, y + 50); f.lineTo(x - l * 400, A + 60); f.closePath(); }, "#f4faff"); };
+      const neve = (x, l) => { pinta(f, () => { f.moveTo(x - l * 400, topo); f.lineTo(x, topo); for (let y = topo, i = 0; y < ALT; y += 50) f.quadraticCurveTo(x + l * (12 + sorte(i++ + x) * 18), y + 25, x, y + 50); f.lineTo(x - l * 400, ALT + 60); f.closePath(); }, "#f4faff"); };
       neve(PALCO.x1 - 6, 1); neve(PALCO.x2 + 6, -1);
-      for (const [x, y] of [[70, 300], [128, 520], [2190, 270], [2140, 470]]) pinheiro(x, y, 1.15);
-      f.fillStyle = "#f4faff"; f.fillRect(0, 663, L, 10);
+      for (const [x, y] of [[70, 300], [128, ALT - 150], [L - 70, 270], [L - 120, ALT - 200]]) pinheiro(x, y, 1.15);
+      f.fillStyle = "#f4faff"; f.fillRect(0, ALT - 7, L, 10);
       const g = f.createLinearGradient(0, topo, 0, topo + 22);
       g.addColorStop(0, "rgba(40,90,130,0.3)"); g.addColorStop(1, "rgba(40,90,130,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 22);
     },
@@ -859,7 +927,7 @@
     vulcao(f, deCima, topo) {
       const lavaEm = (y1, y2) => { // lava com crosta escura
         degrade(f, y1, y2, "#e2461a", "#f07a1c", "#e2461a");
-        for (let i = 0; i < 260; i++) { const x = sorte(i + 11) * L, y = y1 + sorte(i + 400) * (y2 - y1); f.fillStyle = i % 3 ? "rgba(255,200,60,0.6)" : "rgba(110,28,14,0.65)"; f.beginPath(); f.ellipse(x, y, 10 + sorte(i) * 26, 4 + sorte(i + 1) * 7, 0, 0, 7); f.fill(); }
+        for (let i = 0; i < quantos(260); i++) { const x = sorte(i + 11) * L, y = y1 + sorte(i + 400) * (y2 - y1); f.fillStyle = i % 3 ? "rgba(255,200,60,0.6)" : "rgba(110,28,14,0.65)"; f.beginPath(); f.ellipse(x, y, 10 + sorte(i) * 26, 4 + sorte(i + 1) * 7, 0, 0, 7); f.fill(); }
       };
       if (deCima) {
         lavaEm(0, 74);
@@ -867,7 +935,7 @@
         for (let r = 0; r < 2; r++) for (let i = 0; i * 38 < L; i++) if (sorte(i + r * 70 + 9) > 0.2) torcedorDeCima(f, i * 38 + r * 18, 106 + r * 36, i + r * 100);
       } else {
         degrade(f, 0, topo, "#33203f", "#8a3440", "#ee8440");
-        for (const [x, h, w] of [[330, 128, 250], [860, 92, 190], [1230, 150, 300], [1730, 104, 210], [2120, 134, 240]]) {
+        for (const [x, h, w] of [[330, 128, 250], [860, 92, 190], [1230, 150, 300], [1730, 104, 210], [2120, 134, 240], ...(grande ? [[2560, 118, 230], [2960, 146, 270], [3330, 100, 200]] : [])]) {
           for (let k = 0; k < 4; k++) { f.fillStyle = `rgba(60,45,60,${0.75 - k * 0.15})`; f.beginPath(); f.arc(x + k * 22 - 10, 160 - h - 10 - k * 13, 20 + k * 6, 0, 7); f.fill(); }
           pinta(f, () => { f.moveTo(x - w, 175); f.quadraticCurveTo(x - 60, 150, x - 32, 160 - h); f.lineTo(x + 32, 160 - h); f.quadraticCurveTo(x + 60, 150, x + w, 175); f.closePath(); }, "#5a444a");
           pinta(f, () => { f.moveTo(x - 32, 160 - h); f.lineTo(x + 32, 160 - h); f.lineTo(x + 24, 176 - h); f.lineTo(x + 26, 200 - h); f.lineTo(x + 12, 184 - h); f.lineTo(x + 4, 222 - h); f.lineTo(x - 8, 184 - h); f.lineTo(x - 22, 206 - h); f.closePath(); }, "#f07a1c", 2.5);
@@ -875,14 +943,14 @@
         for (let i = 0; i * 48 < L; i++) if (sorte(i + 61) > 0.12) torcedor(f, i * 48 + 14, 132 + sorte(i) * 8, i + 500);
         pinta(f, () => { f.moveTo(-10, topo + 10); f.lineTo(-10, 152); for (let x = 0, i = 0; x <= L + 40; x += 44) f.lineTo(x, 148 + sorte(i++ + 700) * 14); f.lineTo(L + 60, topo + 10); f.closePath(); }, "#4d3d40");
       }
-      lavaEm(topo, A);
+      lavaEm(topo, ALT);
       // rocha
       pinta(f, () => { f.save(); f.translate(0, 7); palco(f, topo - 8, 34); f.restore(); }, "#2e2226", 5);
       pinta(f, () => palco(f, topo - 4, 34), "#75625f", 4);
       f.save(); f.beginPath(); palco(f, topo - 4, 34); f.clip();
-      for (let i = 0; i < 90; i++) { f.fillStyle = i % 2 ? "rgba(40,28,32,0.17)" : "rgba(255,235,220,0.08)"; f.beginPath(); f.ellipse(200 + sorte(i + 21) * 1860, topo + sorte(i + 321) * 480, 26 + sorte(i) * 50, 10 + sorte(i + 2) * 18, 0, 0, 7); f.fill(); }
-      f.strokeStyle = "rgba(35,22,26,0.55)"; f.lineWidth = 4; for (let i = 0; i < 26; i++) rachadura(f, 230 + i * 72, 205 + sorte(i + 510) * 430, i * 13 + 1, 22);
-      f.strokeStyle = "#e8602a"; f.lineWidth = 2; for (let i = 0; i < 26; i += 3) rachadura(f, 230 + i * 72, 205 + sorte(i + 510) * 430, i * 13 + 1, 22);
+      for (let i = 0; i < quantos(90); i++) { f.fillStyle = i % 2 ? "rgba(40,28,32,0.17)" : "rgba(255,235,220,0.08)"; f.beginPath(); f.ellipse(200 + sorte(i + 21) * (L - 400), topo + sorte(i + 321) * 480 * aFundo(), 26 + sorte(i) * 50, 10 + sorte(i + 2) * 18, 0, 0, 7); f.fill(); }
+      f.strokeStyle = "rgba(35,22,26,0.55)"; f.lineWidth = 4; for (let i = 0; i < quantos(26); i++) rachadura(f, 230 + i * 72 / aFundo(), 205 + sorte(i + 510) * 430 * aFundo(), i * 13 + 1, 22);
+      f.strokeStyle = "#e8602a"; f.lineWidth = 2; for (let i = 0; i < quantos(26); i += 3) rachadura(f, 230 + i * 72 / aFundo(), 205 + sorte(i + 510) * 430 * aFundo(), i * 13 + 1, 22);
       const g = f.createLinearGradient(0, topo, 0, topo + 26);
       g.addColorStop(0, "rgba(0,0,0,0.4)"); g.addColorStop(1, "rgba(0,0,0,0)"); f.fillStyle = g; f.fillRect(0, topo, L, 26);
       f.restore();
@@ -892,7 +960,7 @@
       const ondinhas = (y1, y2, n) => { f.strokeStyle = "rgba(255,255,255,0.5)"; f.lineWidth = 2.5; f.lineCap = "round"; for (let i = 0; i < n; i++) { const x = sorte(i + 31) * L, y = y1 + sorte(i + 230) * (y2 - y1); f.beginPath(); f.moveTo(x, y); f.quadraticCurveTo(x + 9, y - 6, x + 18, y); f.quadraticCurveTo(x + 27, y - 6, x + 36, y); f.stroke(); } };
       const CASCOS = ["#e2483d", "#f5c518", "#ffffff", "#2f9e6e", "#f07a1c", "#8b5cf6"];
       if (deCima) {
-        degrade(f, 0, A, "#1c86c4", "#2ba6dc", "#1c86c4"); ondinhas(0, topo, 70);
+        degrade(f, 0, ALT, "#1c86c4", "#2ba6dc", "#1c86c4"); ondinhas(0, topo, 70 * aLargo());
         for (let r = 0; r < 2; r++) for (let i = 0; i * 236 < L + 200; i++) { // barcos
           const x = i * 236 + r * 118 - 30 + sorte(i + r * 9) * 24, y = 46 + r * 78, k = i + r * 40;
           pinta(f, () => { f.moveTo(x - 92, y - 24); f.lineTo(x + 50, y - 26); f.quadraticCurveTo(x + 88, y - 16, x + 104, y); f.quadraticCurveTo(x + 88, y + 16, x + 50, y + 26); f.lineTo(x - 92, y + 24); f.closePath(); }, CASCOS[k % 6]);
@@ -902,9 +970,9 @@
       } else {
         degrade(f, 0, 76, "#5cb8ee", "#d4f1fc");
         pinta(f, () => f.arc(1620, 34, 24, 0, Math.PI * 2), "#ffd84d");
-        for (const [x, y, k] of [[210, 34, 1], [640, 24, 0.8], [1010, 40, 1.1], [1390, 26, 0.9], [1960, 36, 1.1]]) pinta(f, () => { f.moveTo(x - 46 * k, y + 14 * k); f.bezierCurveTo(x - 70 * k, y - 8 * k, x - 30 * k, y - 22 * k, x - 18 * k, y - 10 * k); f.bezierCurveTo(x - 4 * k, y - 34 * k, x + 34 * k, y - 24 * k, x + 30 * k, y - 6 * k); f.bezierCurveTo(x + 64 * k, y - 10 * k, x + 62 * k, y + 14 * k, x + 44 * k, y + 14 * k); f.closePath(); }, "#ffffff", 2.5);
-        degrade(f, 76, A, "#3fb2e4", "#1c86c4", "#1c86c4"); f.strokeStyle = "#1a1a1a"; f.lineWidth = 2; f.beginPath(); f.moveTo(0, 76); f.lineTo(L, 76); f.stroke();
-        ondinhas(88, topo, 60);
+        for (const [x, y, k] of [[210, 34, 1], [640, 24, 0.8], [1010, 40, 1.1], [1390, 26, 0.9], [1960, 36, 1.1], ...(grande ? [[2350, 28, 0.9], [2760, 40, 1.1], [3150, 26, 0.8]] : [])]) pinta(f, () => { f.moveTo(x - 46 * k, y + 14 * k); f.bezierCurveTo(x - 70 * k, y - 8 * k, x - 30 * k, y - 22 * k, x - 18 * k, y - 10 * k); f.bezierCurveTo(x - 4 * k, y - 34 * k, x + 34 * k, y - 24 * k, x + 30 * k, y - 6 * k); f.bezierCurveTo(x + 64 * k, y - 10 * k, x + 62 * k, y + 14 * k, x + 44 * k, y + 14 * k); f.closePath(); }, "#ffffff", 2.5);
+        degrade(f, 76, ALT, "#3fb2e4", "#1c86c4", "#1c86c4"); f.strokeStyle = "#1a1a1a"; f.lineWidth = 2; f.beginPath(); f.moveTo(0, 76); f.lineTo(L, 76); f.stroke();
+        ondinhas(88, topo, 60 * aLargo());
         for (let i = 0; i * 236 < L + 200; i++) { // barcos com a torcida
           const x = i * 236 + sorte(i) * 26, y = 150 + sorte(i + 4) * 8;
           pinta(f, () => f.rect(x - 4, y - 104, 7, 90), "#a9713f", 2.5);
@@ -914,13 +982,13 @@
           pinta(f, () => f.rect(x - 100, y - 1, 203, 6), i % 6 === 2 ? "#2563eb" : "#ffffff", 0);
         }
       }
-      ondinhas(topo + 10, A, 130);
+      ondinhas(topo + 10, ALT, quantos(130));
       // plataforma de madeira, com sombra na água e boias em volta
       const { x1, x2, y2 } = PALCO;
-      f.fillStyle = "rgba(6,50,90,0.35)"; f.beginPath(); f.roundRect(x1 - 14, topo, x2 - x1 + 28, 500, 14); f.fill();
+      f.fillStyle = "rgba(6,50,90,0.35)"; f.beginPath(); f.roundRect(x1 - 14, topo, x2 - x1 + 28, ALT - topo + 10, 14); f.fill();
       pinta(f, () => f.roundRect(x1, topo + 2, x2 - x1, y2 - topo - 2, 8), "#cf9f63", 4);
       f.save(); f.beginPath(); f.roundRect(x1, topo + 2, x2 - x1, y2 - topo - 2, 8); f.clip();
-      for (let r = 0; r * 32 < 500; r++) {
+      for (let r = 0; r * 32 < ALT - topo + 10; r++) {
         const y = topo + 2 + r * 32;
         f.fillStyle = r % 2 ? "rgba(120,72,30,0.14)" : "rgba(255,240,210,0.10)"; f.fillRect(x1, y, x2 - x1, 32);
         f.strokeStyle = "rgba(90,52,20,0.45)"; f.lineWidth = 2.5; f.beginPath(); f.moveTo(x1, y); f.lineTo(x2, y); f.stroke();
@@ -963,7 +1031,7 @@
     ctx.restore();
   }
   function desenharOnda() {
-    const d = onda.dir, y1 = TOPO - 6, y2 = A + 10;
+    const d = onda.dir, y1 = TOPO - 6, y2 = ALT + 10;
     const lado = (recuo, fora) => { for (let y = y1; y <= y2; y += 14) ctx.lineTo(crista(y) - d * recuo + d * fora * Math.abs(Math.sin(y / 23 + estado.t * 2)), y); };
     const faixa = (de, ate, cor) => { ctx.beginPath(); lado(de, 9); for (let y = y2; y >= y1; y -= 14) ctx.lineTo(crista(y) - d * ate, y); ctx.closePath(); ctx.fillStyle = cor; ctx.fill(); };
     faixa(0, ONDA.larg, "rgba(70,180,232,0.5)");
@@ -976,7 +1044,7 @@
   function desenharPerigos() {
     if (piso.lava) {
       for (let i = 0; i < 12; i++) { // bolhas na lava em volta do campo
-        const v = (estado.t * 0.45 + sorte(i)) % 1, x = (i % 2 ? PALCO.x2 + 34 : 10) + sorte(i + 8) * 160, y = 210 + sorte(i + 30) * 430;
+        const v = (estado.t * 0.45 + sorte(i)) % 1, x = (i % 2 ? PALCO.x2 + 34 : 10) + sorte(i + 8) * 160, y = 210 + sorte(i + 30) * (ALT - 240);
         ctx.globalAlpha = 1 - v * v; ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(x, y, 3 + v * 10, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -1033,6 +1101,7 @@
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
   function mover(p, ax, ay, vel, dt) {
+    vel *= RITMO[p.posicao] || 1;
     const m = Math.hypot(ax, ay);
     if (m > 1) { ax /= m; ay /= m; }
     // aceleração suave
@@ -1116,6 +1185,7 @@
     rastro = []; faiscas = []; ondas = []; show.lento = show.treme = 0; show.zunindo = false;
   }
   function estouro(x, y, n, forca, cores = FOGO) {
+    anotar("e", x, y, n, forca, coresDoEfeito().indexOf(cores));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = forca * (0.35 + Math.random() * 0.65), vida = 0.35 + Math.random() * 0.45;
       faiscas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida, total: vida, r: 4 + Math.random() * 6, c: cores[i % 4] });
@@ -1144,7 +1214,7 @@
       faiscas.push({ x: eu.x + Math.cos(a) * 46, y: eu.y + Math.sin(a) * 16, vx: -Math.cos(a) * 60, vy: -120 - Math.random() * 160, vida: 0.4, total: 0.4, r: 3 + Math.random() * 4 * Controles.carga(), c: (raio.tipo === "bicicleta" ? VENTO : FOGO)[Math.floor(Math.random() * 3)] });
     }
     if (carrega !== show.zunindo) { show.zunindo = carrega; Som.tocar(carrega ? "carga" : "carga-fim"); }
-    if (eu.papel === "goleiro" || estado.tela !== "jogo") return;
+    if (eu.papel === "goleiro" || estado.tela !== "jogo" || visitante()) return;
     if (raio.ativo) {
       const p = linha.find((o) => dist(o, raio) < SUPER.pega);
       if (p) { raio.ativo = false; raio.dono = p; raio.prazo = SUPER.guarda; Som.tocar("raio"); }
@@ -1168,6 +1238,10 @@
   // a bola só sai no fim, com a mira que valia na hora em que soltou o botão
   const BOMBA = { arma: 0.7, depois: 0.55 };
   const arma = { p: null, t: 0, dx: 0, dy: 0 };
+  // o que cada um apertou até aqui deixa de valer
+  function largar() {
+    for (const c of [Controles, ...(online ? online.gente.map((h) => h.cmd).filter(Boolean) : [])]) { c.pegarChute(); c.pegarPasse(); c.pegarDrible(); c.pegarAperto(); c.pegarChapeu(); }
+  }
   function armarSuper(p, dx, dy) {
     Object.assign(arma, { p, t: 0, dx, dy });
     p.vx = p.vy = 0; p.dir = dx > 0 ? 1 : -1; p.bici = raio.tipo === "bicicleta";
@@ -1184,7 +1258,7 @@
     }
     if (arma.t < BOMBA.arma) return;
     arma.p = null; p.golpe = BOMBA.depois;
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarChapeu(); // o que foi apertado durante a cena não vira outra jogada
+    largar(); // o que foi apertado durante a cena não vira outra jogada
     superChute(p, arma.dx, arma.dy);
   }
   // gol de bicicleta: levanta a bola, vira de costas, salta e chuta por cima da cabeça. No fim cai deitado e levanta
@@ -1196,7 +1270,7 @@
     bola.z = BICI.z * u + 240 * u * (1 - u); bola.vz = 0; bola.giro += 0.2;
     if (u < 1) return;
     arma.p = null; p.golpe = BICI.depois;
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarChapeu();
+    largar();
     const dx = arma.x + arma.dx - bola.x, dy = arma.y + arma.dy - bola.y;
     superChute(p, dx, dy, true);
     // desce do alto e chega rente ao chão na linha do gol, onde a mira estava
@@ -1248,7 +1322,7 @@
     lente.z = z; lente.x = lente.y = 0;
     if (z < 1.002) return;
     // o meio do que se vê sai do meio da tela e vai para o jogador, sem passar da borda
-    const px = p.x + p.dir * 14 - camera.x, py = p.y - (cima() ? 14 : 38) - (p.bici ? 34 * k : 0);
+    const px = p.x + p.dir * 14 - camera.x, py = p.y - camera.y - (cima() ? 14 : 38) - (p.bici ? 34 * k : 0);
     lente.x = limitar(VISTA / 2 + (px - VISTA / 2) * k - VISTA / z / 2, 0, VISTA - VISTA / z);
     lente.y = limitar(A / 2 + (py - A / 2) * k - A / z / 2, 0, A - A / z);
   }
@@ -1289,7 +1363,7 @@
   const DEFESA = { espera: [9, 15], fica: 7, minha: [7, 12], rival: [10, 40], pulo: 950, alcance: 62, cena: 1.55, preso: 0.8 };
   const GELO = ["#e0f7ff", "#7dd3fc", "#38bdf8", "#2563eb"];
   const entre = ([a, b]) => a + Math.random() * (b - a);
-  const doRival = (g) => g.time !== eu.time;
+  const doRival = (g) => !temGente(g.time);
   function apagarLuva(g) { g.brilho = 0; g.brilhoEspera = entre(g === eu ? DEFESA.minha : doRival(g) ? DEFESA.rival : DEFESA.espera); }
   function atualizarLuva(g, dt) {
     g.salva = Math.max(0, (g.salva || 0) - dt);
@@ -1299,6 +1373,7 @@
   }
   // faíscas que já nascem afastadas, sem o anel: não tapam o goleiro, as luvas nem a perna do chute
   function respingo(x, y, cores = GELO, n = 9) {
+    anotar("r", x, y, coresDoEfeito().indexOf(cores), n);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = 380 + Math.random() * 320, vida = 0.3 + Math.random() * 0.3, cx = Math.cos(a), cy = Math.sin(a);
       faiscas.push({ x: x + cx * 48, y: y + cy * 48, vx: cx * v, vy: cy * v, vida, total: vida, r: 4 + Math.random() * 5, c: cores[i % 4] });
@@ -1570,14 +1645,14 @@
       const d = Math.hypot(p.x + p.dir * 14 - bola.x, p.y - bola.y);
       if (d > 30) continue;
       // o computador só toma a bola do pé de alguém encostando nela
-      if (bola.dono && p !== eu && Math.hypot(p.x + p.dir * 14 - bola.x, (p.y - bola.y) * 1.5) > TOQUE) continue;
-      if (!bola.dono && p.time !== eu.time && d > 22) continue; // nem pega de longe a bola solta
+      if (bola.dono && !humano(p) && Math.hypot(p.x + p.dir * 14 - bola.x, (p.y - bola.y) * 1.5) > TOQUE) continue;
+      if (!bola.dono && !temGente(p.time) && d > 22) continue; // nem pega de longe a bola solta
       if (!bola.dono) {
         bola.dono = p;
       } else if (bola.dono.time !== p.time && !nasMaos(bola.dono) && !bola.protegeT) {
         // roubo: a criança rouba mais fácil que o computador
         const chance = eu.papel === "goleiro" ? (p.time === eu.time ? PRESSAO.perde : PRESSAO.rouba)
-          : p === eu ? 0.7 - APERTO.minha * aperto() : p.time === eu.time ? 0.25 : (linha.length === 2 ? SOZINHO.rouba : MARCA.rouba) + APERTO.rouba * aperto();
+          : humano(p) ? 0.7 - APERTO.minha * aperto() : temGente(p.time) ? 0.25 : (linha.length === 2 ? SOZINHO.rouba : MARCA.rouba) + APERTO.rouba * aperto();
         if (Math.random() < chance * dt * 6) {
           const perdeu = bola.dono;
           perdeu.roubo = 1;
@@ -1587,7 +1662,7 @@
         } else {
           p.roubo = 0.15;
           // errou o bote correndo atrás de quem tem a bola: pode derrubar
-          if (bola.dono.papel !== "goleiro" && p.dir === bola.dono.dir && Math.random() < (p === eu ? FALTA.minha : FALTA.deles)) { marcarFalta(p, bola.dono); return; }
+          if (bola.dono.papel !== "goleiro" && p.dir === bola.dono.dir && Math.random() < (humano(p) ? FALTA.minha : FALTA.deles)) { marcarFalta(p, bola.dono); return; }
         }
       }
     }
@@ -1620,13 +1695,13 @@
       if (Math.abs(p.x - vitima.x) < FALTA.longe * 0.6) p.y = vitima.y < CENTRO.y ? limitar(vitima.y + FALTA.longe, CAMPO.y1, CAMPO.y2) : limitar(vitima.y - FALTA.longe, CAMPO.y1, CAMPO.y2);
       p.dir = -lado;
     }
-    quem.tonto = quem === eu || expulso ? 0 : 0.6;
+    quem.tonto = humano(quem) || expulso ? 0 : 0.6;
     vitima.dir = vitima.time === "azul" ? 1 : -1;
     bola.x = vitima.x + vitima.dir * 24; bola.y = vitima.y + 2;
     bola.dono = vitima; bola.livreDe = null; bola.livreT = 0; bola.recebe = null; bola.reposicao = null;
     bola.protegeT = FALTA.livre;
     // o que foi apertado com o jogo parado não vale
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto(); Controles.pegarChapeu();
+    largar();
     estado.falta = null;
     estado.tela = "jogo";
     Som.tocar("apito");
@@ -1660,7 +1735,7 @@
   function acertar(p, v) {
     const porTras = p.vx * v.dir > 0 && (v.x - p.x) * v.dir > 0;
     p.rasteira = 0; p.chao = RASTEIRA.chao;
-    if (porTras) { marcarFalta(p, v, companheiros(p).length > 0 && Math.random() < RASTEIRA.vermelho); return; }
+    if (porTras) { marcarFalta(p, v, companheiros(p).some((o) => !online || !humano(o)) && Math.random() < RASTEIRA.vermelho); return; }
     v.chao = RASTEIRA.derruba; v.roubo = 1;
     p.cansa = 0.4;
     bola.dono = p; bola.livreDe = null; bola.protegeT = 1;
@@ -1671,9 +1746,11 @@
   function expulsar(p) {
     linha = linha.filter((o) => o !== p); todos = todos.filter((o) => o !== p);
     if (raio.dono === p) { raio.dono = null; raio.espera = 2; }
-    if (p === eu) { euExpulso = euExpulso || p; eu = companheiros(p)[0]; }
+    const h = daSala(p);
+    if (h) { h.p = companheiros(p).find((o) => !humano(o)); if (h.n === online.n) eu = h.p; } // segue com um do computador
+    else if (p === eu) { euExpulso = euExpulso || p; eu = companheiros(p)[0]; }
     saindo.push(p);
-    juiz.cartao = false; juiz.indo = "embora";
+    juiz.cartao = false; juiz.indo = "lado";
     $("partida").classList.toggle("sozinho", eu.papel === "atacante" && !companheiros(eu).length);
   }
 
@@ -1702,10 +1779,18 @@
     if (p.papel) animarMembros(p, dt);
     return d < 8;
   }
+  // fora do cartão e da invasão ele acompanha a bola correndo rente à linha lateral, do lado de fora
+  const LATERAL = { fora: 15, atras: 90, vel: 235 };
+  function acompanhar(dt) {
+    const alvo = limitar(bola.x + (juiz.x < bola.x ? -1 : 1) * LATERAL.atras, CAMPO.x1 + 40, CAMPO.x2 - 40);
+    const longe = Math.abs(alvo - juiz.x), y = CAMPO.y1 - LATERAL.fora, volta = Math.abs(y - juiz.y) > 4;
+    andar(juiz, longe > 24 ? alvo : juiz.x, y, volta ? 260 : Math.min(LATERAL.vel, longe * 2.2), dt);
+    if (Math.abs(juiz.vx) < 15) juiz.dir = bola.x > juiz.x ? 1 : -1;
+  }
   function chamarJuiz(quem, vitima) { // para do lado do faltoso em que não está quem caiu
     let lado = quem.x < vitima.x ? -1 : 1;
     if (quem.x + lado * 95 < CAMPO.x1 || quem.x + lado * 95 > CAMPO.x2) lado = -lado;
-    Object.assign(juiz, { em: true, cartao: false, indo: "cartao", x: quem.x + lado * 200, y: BORDA, dir: -lado, alvo: { x: quem.x + lado * 95, y: Math.max(CAMPO.y1 + 4, quem.y - 4), dir: -lado } });
+    Object.assign(juiz, { em: true, cartao: false, indo: "cartao", x: limitar(juiz.x, quem.x - 320, quem.x + 320), dir: -lado, alvo: { x: quem.x + lado * 95, y: Math.max(CAMPO.y1 + 4, quem.y - 4), dir: -lado } });
   }
   function atualizarJuiz(dt) {
     for (const p of saindo) p.foi = andar(p, p.x, BORDA, 150, dt);
@@ -1716,7 +1801,7 @@
         juiz.dir = juiz.alvo.dir;
         if (!juiz.cartao && estado.falta && estado.falta.pausa - estado.pausa > 1.2) { juiz.cartao = true; estado.falta.quem.chao = 0; Som.tocar("apito"); }
       }
-    } else if (juiz.indo === "embora" && andar(juiz, juiz.x, BORDA, 260, dt)) juiz.em = false;
+    } else if (juiz.indo === "lado") acompanhar(dt);
   }
 
   // de vez em quando a torcida pula para o campo e o Bolinha rouba a bola; o relógio para, o juiz apita, todo mundo volta
@@ -1726,7 +1811,8 @@
   const cao = { em: false, x: 0, y: 0, vx: 0, vy: 0, dir: 1, morde: false, alvo: null };
   function zerarGente() {
     invasao.espera = entre(INVASAO.espera); invasao.gente = [];
-    cao.em = cao.morde = false; juiz.em = juiz.cartao = false; saindo = [];
+    cao.em = cao.morde = false; saindo = [];
+    Object.assign(juiz, { em: true, cartao: false, indo: "lado", x: CENTRO.x + 90, y: CAMPO.y1 - LATERAL.fora, vx: 0, vy: 0, dir: -1 });
   }
   function podeInvadir() {
     return estado.tempo > 10 && !bola.super && !bola.fora && !bola.noGol && !nasMaos(bola.dono) && !Controles.carregando()
@@ -1736,7 +1822,7 @@
   const noCampo = () => CAMPO.y1 + 40 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 70);
   function invadir() {
     estado.tela = "invasao";
-    invasao.t = 0; invasao.apitou = invasao.latiu = false;
+    invasao.t = 0; invasao.apitou = invasao.latiu = false; juiz.cartao = false; juiz.indo = "lado";
     bola.dono = null; bola.recebe = bola.reposicao = null; bola.vx = bola.vy = bola.vz = bola.z = 0;
     mira.ativa = false;
     for (const p of todos) p.mergulho = p.rasteira = p.chao = p.dribla = p.susto = 0;
@@ -1749,7 +1835,7 @@
   function atualizarInvasao(dt) {
     const v = invasao, t = v.t += dt;
     for (const p of todos) mover(p, 0, 0, 0, dt);
-    if (t > INVASAO.juiz && !juiz.em) Object.assign(juiz, { em: true, cartao: false, indo: "", x: limitar(cao.x - 260, CAMPO.x1, CAMPO.x2), y: BORDA });
+    if (t > INVASAO.juiz && juiz.indo) juiz.indo = ""; // entra em campo atrás do Bolinha
     if (t > INVASAO.apito && !v.apitou) { v.apitou = true; Som.tocar("apito"); }
     for (const p of v.gente) {
       if (v.apitou) p.foi = andar(p, p.x, BORDA - 14, 340, dt);
@@ -1766,14 +1852,14 @@
       }
       if (cao.morde) { bola.x = cao.x + cao.dir * 34; bola.y = cao.y + 1; bola.z = 8; bola.giro += cao.vx * dt * 0.02; }
     }
-    if (juiz.em) { if (t < INVASAO.solta) andar(juiz, cao.x - cao.dir * 70, Math.max(CAMPO.y1, cao.y - 4), 300, dt); else andar(juiz, CENTRO.x, CENTRO.y - 70, 520, dt); }
+    if (!juiz.indo) { if (t < INVASAO.solta) andar(juiz, cao.x - cao.dir * 70, Math.max(CAMPO.y1, cao.y - 4), 300, dt); else andar(juiz, CENTRO.x, CENTRO.y - 70, 520, dt); }
     if ((t > INVASAO.solta + 1 && !v.gente.length && !cao.em && Math.hypot(juiz.x - CENTRO.x, juiz.y - CENTRO.y + 70) < 20) || t > INVASAO.teto) recomecar();
   }
   function recomecar() {
     invasao.gente = []; cao.em = cao.morde = false; invasao.espera = entre(INVASAO.depois);
-    juiz.x = CENTRO.x; juiz.y = CENTRO.y - 70; juiz.indo = "embora";
+    juiz.x = CENTRO.x; juiz.y = CENTRO.y - 70; juiz.indo = "lado";
     posicionar(null);
-    Controles.pegarChute(); Controles.pegarPasse(); Controles.pegarDrible(); Controles.pegarAperto(); Controles.pegarChapeu();
+    largar();
     estado.tela = "jogo";
     Som.tocar("apito");
   }
@@ -1801,7 +1887,7 @@
   // goleiro: lê a trajetória, sai um pouco para fechar o ângulo, mergulha e agarra tudo que encosta nele
   function goleiro(g, dt, gx) {
     const lado = g === gAzul ? 1 : -1;          // para onde o goleiro olha
-    const nivel = eu.papel === "goleiro" ? NIVEL.distraido : g.time !== eu.time ? misturar(NIVEL.rival, NIVEL.esperto, aperto()) : misturar(NIVEL.nosso, NIVEL.rival, APERTO.goleiro * aperto()); // o goleiro contra a criança é mais fácil
+    const nivel = eu.papel === "goleiro" ? NIVEL.distraido : !temGente(g.time) ? misturar(NIVEL.rival, NIVEL.esperto, aperto()) : misturar(NIVEL.nosso, NIVEL.rival, APERTO.goleiro * aperto()); // o goleiro contra a criança é mais fácil
     g.dir = lado;
     g.mergulho = Math.max(0, (g.mergulho || 0) - dt);
 
@@ -1987,6 +2073,7 @@
       const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
       let n = Math.min(160, ...rivais.map((v) => dist(v, o))) + limitar(dx * frente, -200, 200) * 0.3;
       if (rivais.some((v) => { const k = ((v.x - p.x) * dx + (v.y - p.y) * dy) / (d * d); return k > 0.1 && k < 0.95 && Math.hypot(p.x + dx * k - v.x, p.y + dy * k - v.y) < TOQUE_DE_BOLA.caminho; })) n -= 150;
+      if (p.lugar) n -= Math.max(0, d - 480); // passe comprido demais não chega
       if (aponta && Math.hypot(aponta.x, aponta.y) > 0.25) n = (dx * aponta.x + dy * aponta.y) / d;
       if (n > nota) { nota = n; melhor = o; }
     }
@@ -2004,8 +2091,8 @@
     const rivais = linha.filter((o) => o.time !== p.time);
     const falta = Math.abs(gx - p.x);              // distância até a linha do gol
     const pressiona = eu.papel === "goleiro" && p.time !== eu.time;
-    const forte = p.time !== eu.time ? aperto() : 0;
-    let ax = 0, ay = 0, vel = (p.time !== eu.time && p !== tharcisio ? 205 : 195) + APERTO.vel * forte;
+    const forte = !temGente(p.time) ? aperto() : 0;
+    let ax = 0, ay = 0, vel = (!temGente(p.time) && p !== tharcisio ? 205 : 195) + APERTO.vel * forte;
 
     if (devolveEspaco(p)) {
       // goleiro adversário com a bola na mão: volta para trás
@@ -2041,15 +2128,15 @@
         // passa quando está marcado; o companheiro da criança devolve logo a bola para ela
         const livre = par && !rivais.some((o) => dist(o, par) < 55);
         const marcado = rivais.some((o) => dist(o, p) < 75);
-        const nosso = p.time === eu.time, demora = p.comBola > (nosso ? TOQUE_DE_BOLA.nosso : TOQUE_DE_BOLA.deles) && (nosso || time.length > 1) && falta > 520; // perto do gol, em vez de tocar, chuta
-        const quer = !par ? false : par === eu ? (marcado || p.comBola > 0.9) : ((marcado || demora) && (par.x - p.x) * frente > (nosso && marcado && falta > 520 ? -160 : -60));
+        const nosso = temGente(p.time), demora = p.comBola > (nosso ? TOQUE_DE_BOLA.nosso : TOQUE_DE_BOLA.deles) && (nosso || time.length > 1) && falta > 520; // perto do gol, em vez de tocar, chuta
+        const quer = !par ? false : humano(par) ? (marcado || p.comBola > 0.9) : ((marcado || demora) && (par.x - p.x) * frente > (nosso && marcado && falta > 520 ? -160 : -60));
         if (livre && quer && dist(p, par) > 90 && dist(p, par) < 620 && Math.random() < 0.7) { passar(p, par); return; }
       }
     } else {
       p.comBola = 0;
       const nossa = bola.dono ? bola.dono.time === p.time : !!bola.reposicao && bola.reposicao.time === p.time;
       const espera = bola.reposicao && bola.reposicao.time !== p.time; // não corta a reposição
-      if (!nasMaos(bola.dono) && !espera && !bola.fora && !(bola.dono && nossa) && time.every((o) => dist(p, bola) <= dist(o, bola))) {
+      if (!nasMaos(bola.dono) && !espera && !bola.fora && !(bola.dono && nossa) && time.every((o) => (p.lugar && humano(o)) || dist(p, bola) <= dist(o, bola))) { // em time grande não se espera pela criança
         // o mais perto do time vai na bola, prevendo um pouco o movimento dela
         ax = bola.x + bola.vx * 0.25 - frente * 18 - p.x;
         ay = bola.y + bola.vy * 0.25 - p.y;
@@ -2067,6 +2154,19 @@
           }
         }
       } else {
+        if (p.lugar) {
+          // de 4 em diante o time anda em bloco com a bola, cada um no seu lugar
+          const larg = CAMPO.x2 - CAMPO.x1, dela = ((bola.x - CENTRO.x) * frente) / larg + 0.5;
+          let d = dela * 0.62 + p.lugar[1] * 0.56 - 0.12 + (espera ? -0.12 : nossa ? 0.06 : -0.06);
+          d = limitar(d, p.posicao === Z ? 0.08 : 0.16, p.posicao === Z ? 0.62 : p.posicao === M ? 0.78 : 0.88);
+          ax = (CENTRO.x + (d - 0.5) * larg * frente - p.x) / 40;
+          ay = (limitar(CENTRO.y + p.lugar[2] * (CAMPO.y2 - CAMPO.y1) * 0.44 + (bola.y - CENTRO.y) * 0.3, CAMPO.y1 + 30, CAMPO.y2 - 24) - p.y) / 40;
+          vel = 190;
+          if (raio.ativo && !espera && dist(p, raio) < SUPER.busca) { ax = raio.x - p.x; ay = raio.y - p.y; }
+          [ax, ay] = desviarDaLava(p, ax, ay);
+          mover(p, ax, ay, vel, dt);
+          return;
+        }
         // o outro abre do lado oposto: na frente se a bola é nossa, atrás se não é
         const x = limitar(bola.x + frente * (espera ? -RECUO - 60 : nossa ? 230 : -210), CAMPO.x1 + 120, CAMPO.x2 - 120);
         // no 3 x 3 os dois sem a bola se dividem: um por cima, mais adiantado, e outro por baixo
@@ -2096,14 +2196,14 @@
 
   // mira do chute: aparece perto do gol, com a bola no pé e de frente para ele.
   // Correndo, acompanha a direção; segurando o chute, cima e baixo movem a mira, inclusive para fora.
-  const mira = { ativa: false, y: MEIO_GOL };
+  let mira = { ativa: false, y: MEIO_GOL };
   const ALCANCE_MIRA = 760;
   function atualizarMira(e, frente, dt) {
     const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
     const antes = mira.ativa;
     mira.ativa = bola.dono === eu && Math.abs(gx - bola.x) < (raio.meu ? SUPER.alcance : ALCANCE_MIRA) && eu.dir === frente && e.x * frente > -0.3;
     if (!mira.ativa) return;
-    if (antes && Controles.carregando()) {
+    if (antes && Cmd.carregando()) {
       mira.y = limitar(mira.y + e.y * 270 * dt, GOL.y1 - 50, GOL.y2 + 50);
       return;
     }
@@ -2149,7 +2249,7 @@
   // correr: segurando o botão ele vai mais rápido e a barra verde desce; soltando, ela sobe. Zerou, só corre de novo depois de recuperar um pouco
   const FOLEGO = { vel: 325, comBola: 290, gasta: 2.6, volta: 5, minimo: 0.3 };
   function correr(e, dt) { // devolve a velocidade da vez
-    const quer = Controles.correndo() && !eu.esgotado && !Controles.carregando() && Math.hypot(e.x, e.y) > 0.3;
+    const quer = Cmd.correndo() && !eu.esgotado && !Cmd.carregando() && Math.hypot(e.x, e.y) > 0.3;
     eu.folego = limitar((eu.folego ?? 1) + (quer ? -dt / FOLEGO.gasta : dt / FOLEGO.volta), 0, 1);
     if (eu.folego <= 0) eu.esgotado = true; else if (eu.folego >= FOLEGO.minimo) eu.esgotado = false;
     return !quer ? 240 : bola.dono === eu ? FOLEGO.comBola : FOLEGO.vel;
@@ -2174,7 +2274,7 @@
     // onde a bola cai: atrás dele se deu certo, no pé dele se errou
     const ate = certo ? d + CHAPEU.depois : d - 14;
     chapeu = {
-      marcador, certo, tempo, t: 0, dx, dy,
+      quem: eu, marcador, certo, tempo, t: 0, dx, dy,
       alto: certo ? CHAPEU.alto : d < CHAPEU.perto ? 30 : 90,
       bx: bola.x, by: bola.y, ex: eu.x, ey: eu.y,
       x: limitar(eu.x + dx * ate, CAMPO.x1 + 30, CAMPO.x2 - 30), y: limitar(eu.y + dy * ate, CAMPO.y1 + 8, CAMPO.y2 - 6),
@@ -2188,7 +2288,7 @@
   }
   // roda depois da física da bola: enquanto dura o chapéu, a posição dela é a do arco
   function atualizarChapeu(dt) {
-    const c = chapeu;
+    const c = chapeu, eu = c.quem;
     // o goleiro pegou, a lava queimou ou a bola saiu: o lance acabou
     if (bola.dono || bola.fora || bola.noGol || eu.susto > 0) { chapeu = null; return; }
     c.t += dt;
@@ -2215,12 +2315,12 @@
 
   const podeRasteira = () => bola.dono !== eu && bola.dono?.time !== eu.time && !devolveEspaco(eu);
   function jogador(dt) {
-    const e = Controles.eixo();
-    const drible = Controles.pegarDrible(), toque = Controles.pegarChapeu();
-    if (chapeu) { Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; } // no meio do chapéu
+    const e = Cmd.eixo();
+    const drible = Cmd.pegarDrible(), toque = Cmd.pegarChapeu();
+    if (chapeu && chapeu.quem === eu) { Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; } // no meio do chapéu
     eu.cansa = Math.max(0, (eu.cansa || 0) - dt);
-    if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
-    if (noChao(eu, dt)) { Controles.pegarChute(); Controles.pegarPasse(); mira.ativa = false; return; }
+    if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
+    if (noChao(eu, dt)) { Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
     if (toque && bola.dono === eu && !(eu.dribla > 0) && !devolveEspaco(eu) && tentarChapeu(e)) { mira.ativa = false; return; }
     if (drible && !eu.cansa) {
       if (bola.dono === eu) driblar(e);
@@ -2239,14 +2339,15 @@
     const frente = eu.time === "azul" ? 1 : -1;
     if (devolveEspaco(eu)) { // na bola do goleiro não se mexe: volta para trás
       mover(eu, -frente, e.y * 0.6, 240, dt);
-      Controles.pegarChute(); Controles.pegarPasse();
+      Cmd.pegarChute(); Cmd.pegarPasse();
       mira.ativa = false;
       return;
     }
     // mirando, cima e baixo vão para a mira e o boneco quase não sai do lugar
-    mover(eu, e.x, mira.ativa && Controles.carregando() ? e.y * 0.2 : e.y, correr(e, dt), dt);
-    const forca = Controles.pegarChute(), passe = Controles.pegarPasse();
-    if (forca === null) atualizarMira(e, frente, dt); // no chute vale a mira que estava na tela
+    mover(eu, e.x, mira.ativa && Cmd.carregando() ? e.y * 0.2 : e.y, correr(e, dt), dt);
+    const forca = Cmd.pegarChute(), passe = Cmd.pegarPasse();
+    if (Cmd.remoto) Object.assign(mira, Cmd.mira(eu)); // a mira vale como estava na tela do amigo
+    else if (forca === null) atualizarMira(e, frente, dt); // no chute vale a mira que estava na tela
     if (forca !== null || passe) {
       const perto = !bola.fora && (bola.dono === eu || (!(bola.dono && bola.dono.papel === "goleiro") && dist(eu, bola) < 44 && bola.z < 30));
       if (perto && passe && companheiros(eu).length) {
@@ -2276,8 +2377,17 @@
     estado.ultimoGol = time;
     $("gols-azul").textContent = estado.gols.azul;
     $("gols-vermelho").textContent = estado.gols.vermelho;
+    festejar(time, bola.bike);
+  }
+  function festejar(time, bike) {
+    anotar("g", time, bike ? 1 : 0);
+    if (online) online.calado = true; // os sons e as faíscas da festa já vão no gol
+    soltarFesta(time, bike);
+    if (online) online.calado = false;
+  }
+  function soltarFesta(time, bike) {
     Som.tocar("gol");
-    if (bola.bike) { explodirBicicletas(time); return; }
+    if (bike) { explodirBicicletas(time); return; }
     const gx = time === "azul" ? CAMPO.x2 : CAMPO.x1;
     const cores = ["#f5c518", "#ffffff", "#2563eb", "#dc2626", "#3dae4a"];
     for (let i = 0; i < 90; i++) {
@@ -2326,7 +2436,9 @@
   function quadro(ts) {
     const dt = Math.min(0.033, (ts - ultimo) / 1000 || 0);
     ultimo = ts;
-    if (!pausadoRetrato()) atualizar(ritmo(dt));
+    if (visitante()) acompanharPartida(ritmo(dt));
+    else if (!pausadoRetrato()) atualizar(ritmo(dt));
+    if (online) mandarRetrato(ts);
     desenhar();
     if (estilo.n && !leve) { lento += (dt - lento) * 0.02; if (lento > 0.026) { leve = true; redimensionar(); } }
     requestAnimationFrame(quadro);
@@ -2341,7 +2453,7 @@
     confete = confete.filter((c) => c.vida > 0);
     atualizarLuzia(dt);
     atualizarCamera(dt);
-    atualizarFlash(dt);
+    if (!online) atualizarFlash(dt);
     atualizarSuper(dt);
     atualizarLuva(gAzul, dt); atualizarLuva(gVermelho, dt);
     atualizarJuiz(dt);
@@ -2349,9 +2461,10 @@
     if (estado.tela === "jogo" && arma.p) { atualizarArma(dt); return; }
     if (estado.tela === "jogo") {
       estado.tempo -= dt;
-      if ((invasao.espera -= dt) <= 0 && podeInvadir()) { invadir(); return; }
+      if (!online && (invasao.espera -= dt) <= 0 && podeInvadir()) { invadir(); return; }
       if (eu.papel === "atacante") jogador(dt);
-      for (const p of linha) if (p !== eu) { ia(p, dt); separar(p, dt); }
+      if (online) for (const h of online.gente) if (h.cmd && h.p && estado.tela === "jogo") vezDe(h, dt);
+      for (const p of linha) if (!humano(p)) { ia(p, dt); separar(p, dt); }
       goleiro(gAzul, dt, CAMPO.x1 + 44);
       goleiro(gVermelho, dt, CAMPO.x2 - 44);
       if (estado.tela === "jogo") disputa(dt); // uma rasteira pode ter parado o jogo
@@ -2382,7 +2495,7 @@
       atualizarInvasao(dt);
     } else if (estado.tela === "inicio" || estado.tela === "fim") {
       if (festaDaTaca() && confete.length < 160) {
-        confete.push({ x: camera.x + Math.random() * VISTA, y: -20, vx: (Math.random() - 0.5) * 160, vy: Math.random() * 60, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
+        confete.push({ x: camera.x + Math.random() * VISTA, y: camera.y - 20, vx: (Math.random() - 0.5) * 160, vy: Math.random() * 60, r: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
           c: ["#f5c518", "#ffffff", "#2563eb", "#dc2626", "#3dae4a"][Math.floor(Math.random() * 5)], vida: 1.6 });
       }
       // os goleiros se mexem devagar no fundo
@@ -2655,7 +2768,7 @@
     if (!flash.ativo || luz <= 0) return;
     const a = FLASH.forca * Math.min(1, luz / 0.1) * Math.min(1, (FLASH.dura - luz) / (FLASH.dura * 0.7));
     if (a <= 0) return;
-    const x = flash.x + flash.lado * 130, y = 400, r = 420;
+    const x = flash.x + flash.lado * 130, y = MEIO_GOL - 32, r = 420;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, `rgba(255,255,245,${a})`); g.addColorStop(0.45, `rgba(255,255,245,${a * 0.75})`); g.addColorStop(1, "rgba(255,255,245,0)");
     ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -2803,13 +2916,9 @@
     const pele = p.pele !== undefined ? PELES[p.pele] : convidado && vagaDe(convidado) === p ? PELES[convidado.pele] : "#f1c27d";
     if (p.cores) return { cores: p.cores, desenho: "lisa", calcao: p.calcao, pele };
     if (p.papel === "goleiro") return { cores: [p.time === "azul" ? "#f5c518" : "#1f2937"], desenho: "lisa", calcao: "#1a1a1a", pele };
-    if (modoTime) { const u = p.time === eu.time ? meuTime : rivalDeCima(); return { cores: u.cores, desenho: u.desenho, calcao: u.calcao, pele }; }
+    const u = roupas[p.time];
+    if (u) return { cores: u.cores, desenho: u.desenho, calcao: u.calcao, pele };
     return { cores: [p.time === "azul" ? "#2563eb" : "#dc2626"], desenho: "lisa", calcao: p.time === "azul" ? "#1e3a8a" : "#7f1d1d", pele };
-  }
-  function rivalDeCima() { // a conta das camisas parecidas só se refaz quando os times mudam
-    const agora = meuTime.sigla + rival.sigla;
-    if (rivalDeCima.de !== agora) { rivalDeCima.de = agora; rivalDeCima.u = uniformeDoRival(); }
-    return rivalDeCima.u;
   }
   function desenharDeCima(p) {
     const { cores, desenho, calcao, pele } = coresDe(p), gol = p.papel === "goleiro", m = p.m;
@@ -2866,8 +2975,9 @@
   function desenharDefesaDeCima(p, c, camisa, pele) {
     const comBola = bola.dono === p, e = p.salva > 0 && comBola ? DEFESA.cena - p.salva : -1, d = p.dir;
     const f = limitar(Math.sin(limitar(c.giro, 0, 1.55)), 0, 1), x = p.x + d * c.x, y = p.y - 42;
-    const lado = maosDe(p, c), mao = { x: comBola ? lado.x : x + d * MAOS.braco * f, y: y + (comBola ? (lado.y - y) * f : 0) };
-    const alto = comBola ? (1 - f) * c.b : 0, gira = f > 0.3 ? Math.atan2(mao.y - y, Math.abs(mao.x - x) + 1) * f : 0;
+    const alto = comBola ? (1 - f) * c.b : 0; // erguida, a bola fica à frente do peito: em cima da cabeça ela tapava o corpo inteiro
+    const lado = maosDe(p, c), mao = { x: comBola ? lado.x + d * 31 * alto : x + d * MAOS.braco * f, y: y + (comBola ? (lado.y - y) * f : 0) };
+    const gira = f > 0.3 ? Math.atan2(mao.y - y, Math.abs(mao.x - x) + 1) * f : 0;
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x + 5, y + 6 + Math.max(0, c.alto) * 0.4, 20 + f * 26, 26, 0, 0, Math.PI * 2); ctx.fill();
     if (p === eu) { ctx.strokeStyle = piso.marca || "rgba(255,247,232,0.85)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, y, 52, 0, Math.PI * 2); ctx.stroke(); }
     if (comBola && e >= 0) efeitosAtras(mao, e); else if (!comBola) haloNasLuvas(mao.x, mao.y, c.b);
@@ -2885,7 +2995,7 @@
     };
     cabeca();
     ctx.restore();
-    if (comBola) { if (e >= 0 && p.queima) fogoNaBola(mao, e); desenharBolaEm(mao.x, mao.y, 1.05 + 0.4 * alto); }
+    if (comBola) { if (e >= 0 && p.queima) fogoNaBola(mao, e); desenharBolaEm(mao.x, mao.y, 1.05 + 0.25 * alto); }
     ctx.save(); ctx.translate(x, y); ctx.scale(d, 1);
     const mx = (mao.x - x) * d, my = mao.y - y, r = 13 + 6 * alto;
     for (const l of [-1, 1]) {
@@ -3015,7 +3125,7 @@
     if (!c || c.foco <= 0.01 || estado.tela === "inicio") return;
     const x = p.x, y = p.y - 40;
     ctx.save();
-    ctx.globalAlpha = c.foco * 0.58; ctx.fillStyle = "#0b1030"; ctx.fillRect(camera.x - 40, -40, VISTA + 80, A + 80);
+    ctx.globalAlpha = c.foco * 0.58; ctx.fillStyle = "#0b1030"; ctx.fillRect(camera.x - 40, camera.y - 40, VISTA + 80, A + 80);
     if (!CALMO) {
       ctx.globalAlpha = c.foco * 0.5; ctx.fillStyle = "#ffe9b0"; ctx.translate(x, y);
       for (let i = 0; i < 22; i++) {
@@ -3241,7 +3351,7 @@
 
   // passa o quadro pronto pelo filtro e escreve os nomes por cima
   function aplicarEstilo() {
-    const k = saida.un * lente.z, x = -(camera.x + lente.x) * k, y = -lente.y * k;
+    const k = saida.un * lente.z, x = -(camera.x + lente.x) * k, y = -(camera.y + lente.y) * k;
     const foi = !!estilo.n && Estilos.aplicar(estilo, canvas, saida.w, saida.h, k, saida.cel * lente.z, x, y);
     if (Estilos.canvas.hidden === foi) Estilos.canvas.hidden = nomesCtx.canvas.hidden = !foi;
     if (!foi) { rotulos.length = 0; if (estilo.n && Estilos.quebrado) { estilo = Estilos.lista[0]; redimensionar(); } return; }
@@ -3265,10 +3375,10 @@
     if (show.treme > 0) { const f = show.treme * show.treme * 11; ctx.scale(1.03, 1.03); ctx.translate(-VISTA * 0.015 + Math.sin(estado.t * 71) * f, -A * 0.015 + Math.cos(estado.t * 57) * f); }
     ajustarLente();
     ctx.scale(lente.z, lente.z); ctx.translate(-lente.x, -lente.y);
-    ctx.translate(-camera.x, 0);
+    ctx.translate(-camera.x, -camera.y);
     const chao = chaoDaVez(cima());
     ctx.drawImage(chao, 0, 0);
-    if (folga) { ctx.save(); ctx.translate(2 * L, 0); ctx.scale(-1, 1); ctx.drawImage(chao, L - folga, 0, folga, A, L - folga, 0, folga, A); ctx.restore(); } // a folga repete o fim do cenário, espelhado
+    if (folga) { ctx.save(); ctx.translate(2 * L, 0); ctx.scale(-1, 1); ctx.drawImage(chao, L - folga, 0, folga, ALT, L - folga, 0, folga, ALT); ctx.restore(); } // a folga repete o fim do cenário, espelhado
 
     desenharPerigos();
 
@@ -3278,7 +3388,7 @@
     ctx.save(); ctx.translate(camera.x, 0); desenharLuzia(); ctx.restore();
 
     const gente = estado.tela === "inicio" ? todos : [...todos, ...saindo, ...invasao.gente, ...(juiz.em ? [juiz] : [])];
-    const coisas = gente.map((p) => ({ y: p.y, f: () => desenharPessoa(p) }));
+    const coisas = gente.filter((p) => !grande || (Math.abs(p.x - camera.x - VISTA / 2) < VISTA / 2 + 160 && p.y > camera.y - 60 && p.y < camera.y + A + 160)).map((p) => ({ y: p.y, f: () => desenharPessoa(p) }));
     if (cao.em) coisas.push({ y: cao.y, f: desenharCaoCorrendo });
     if (estado.tela !== "inicio") for (const g of [gAzul, gVermelho]) if (g.brilho > 0 && !(g.cena && g.cena.b > 0.2)) coisas.push({ y: -0.5, f: () => desenharLuva(g) });
     // o gol fica embaixo dos jogadores; a bola que entrou fica embaixo da rede
@@ -3296,7 +3406,7 @@
 
     if (estado.tela === "jogo" && mira.ativa && bola.dono === eu) desenharMira();
 
-    ctx.save(); ctx.translate(camera.x, 0); desenharFrases(); ctx.restore();
+    ctx.save(); ctx.translate(camera.x, camera.y); desenharFrases(); ctx.restore();
 
     for (const c of confete) {
       if (c.bici) { desenharBicicleta(c.x, c.y, c.bici, c.c, c.r); continue; }
@@ -3309,7 +3419,7 @@
     // fôlego: barra verde embaixo do jogador, só enquanto não está cheia
     const forcando = Controles.carregando() && bola.dono === eu;
     if (estado.tela === "jogo" && eu.papel === "atacante" && !arma.p && eu.folego < 1) {
-      const w = 64, h = 10, x = eu.x - w / 2, y = Math.min(eu.y + 12, A - h - 4) - (forcando ? PES + 40 : 0); // com a barra da força na tela, vai para cima da cabeça
+      const w = 64, h = 10, x = eu.x - w / 2, y = Math.min(eu.y + 12, ALT - h - 4) - (forcando ? PES + 40 : 0); // com a barra da força na tela, vai para cima da cabeça
       ctx.lineWidth = 3; ctx.strokeStyle = TINTA; ctx.fillStyle = "#fff7e8";
       ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
       ctx.save(); ctx.clip(); ctx.fillStyle = eu.esgotado ? "#dc2626" : "#3dae4a"; ctx.fillRect(x, y, w * eu.folego, h); ctx.restore();
@@ -3318,7 +3428,7 @@
 
     // força do chute: barra embaixo do jogador, enche enquanto o botão está apertado
     if (estado.tela === "jogo" && Controles.carregando() && bola.dono === eu && (eu.papel === "atacante" || eu.armou)) {
-      const c = Controles.carga(), w = 76, h = 13, x = eu.x - w / 2, y = Math.min(eu.y + 12, A - h - 4);
+      const c = Controles.carga(), w = 76, h = 13, x = eu.x - w / 2, y = Math.min(eu.y + 12, ALT - h - 4);
       ctx.lineWidth = 3; ctx.strokeStyle = TINTA; ctx.fillStyle = "#fff7e8";
       ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
       ctx.save(); ctx.clip();
@@ -3345,13 +3455,21 @@
   const modos = [["atacante", "Atacante", azul], ["goleiro", "Goleiro", gAzul]].map(([papel, texto, p]) =>
     Object.assign(carta(p, texto, "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = false; escolherModo(papel); irPara(papel === "atacante" ? "tamanho" : "personagem"); }), { papel }));
   modos.push(Object.assign(carta(vermelho, "Time", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = true; naCopa = false; escolherTamanho(2); escolher(eu, convidado); irPara("time"); }), { papel: "time", grupo: [[azul, 58, 204, 1, 1.75], [vermelho, 142, 204, -1, 1.75]] }));
-  modos.push(Object.assign(carta(azul, "Competição", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = true; escolherTamanho(2); escolher(eu, convidado); irPara("copas"); }), { papel: "copa", grupo: [[azul, 48, 204, 1, 1.75]], taca: [142, 206, 0.98, COPAS[0]] }));
-  // cada boneco do desenho da carta: quem, posição no canvas de 200×220, lado e tamanho
-  const tamanhos = [
-    [1, "1 x 1", [[azul, 52, 196, 1, 1.75], [vermelho, 148, 196, -1, 1.75]]],
-    [2, "2 x 2", [[joao, 34, 158, 1, 1.4], [tharcisio, 166, 158, -1, 1.4], [azul, 66, 204, 1, 1.4], [vermelho, 134, 204, -1, 1.4]]],
-    [3, "3 x 3", [[reforcos[0], 26, 124, 1, 1.15], [reforcos[1], 174, 124, -1, 1.15], [joao, 42, 164, 1, 1.15], [tharcisio, 158, 164, -1, 1.15], [azul, 68, 204, 1, 1.15], [vermelho, 132, 204, -1, 1.15]]],
-  ].map(([n, texto, grupo]) => Object.assign(carta(grupo[0][0], texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }));
+  modos.push(Object.assign(carta(azul, "Competição", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = true; escolherTamanho(2); escolher(eu, convidado); irPara("copas"); }), { papel: "copa", grupo: [[azul, 50, 204, 1, 1.6]], taca: [140, 206, 0.92, COPAS[0]] }));
+  if (window.Sala && Sala.pode()) modos.push(Object.assign(carta(joao, "Amigos", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = false; escolherModo("atacante"); irPara("amigos"); }), { papel: "amigos", grupo: [[joao, 40, 168, 1, 1.35], [tharcisio, 160, 168, -1, 1.35], [azul, 78, 206, 1, 1.35], [vermelho, 122, 206, -1, 1.35]] }));
+  // os dois times em fileiras, do fundo para a frente, num canvas de 300×200; os quatro da turma ficam na frente
+  // tamanho do boneco, quantos por fileira, x do primeiro, recuo para o lado e para cima a cada fileira
+  const FILEIRAS = { 1: [1.7, 1, 98, 0, 0], 2: [1.4, 1, 112, 42, 40], 3: [1.15, 1, 118, 34, 32], 4: [1, 1, 122, 28, 26], 5: [0.95, 1, 126, 25, 22], 10: [0.7, 2, 130, 12, 27] };
+  function multidao(n) {
+    const [k, porFila, x0, lado, cima] = FILEIRAS[n], r = [], nos = [azul, joao, ...reforcos.filter((p) => p.time === "azul")], eles = [vermelho, tharcisio, ...reforcos.filter((p) => p.time === "vermelho")];
+    for (let i = n - 1; i >= 0; i--) {
+      const fila = Math.floor(i / porFila), x = x0 - fila * lado - (i % porFila) * 38, y = 188 - fila * cima;
+      r.push([nos[i], x, y, 1, k], [eles[i], 300 - x, y, -1, k]);
+    }
+    return r;
+  }
+  const tamanhos = [1, 2, 3, 4, 5, 10].map((n) => [n, `${n} x ${n}`, multidao(n)]
+  ).map(([n, texto, grupo]) => { const k = Object.assign(carta(null, texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }); k.c.width = 300; k.c.height = 200; return k; });
   const cartas = elenco.map((p) => carta(p, p.nome, p.time, $("escolha"), () => { escolher(p); escolhido(); }));
   // tela inicial: o campo da partida e o tema de Natal
   const cartasCampo = CAMPOS.map((c) => { const k = Object.assign(carta(null, c.nome, "modo", $("campos"), () => { Som.tocar("toque"); escolherCampo(c); irPara("titulo"); }), { campo: c }); k.c.width = 300; k.c.height = 220; return k; });
@@ -3409,7 +3527,7 @@
   });
   $("trocar-campo").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); irPara("campos"); });
   $("trocar-estilo").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); irPara("estilos"); });
-  function escolhido() { if (!naCopa) { comecar(); return; } Som.tocar("toque"); novaCopa(); irPara("copa"); }
+  function escolhido() { if (online) { Som.tocar("toque"); contarMeuVisual(); irPara("sala"); return; } if (!naCopa) { comecar(); return; } Som.tocar("toque"); novaCopa(); irPara("copa"); }
   // os aprovados vêm do site; aberto direto do disco, ou sem resposta, o jogo segue só com a turma
   function receberTorcida(lista) {
     const ate = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -3571,9 +3689,12 @@
     $("modos").hidden = passo !== "modo";
     $("tamanhos").hidden = passo !== "tamanho";
     $("escolha").hidden = passo !== "personagem";
+    $("boneco").hidden = passo !== "boneco";
+    $("amigos").hidden = passo !== "amigos";
+    $("sala").hidden = passo !== "sala";
     const escolhendoTime = passo === "time" || passo === "rival";
     $("times").hidden = $("confronto").hidden = !escolhendoTime;
-    $("titulo").hidden = escolhendoTime || passo === "copas" || passo === "copa" || passo === "final";
+    $("titulo").hidden = escolhendoTime || ["copas", "copa", "final", "tamanho", "boneco", "sala"].includes(passo);
     $("final").hidden = passo !== "final";
     $("copas").hidden = $("gols-total").hidden = passo !== "copas";
     $("gols-total").lastElementChild.textContent = gols; $("gols-total").setAttribute("aria-label", `Gols: ${gols}`);
@@ -3581,10 +3702,11 @@
     if (escolhendoTime) { if (!disponiveis().includes(meuTime)) marcarTime(disponiveis()[0]); atualizarTimes(); }
     if (passo === "copas") { marcarCopa(emAndamento() ? copaAtual() : copaEscolhida); desenharCopas(); }
     uniformeCarta = modoTime && passo === "personagem" ? pintarUniforme(meuTime) : null;
-    if (passo === "personagem") desenharCartas(cartas);
+    if (passo === "personagem") { desenharCartas(cartas); desenharPersonalizar(); $("escolha").scrollLeft = 0; }
     $("voltar").hidden = passo === "titulo";
     estado.tela = "inicio";
     if (passo === "copa") atualizarCopa();
+    if (passo === "sala") mostrarSala();
     $("inicio").classList.toggle("festa", festaDaTaca());
     if (festaDaTaca()) Som.tocar("gol");
     mostrar("inicio");
@@ -3592,13 +3714,111 @@
   const anterior = () => {
     if (["modo", "campos", "estilos"].includes(passoMenu)) return "titulo";
     if (passoMenu === "rival") return "time";
+    if (passoMenu === "boneco") return "personagem";
     if (passoMenu === "final") return depoisDoFinal;
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
     if (passoMenu === "time") return naCopa ? "copas" : "modo";
+    if (passoMenu === "sala") return "amigos";
+    if (passoMenu === "personagem" && online) return "sala";
     if (passoMenu === "personagem") return naCopa ? "time" : modoTime ? "rival" : eu.papel === "atacante" ? "tamanho" : "modo";
     return "modo";
   };
-  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); irPara(anterior()); } };
+  // ---------- Personalizar: o boneco da criança, guardado só neste aparelho ----------
+  const MEMORIA_BONECO = "futebol-boneco";
+  const TIPOS = ["curto", "espetado", "topete", "franja", "cacheado"], DESENHOS = ["lisa", "listras", "aros", "faixa"];
+  const PALETA = ["#ffffff", "#262626", "#9ca3af", "#dc2626", "#f97316", "#f5c518", "#16a34a", "#38bdf8", "#2563eb", "#1e3a8a", "#7c3aed", "#ec4899"];
+  const limparNome = (v, ate = 12) => String(v).replace(/[^\p{L}\p{N} .-]/gu, "").replace(/\s+/g, " ").slice(0, ate);
+  const NOVO = { nome: "", numero: 10, pele: 1, cor: 0, cabelo: "espetado", uniforme: { desenho: "lisa", cores: ["#2563eb", "#ffffff"], calcao: "#ffffff", meia: "#2563eb" } };
+  // o que vem da memória do aparelho é conferido campo a campo: valor estranho volta ao de fábrica
+  function bonecoSeguro(b, papel) {
+    b = b && typeof b === "object" ? b : {};
+    const u = b.uniforme && typeof b.uniforme === "object" ? b.uniforme : {}, n = NOVO.uniforme;
+    const da = (lista, v, f) => lista.includes(v) ? v : f, ate = (v, m, f) => Number.isInteger(v) && v >= 0 && v < m ? v : f;
+    const c = Array.isArray(u.cores) ? u.cores : [];
+    const r = { id: "meu-" + papel, posicao: papel, versao: 0, nome: limparNome(typeof b.nome === "string" ? b.nome : "").trim(), numero: ate(b.numero, 100, NOVO.numero),
+      pele: ate(b.pele, PELES.length, NOVO.pele), cor: ate(b.cor, CABELOS.length, NOVO.cor), cabelo: da(TIPOS, b.cabelo, NOVO.cabelo) };
+    if (papel === "atacante") r.uniforme = { desenho: da(DESENHOS, u.desenho, n.desenho), cores: [da(PALETA, c[0], n.cores[0]), da(PALETA, c[1], n.cores[1])], calcao: da(PALETA, u.calcao, n.calcao), meia: da(PALETA, u.meia, n.meia) };
+    return r;
+  }
+  const meusBonecos = {};
+  function criarBoneco(papel, dados) {
+    const j = bonecoSeguro(dados, papel);
+    const k = Object.assign(carta(vagaDe(j), j.nome || String(j.numero), "azul meu", $("escolha"), () => { escolher(k.p, j); escolhido(); }), { convidado: j });
+    cartas.push(k);
+    return meusBonecos[papel] = { j, k };
+  }
+  function guardarBoneco() {
+    try { localStorage.setItem(MEMORIA_BONECO, JSON.stringify(Object.fromEntries(Object.entries(meusBonecos).map(([papel, { j }]) => [papel, j])))); } catch (e) { /* vale só até fechar */ }
+  }
+  try {
+    const m = JSON.parse(localStorage.getItem(MEMORIA_BONECO)) || {};
+    for (const papel of ["atacante", "goleiro"]) if (m[papel]) criarBoneco(papel, m[papel]);
+  } catch (e) { /* sem memória, ainda não há boneco */ }
+  let editando = null, parte = "camisa"; // que peça da roupa recebe a cor tocada
+  const PARTES = { camisa: "Camisa", detalhe: "Detalhe", calcao: "Calção", meia: "Meia" };
+  const corDaParte = (u) => parte === "camisa" ? u.cores[0] : parte === "detalhe" ? u.cores[1] : u[parte];
+  function mudarBoneco(muda) {
+    muda(editando.j);
+    editando.j.versao++;
+    editando.k.b.lastElementChild.textContent = editando.j.nome || String(editando.j.numero);
+    guardarBoneco(); mostrarBoneco();
+  }
+  function opcao(onde, rotulo, valor, tocar, conteudo) {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("aria-label", rotulo); b.valor = valor;
+    if (conteudo) b.append(conteudo);
+    b.addEventListener("click", () => { Som.tocar("toque"); tocar(); });
+    $(onde).append(b);
+    return b;
+  }
+  const quadrinho = () => { const c = document.createElement("canvas"); c.width = c.height = 88; return c; };
+  const mancha = (cor) => { const i = document.createElement("i"); i.style.background = cor; return i; };
+  TIPOS.forEach((v, i) => opcao("boneco-cabelo", `Cabelo ${i + 1}`, v, () => mudarBoneco((j) => { j.cabelo = v; }), quadrinho()));
+  CABELOS.forEach((c, i) => opcao("boneco-cor", `Cor do cabelo ${i + 1}`, i, () => mudarBoneco((j) => { j.cor = i; }), mancha(c)));
+  PELES.forEach((c, i) => opcao("boneco-pele", `Pele ${i + 1}`, i, () => mudarBoneco((j) => { j.pele = i; }), mancha(c)));
+  DESENHOS.forEach((v, i) => opcao("boneco-camisa", `Camisa ${i + 1}`, v, () => mudarBoneco((j) => { j.uniforme.desenho = v; if (v === "lisa" && parte === "detalhe") parte = "camisa"; }), quadrinho()));
+  Object.entries(PARTES).forEach(([v, texto]) => opcao("boneco-parte", texto, v, () => { parte = v; mostrarBoneco(); }, texto));
+  PALETA.forEach((c, i) => opcao("boneco-paleta", `Cor ${i + 1}`, c, () => mudarBoneco(({ uniforme: u }) => { if (parte === "camisa") u.cores[0] = c; else if (parte === "detalhe") u.cores[1] = c; else u[parte] = c; }), mancha(c)));
+  function mostrarBoneco() {
+    const { j, k } = editando, u = j.uniforme, limpo = (c) => { const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); return x; };
+    const marcar = (onde, v) => { for (const b of $(onde).children) { const sim = b.valor === v; b.classList.toggle("escolhida", sim); b.setAttribute("aria-pressed", String(sim)); } };
+    marcar("boneco-cabelo", j.cabelo); marcar("boneco-cor", j.cor); marcar("boneco-pele", j.pele);
+    desenharBonecos(limpo($("boneco-previa")), [[k.p, 130, 282, 1, 2.75, j]]);
+    const festivo = natal; natal = false; // o gorro taparia justo o cabelo que se escolhe
+    for (const b of $("boneco-cabelo").children) desenharBonecos(limpo(b.firstChild), [[k.p, 42, k.p.papel === "goleiro" ? 176 : 164, 1, 1.75, { ...j, cabelo: b.valor }]]);
+    natal = festivo;
+    $("boneco-roupa").hidden = !u;
+    if (!u) return;
+    marcar("boneco-camisa", u.desenho); marcar("boneco-parte", parte); marcar("boneco-paleta", corDaParte(u));
+    [...$("boneco-parte").children].find((b) => b.valor === "detalhe").disabled = u.desenho === "lisa";
+    for (const b of $("boneco-camisa").children) limpo(b.firstChild).drawImage(pintarUniforme({ ...u, desenho: b.valor }), 82, 92, 92, 92, 0, 0, 88, 88);
+  }
+  function abrirBoneco() {
+    editando = meusBonecos[eu.papel] || criarBoneco(eu.papel, NOVO);
+    escolher(editando.k.p, editando.j);
+    guardarBoneco();
+    $("boneco-nome").value = editando.j.nome; $("boneco-numero").value = editando.j.numero;
+    irPara("boneco");
+    mostrarBoneco();
+  }
+  $("boneco-nome").addEventListener("input", (e) => { const v = limparNome(e.target.value); if (v !== e.target.value) e.target.value = v; mudarBoneco((j) => { j.nome = v.trim(); }); });
+  $("boneco-numero").addEventListener("input", (e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 2); if (v !== e.target.value) e.target.value = v; if (v) mudarBoneco((j) => { j.numero = Number(v); }); });
+  for (const id of ["boneco-nome", "boneco-numero"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+  $("boneco-jogar").addEventListener("click", () => { escolher(editando.k.p, editando.j); escolhido(); });
+  const cartaPersonalizar = carta(null, "Personalizar", "azul", $("escolha"), () => { Som.ligar(); Som.tocar("toque"); abrirBoneco(); });
+  cartaPersonalizar.b.id = "personalizar";
+  function desenharPersonalizar() { // o boneco em cinza com um lápis: ainda por fazer
+    const { c } = cartaPersonalizar, x = c.getContext("2d");
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 200, 220);
+    x.save(); x.filter = "grayscale(1)"; x.globalAlpha = 0.55; const base = quadroDoBoneco(); x.drawImage(base, 0, 0); x.restore();
+    x.save(); x.translate(134, 130); x.rotate(Math.PI / 4); x.lineJoin = "round"; x.lineWidth = 7; x.strokeStyle = TINTA;
+    for (const [d, cor] of [[[-13, -66, 26, 16], "#ec4899"], [[-13, -50, 26, 74], "#f5c518"]]) { x.beginPath(); x.rect(...d); x.stroke(); x.fillStyle = cor; x.fill(); }
+    x.beginPath(); x.moveTo(-13, 24); x.lineTo(0, 52); x.lineTo(13, 24); x.closePath(); x.stroke(); x.fillStyle = "#fff7e8"; x.fill(); x.fillStyle = TINTA; x.beginPath(); x.moveTo(-5, 41); x.lineTo(0, 52); x.lineTo(5, 41); x.fill();
+    x.restore();
+  }
+  function quadroDoBoneco() { const c = document.createElement("canvas"); c.width = 200; c.height = 220; desenharBonecos(c.getContext("2d"), [[eu.papel === "goleiro" ? gAzul : azul, 84, 204, 1, natal ? 1.8 : 2.1, null]]); return c; }
+
+  const voltar = () => { if (passoMenu !== "titulo") { Som.tocar("toque"); const passo = anterior(); if (passoMenu === "sala") fecharSala(); irPara(passo); } };
   function escolher(p, j = null) {
     eu = p; convidado = j; euExpulso = null;
     mira.ativa = false;
@@ -3628,14 +3848,452 @@
     const campo = ctx, tela = estado.tela;
     estado.tela = "inicio"; // sem nome nem marca embaixo do boneco
     ctx = onde;
-    for (const [p, x, y, dir, k, j] of grupo) {
+    for (const [p, x, y, dir, k, j, visual] of grupo) {
         const guarda = { dir: p.dir, m: p.m, vx: p.vx, vy: p.vy, nome: p.nome, apelido: p.apelido, cabelo: p.cabelo, figura: p.figura, rig: p.rig };
-        Object.assign(p, originais.get(p), j && aparencia(j), j && { figura: pintarConvidado(j, (p.papel === "atacante" && uniformeCarta) || img[p.sprite]) }, { dir, m: null, vx: 0, vy: 0 });
+        Object.assign(p, originais.get(p), j && aparencia(j), j && { figura: pintarConvidado(j, (p.papel === "atacante" && (uniformeCarta || (j.uniforme && pintarUniforme(j.uniforme)))) || img[p.sprite]) }, visual, { dir, m: null, vx: 0, vy: 0 });
         ctx.setTransform(k, 0, 0, k, x - p.x * k, y - p.y * k);
         desenharPessoa(p);
         Object.assign(p, guarda);
     }
     ctx = campo; estado.tela = tela;
+  }
+
+  // ---------- jogar com amigos ----------
+  // Quem cria a sala roda a partida e manda, 25 vezes por segundo, um retrato dela; os amigos mandam só os comandos. O aparelho do
+  // amigo desenha um pouco atrás do último retrato, para andar liso, e adianta o próprio boneco, para responder na hora.
+  // Tudo o que chega pela rede é conferido antes de usar
+  const RETRATO = 40, COMANDO = 33, ATRASO = 90; // milissegundos
+  const TAMANHOS = [1, 2, 3, 4, 5, 10], LADOS = ["azul", "vermelho"];
+  const numero = (v) => Number.isFinite(v) ? v : 0;
+  const lista = (v) => Array.isArray(v) ? v : [];
+  const visitante = () => !!online && !online.dono && online.jogando;
+  const natural = new Map([...elenco, ...reforcos].map((p) => [p, { nome: p.nome, apelido: p.apelido, cabelo: p.cabelo, figura: null, rig: null, pele: undefined }]));
+  const coresDoEfeito = () => [FOGO, VENTO, GELO];
+  const ordemDaSala = (n) => [...elenco.slice(0, 4).filter((p) => n > 1 || p === azul || p === vermelho), ...reforcos.slice(0, Math.max(0, n - 2) * 2)];
+
+  const atual = () => ({ eu, convidado });
+  // visual de cada pessoa: um da turma, pelo número, ou o boneco dela
+  const meuVisual = ({ eu, convidado } = online && online.meu || atual()) => {
+    if (!convidado) return { quem: Math.max(0, elenco.indexOf(eu)) };
+    const { nome, numero: n, pele, cor, cabelo } = convidado;
+    return { boneco: { nome, numero: n, pele, cor, cabelo } };
+  };
+  function visualSeguro(v) {
+    if (v && v.boneco) { const { uniforme, ...b } = bonecoSeguro(v.boneco, "atacante"); return { boneco: b }; }
+    return { quem: v && [0, 1, 2, 3].includes(v.quem) ? v.quem : 0 };
+  }
+  function comoFica(v, p) { // o que muda no jogador p para ele ficar com este visual
+    if (v.boneco) return { ...aparencia(v.boneco), pele: v.boneco.pele, figura: pintarConvidado(v.boneco, img[p.sprite]) };
+    const { nome, apelido, cabelo } = natural.get(elenco[v.quem]);
+    return { nome, apelido, cabelo, figura: null, rig: null, pele: undefined };
+  }
+  const nomeDe = (v) => v.boneco ? v.boneco.nome || String(v.boneco.numero) : natural.get(elenco[v.quem]).nome;
+
+  function abrirSala(pedido) {
+    fecharSala();
+    if (eu.papel === "goleiro") escolher(azul);
+    const s = online = { dono: pedido.t === "criar", codigo: "", n: 0, gente: [], tamanho: 2, piso: campoEscolhido, jogando: false, partida: 0, campo: [], fotos: [], eventos: [], evento: 0, contas: [0, 0, 0, 0], calado: false };
+    s.rede = Sala.ligar(pedido, (texto, m) => { if (online === s) { if (m) doServidor(m); else if (s.dono) doAmigo(texto); else doDono(texto); } }, (motivo) => {
+      if (online !== s) return;
+      const emJogo = s.jogando;
+      fecharSala();
+      avisarSala({ "nao-existe": "Sala não encontrada", cheia: "Sala cheia", fechou: "A sala fechou", rede: "Sem conexão" }[motivo] || "Tente daqui a pouco");
+      if (emJogo) { Controles.zerar(); Som.torcida(false); Som.musica(false); }
+      if (emJogo || estado.tela === "fim" || passoMenu !== "amigos") irPara("amigos");
+    });
+  }
+  function fecharSala() {
+    const s = online;
+    if (!s) return;
+    if (s.jogando) acabarPartidaDaSala();
+    online = null;
+    s.rede.fechar(s.dono);
+    if (new URLSearchParams(location.search).has("sala")) history.replaceState(null, "", location.pathname + location.hash);
+  }
+  function avisarSala(texto) {
+    const a = $("aviso-sala");
+    a.textContent = texto; a.classList.add("visivel");
+    clearTimeout(avisarSala.t); avisarSala.t = setTimeout(() => a.classList.remove("visivel"), 4000);
+  }
+
+  // ---- a sala antes do jogo ----
+  const doLado = (lado) => online.gente.filter((h) => h.lado === lado);
+  function pessoaNova(n) { return { n, lado: doLado("azul").length <= doLado("vermelho").length ? "azul" : "vermelho", visual: { quem: 0 }, p: null, cmd: n ? comandosDeLonge() : null, mira: { ativa: false, y: MEIO_GOL } }; }
+  function doServidor(m) {
+    const s = online;
+    if (m.t === "sala") {
+      const primeira = !s.codigo;
+      s.codigo = String(m.codigo); s.n = numero(m.eu);
+      if (s.dono) {
+        if (primeira) s.gente = [Object.assign(pessoaNova(0), { visual: meuVisual() })];
+        else for (const h of s.gente.filter((o) => o.n && !lista(m.gente).includes(o.n))) sairDaSala(h.n); // saiu enquanto eu estava fora
+        for (const n of lista(m.gente)) if (!s.gente.some((h) => h.n === n)) chegarNaSala(n);
+        contarSala();
+      } else { s.contas = [0, 0, 0, 0]; contarMeuVisual(); }
+      if (primeira) irPara("sala");
+    } else if (m.t === "entrou" && s.dono) chegarNaSala(numero(m.n));
+    else if (m.t === "saiu" && s.dono) sairDaSala(numero(m.n));
+  }
+  function chegarNaSala(n) { sairDaSala(n, false); online.gente.push(pessoaNova(n)); contarSala(); }
+  function sairDaSala(n, conta = true) {
+    const h = online.gente.find((o) => o.n === n);
+    if (!h) return;
+    online.gente = online.gente.filter((o) => o !== h); // o jogador dela passa para o computador
+    if (h.p) online.vago = h.p;
+    if (conta) contarSala();
+  }
+  function contarMeuVisual() {
+    if (!online.dono) { online.rede.mandar("m" + JSON.stringify({ t: "oi", visual: meuVisual() })); return; }
+    const h = online.gente.find((o) => o.n === 0);
+    if (h) h.visual = meuVisual();
+    contarSala();
+  }
+  function trocarLado(lado) {
+    if (!online.dono) { online.rede.mandar("m" + JSON.stringify({ t: "lado", lado })); return; }
+    const h = online.gente.find((o) => o.n === 0);
+    if (h) h.lado = lado;
+    contarSala();
+  }
+  const cabe = (n) => n >= Math.max(1, ...LADOS.map((l) => doLado(l).length));
+  function contarSala() {
+    const s = online;
+    if (!cabe(s.tamanho)) s.tamanho = TAMANHOS.find(cabe);
+    s.rede.mandar("h" + JSON.stringify({ t: "sala", tamanho: s.tamanho, gente: s.gente.map(({ n, lado, visual }) => ({ n, lado, visual })) }));
+    if (passoMenu === "sala" && !s.jogando) mostrarSala();
+  }
+  function doAmigo(texto) {
+    const n = Number(texto[0]), h = online.gente.find((o) => o.n === n);
+    if (!h || !h.cmd) return;
+    let m; try { m = JSON.parse(texto.slice(2)); } catch (e) { return; }
+    if (texto[1] === "c") { h.cmd.ouvir(lista(m)); return; }
+    if (!m) return;
+    if (m.t === "oi") { h.visual = visualSeguro(m.visual); contarSala(); if (online.jogando) entrarNoMeio(h); }
+    if (m.t === "lado" && LADOS.includes(m.lado) && !online.jogando) { h.lado = m.lado; contarSala(); }
+  }
+  function mostrarSala() {
+    const s = online;
+    if (!s) return;
+    $("sala-codigo").textContent = s.codigo;
+    $("sala-tamanho").textContent = `${s.tamanho} x ${s.tamanho}`; $("sala-tamanho").disabled = !s.dono;
+    $("sala-jogar").hidden = !s.dono;
+    for (const lado of LADOS) {
+      $("sala-" + lado).replaceChildren(...doLado(lado).map((h) => {
+        const b = document.createElement("button"), c = document.createElement("canvas"), nome = document.createElement("span"), p = lado === "azul" ? azul : vermelho;
+        b.type = "button"; b.className = "carta" + (h.n === s.n ? " escolhida" : ""); b.disabled = h.n !== s.n;
+        c.width = 200; c.height = 220; nome.textContent = nomeDe(h.visual);
+        b.append(c, nome);
+        b.addEventListener("click", (e) => { e.stopPropagation(); Som.tocar("toque"); irPara("personagem"); });
+        desenharBonecos(c.getContext("2d"), [[p, 100, 204, 1, natal ? 1.8 : 2.1, null, comoFica(h.visual, p)]]);
+        return b;
+      }));
+    }
+  }
+
+  // ---- começo e fim da partida ----
+  function jogarSala() {
+    const s = online, campo = ordemDaSala(s.tamanho);
+    s.campo = [...campo, gAzul, gVermelho];
+    for (const lado of LADOS) {
+      const vagas = campo.filter((p) => p.time === lado);
+      doLado(lado).forEach((h, i) => { h.p = vagas[i]; });
+    }
+    const usados = s.gente.map((h) => nomeDe(h.visual)), livres = NOMES.filter((n) => !usados.includes(n)).sort(() => Math.random() - 0.5);
+    s.nomes = campo.map((p) => { const nome = natural.get(p).nome; return nome && !usados.includes(nome) ? nome : livres.pop(); });
+    s.partida++;
+    const cfg = configDaPartida();
+    s.rede.mandar("h" + JSON.stringify(cfg));
+    entrarEmCampo(cfg);
+  }
+  function configDaPartida() {
+    const s = online;
+    return { t: "partida", id: s.partida, tamanho: s.tamanho, campo: s.piso.id, nomes: s.nomes, gente: s.gente.filter((h) => h.p).map((h) => [h.n, s.campo.indexOf(h.p), h.visual]) };
+  }
+  // chegou, ou voltou, com a bola rolando: assume um jogador do computador, de preferência o que era dele
+  function entrarNoMeio(h) {
+    const s = online;
+    if (!h.p) {
+      const livres = linha.filter((p) => !humano(p)), conta = (time) => s.gente.filter((o) => o.p && o.p.time === time).length;
+      h.p = livres.includes(s.vago) ? s.vago : livres.sort((a, b) => conta(a.time) - conta(b.time))[0] || null;
+      if (h.p) h.lado = h.p.time;
+    }
+    const cfg = configDaPartida();
+    s.rede.mandar("h" + JSON.stringify(cfg));
+    vestirSala(cfg);
+  }
+  function entrarEmCampo(cfg) {
+    const s = online;
+    s.meu = s.meu || { eu, convidado, porTime };
+    s.piso = CAMPOS.find((c) => c.id === cfg.campo) || CAMPOS[0];
+    convidado = null; porTime = cfg.tamanho; s.jogando = true; s.partida = cfg.id;
+    s.fotos = []; s.eventos = []; s.evento = 0; s.folga = s.posta = undefined; s.eu = null; s.vago = null; s.chegou = performance.now();
+    s.campo = [...ordemDaSala(porTime), gAzul, gVermelho];
+    donosDaVez(cfg.gente);
+    comecar();
+    vestirSala(cfg);
+  }
+  function donosDaVez(gente) {
+    const s = online;
+    if (!s.dono) for (const h of s.gente) h.p = null;
+    for (const [n, i] of gente) { const h = s.gente.find((o) => o.n === n); if (h && linhaDaSala(i)) h.p = s.campo[i]; }
+    const h = s.gente.find((o) => o.n === s.n);
+    s.assiste = !(h && h.p);
+    eu = s.assiste ? s.campo[0] : h.p;
+  }
+  const linhaDaSala = (i) => Number.isInteger(i) && i >= 0 && i < online.campo.length - 2;
+  function vestirSala(cfg) {
+    const s = online;
+    s.campo.slice(0, -2).forEach((p, i) => Object.assign(p, natural.get(p), { apelido: cfg.nomes[i] === natural.get(p).nome ? natural.get(p).apelido : undefined, nome: cfg.nomes[i] }));
+    for (const [, i, visual] of cfg.gente) {
+      const p = s.campo[i];
+      Object.assign(p, comoFica(visual, p));
+      p.rig = p.figura ? montarRig(p.figura, RIG.atacante) : null;
+    }
+    $("partida").classList.toggle("sozinho", !companheiros(eu).length);
+  }
+  function acabarPartidaDaSala() {
+    const s = online;
+    if (!s.jogando) return;
+    if (s.dono) s.rede.mandar("h" + JSON.stringify({ t: "fim", id: s.partida, gols: [estado.gols.azul, estado.gols.vermelho] }));
+    s.jogando = false;
+    for (const [p, o] of natural) Object.assign(p, o);
+    for (const h of s.gente) h.p = null;
+    ({ eu, convidado, porTime } = s.meu); s.meu = null;
+    vestirConvidado.feito = null;
+    linha = elenco.slice(0, 4); todos = elenco; saindo = []; raio.dono = null; arma.p = null; mira.ativa = false;
+    if (s.dono) contarSala();
+  }
+
+  // ---- aparelho de quem criou ----
+  // os comandos do amigo, no mesmo formato de Controles; o que se aperta uma vez vem como contagem, para nada se perder nem repetir
+  function comandosDeLonge() {
+    const nada = () => ({ x: 0, y: 0 });
+    let e = nada(), corre = false, carrega = false, em = 0, vistas = null, chute = null, m = [0, 0];
+    const pronto = [false, false, false], pegar = (i) => () => { const v = pronto[i]; pronto[i] = false; return v; };
+    return {
+      remoto: true,
+      ouvir(l) {
+        const [x, y, marcas, ativa, miraY, forca, ...contas] = Array.from({ length: 10 }, (_, i) => numero(l[i]));
+        const d = Math.max(1, Math.hypot(x, y) / 100);
+        e = { x: x / 100 / d, y: y / 100 / d }; corre = !!(marcas & 1); carrega = !!(marcas & 2); m = [ativa, miraY]; em = performance.now();
+        if (vistas) contas.forEach((c, i) => { if (c > vistas[i]) { if (i) pronto[i - 1] = true; else chute = limitar(forca / 100, 0.15, 1.2); } });
+        vistas = contas;
+      },
+      eixo: () => performance.now() - em < 1500 ? e : nada(), // parou de mandar: solta o direcional
+      correndo: () => corre, carregando: () => carrega, carga: () => 0,
+      pegarChute() { const f = chute; chute = null; return f; },
+      pegarPasse: pegar(0), pegarDrible: pegar(1), pegarChapeu: pegar(2), pegarAperto: () => false,
+      mira: (p) => ({ ativa: !!m[0] && bola.dono === p, y: limitar(m[1], GOL.y1 - 50, GOL.y2 + 50) }),
+    };
+  }
+  function vezDe(h, dt) {
+    const antes = [eu, mira];
+    eu = h.p; mira = h.mira; Cmd = h.cmd;
+    try { jogador(dt); } finally { [eu, mira] = antes; Cmd = Controles; }
+  }
+  // som, faísca e festa que os amigos também precisam ver
+  const SO_MEUS = ["toque", "carga", "carga-fim"];
+  function anotar(...o) {
+    const s = online;
+    if (!s || !s.dono || !s.jogando || s.calado) return;
+    s.eventos.push([++s.evento, performance.now(), ...o.map((v) => typeof v === "number" ? Math.round(v) : v)]);
+  }
+  const tocarSom = Som.tocar;
+  Som.tocar = (nome) => { if (!SO_MEUS.includes(nome)) anotar("s", nome); tocarSom.call(Som, nome); };
+
+  const EXTRAS = ["chuteT", "golpe", "rasteira", "chao", "voo", "susto", "mergulho", "salva", "turbo", "brilho", "dribla"], VOA = ["giro", "x", "alto"];
+  const BITS = ["caido", "levado", "queima", "bici", "comPes"], TELAS = ["jogo", "gol", "falta"], FORA = [null, "esq", "dir"];
+  function fotografar() {
+    const s = online, r = Math.round, qual = (p) => p ? s.campo.indexOf(p) : -1, agora = performance.now();
+    s.eventos = s.eventos.filter((o) => agora - o[1] < 1200);
+    const gente = s.campo.map((p) => {
+      const onde = todos.includes(p) ? 0 : saindo.includes(p) ? 1 : 2;
+      if (onde === 2) return 0;
+      const l = [r(p.x), r(p.y), r(p.vx), r(p.vy), (p.dir > 0 ? 1 : 0) | onde << 1 | BITS.reduce((b, k, i) => b | (p[k] ? 4 << i : 0), 0)];
+      EXTRAS.forEach((k, i) => { if (p[k] > 0) l.push(i, r(p[k] * 100)); });
+      if (p.salva > 0 && p.voa) VOA.forEach((k, i) => l.push(20 + i, r(p.voa[k] * 100)));
+      return l;
+    });
+    const f = estado.falta;
+    return {
+      i: s.partida, t: r(agora), g: gente,
+      b: [r(bola.x), r(bola.y), r(bola.z), r(bola.vx), r(bola.vy), r(bola.giro * 100), qual(bola.dono), bola.super ? 1 + LADOS.indexOf(bola.super) : 0, bola.bike ? 1 : 0, Math.max(0, FORA.indexOf(bola.noGol)), Math.max(0, FORA.indexOf(bola.fora)), qual(bola.reposicao)],
+      e: [Math.max(0, TELAS.indexOf(estado.tela)), r(estado.tempo * 10), estado.gols.azul, estado.gols.vermelho, r(estado.pausa * 100), f ? qual(f.quem) : -1, f ? qual(f.vitima) : -1, r(show.treme * 100), r(Math.max(0, show.lento) * 100)],
+      r: [raio.tipo === "raio" ? 0 : 1, raio.ativo ? 1 : 0, r(raio.x), r(raio.y), qual(raio.dono)],
+      a: [qual(arma.p), r(arma.t * 1000)], o: [onda.ativa ? 1 : 0, r(onda.x), onda.dir],
+      q: pocas.map((q) => [r(q.x), r(q.y), r(q.t * 100), r(q.forma * 100)]),
+      j: [r(juiz.x), r(juiz.y), r(juiz.vx), r(juiz.vy), juiz.dir, juiz.cartao ? 1 : 0],
+      // de quem é cada jogador, o fôlego dele e se está livre para andar
+      h: s.gente.filter((h) => h.p).map(({ n, p }) => [n, qual(p), r((p.folego ?? 1) * 100), p.esgotado ? 1 : 0, r((p.cansa || 0) * 100),
+        estado.tela === "jogo" && !arma.p && !(chapeu && chapeu.quem === p) && !(p.susto > 0 || p.rasteira > 0 || p.chao > 0 || p.dribla > 0 || (p.bici && p.golpe > 0)) && !devolveEspaco(p) ? 1 : 0]),
+      s: s.eventos.map(([id, , ...o]) => [id, ...o]),
+    };
+  }
+  function mandarRetrato(ts) {
+    const s = online;
+    if (!s.dono || !s.jogando || ts - (s.mandou || 0) < RETRATO - 4) return;
+    s.mandou = ts;
+    if (s.gente.length > 1) s.rede.mandar("e" + JSON.stringify(fotografar()), true);
+  }
+
+  // ---- aparelho do amigo ----
+  function genteDaPartida(v) { return lista(v).slice(0, 4).filter(Array.isArray).map(([n, i, visual]) => [numero(n), i, visualSeguro(visual)]); }
+  function doDono(texto) {
+    const s = online;
+    let m; try { m = JSON.parse(texto.slice(1)); } catch (e) { return; }
+    if (!m || typeof m !== "object") return;
+    if (texto[0] === "e") {
+      if (!s.jogando || m.i !== s.partida || !Array.isArray(m.g) || m.g.length !== s.campo.length) return;
+      const agora = performance.now(), folga = agora - numero(m.t);
+      s.folga = s.folga === undefined ? folga : Math.min(folga, s.folga + 0.4); // a menor demora vista, relaxando devagar
+      s.chegou = agora;
+      if (!s.fotos.length || m.t > s.fotos[s.fotos.length - 1].t) s.fotos.push(m);
+      if (s.fotos.length > 50) s.fotos.splice(0, 25);
+      return;
+    }
+    if (m.t === "sala" && TAMANHOS.includes(m.tamanho)) {
+      const antes = s.gente;
+      s.tamanho = m.tamanho;
+      s.gente = lista(m.gente).slice(0, 4).map((h) => ({ n: numero(h && h.n), lado: h && h.lado === "vermelho" ? "vermelho" : "azul", visual: visualSeguro(h && h.visual), p: null }));
+      for (const h of s.gente) h.p = (antes.find((o) => o.n === h.n) || h).p;
+      if (passoMenu === "sala" && !s.jogando && estado.tela === "inicio") mostrarSala();
+    } else if (m.t === "partida" && TAMANHOS.includes(m.tamanho) && Number.isInteger(m.id)) {
+      const total = ordemDaSala(m.tamanho).length;
+      const cfg = { id: m.id, tamanho: m.tamanho, campo: m.campo, nomes: Array.from({ length: total }, (_, i) => limparNome(lista(m.nomes)[i] || "", 16)), gente: genteDaPartida(m.gente).filter(([, i]) => Number.isInteger(i) && i >= 0 && i < total) };
+      if (s.jogando && s.partida === cfg.id) { donosDaVez(cfg.gente); vestirSala(cfg); return; }
+      if (s.jogando) acabarPartidaDaSala();
+      estado.tela = "inicio";
+      entrarEmCampo(cfg);
+    } else if (m.t === "fim" && s.jogando && m.id === s.partida) {
+      [estado.gols.azul, estado.gols.vermelho] = lista(m.gols).concat(0, 0).map(numero);
+      terminar();
+    }
+  }
+  function acompanharPartida(dt) {
+    const s = online, f = s.fotos, agora = performance.now();
+    estado.t += dt;
+    mandarComando(agora);
+    if (agora - s.chegou > 3000 && !(s.semSinal > agora)) { s.semSinal = agora + 6000; avisarSala("Sem conexão"); }
+    const hora = agora - (s.folga || 0) - ATRASO;
+    while (f.length > 1 && f[1].t <= hora) { f.shift(); aplicar(f[0]); }
+    if (f.length && s.posta === undefined) aplicar(f[0]);
+    if (f.length) posicoes(f[0], f[1], hora, dt);
+    for (const p of [...todos, ...saindo, juiz]) animarMembros(p, arma.p && p !== arma.p ? dt * 0.06 : dt);
+    for (const c of confete) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.99; c.r += c.vr * dt; c.vida -= dt; }
+    confete = confete.filter((c) => c.vida > 0);
+    atualizarLuzia(dt); atualizarCamera(dt); atualizarSuper(dt);
+  }
+  // o que não se mistura entre dois retratos: quem tem a bola, placar, cena, cartão
+  function aplicar(m) {
+    const s = online, quem = (i) => s.campo[i] || null, n = (v, i) => numero(lista(v)[i]);
+    s.posta = m.t;
+    todos = []; saindo = [];
+    s.campo.forEach((p, i) => {
+      const l = m.g[i];
+      if (!Array.isArray(l)) return;
+      const b = n(l, 4);
+      (b >> 1 & 1 ? saindo : todos).push(p);
+      p.dir = b & 1 ? 1 : -1; p.vx = n(l, 2); p.vy = n(l, 3);
+      BITS.forEach((k, j) => { p[k] = !!(b & 4 << j); });
+      for (const k of EXTRAS) p[k] = 0;
+      const voa = { aperta: 0, b: 1, giro: 1.5, x: 0, alto: 0 };
+      for (let j = 5; j + 1 < l.length && j < 45; j += 2) { const v = numero(l[j + 1]) / 100; if (EXTRAS[l[j]]) p[EXTRAS[l[j]]] = v; else if (VOA[l[j] - 20]) voa[VOA[l[j] - 20]] = v; }
+      p.voa = voa;
+    });
+    linha = todos.filter((p) => p.papel === "atacante");
+    const lado = (i) => FORA[n(m.b, i)] || null;
+    Object.assign(bola, { vx: n(m.b, 3), vy: n(m.b, 4), dono: quem(n(m.b, 6)), super: LADOS[n(m.b, 7) - 1] || false, bike: !!n(m.b, 8), noGol: lado(9), fora: lado(10), reposicao: quem(n(m.b, 11)) });
+    estado.tela = TELAS[n(m.e, 0)] || "jogo"; estado.tempo = n(m.e, 1) / 10; estado.pausa = n(m.e, 4) / 100;
+    estado.gols.azul = n(m.e, 2); estado.gols.vermelho = n(m.e, 3);
+    $("gols-azul").textContent = estado.gols.azul; $("gols-vermelho").textContent = estado.gols.vermelho;
+    estado.falta = estado.tela === "falta" && quem(n(m.e, 5)) && quem(n(m.e, 6)) ? { quem: quem(n(m.e, 5)), vitima: quem(n(m.e, 6)) } : null;
+    if (!CALMO) { show.treme = Math.max(show.treme, limitar(n(m.e, 7) / 100, 0, 1)); show.lento = limitar(n(m.e, 8) / 100, 0, 0.5); }
+    Object.assign(raio, { tipo: n(m.r, 0) ? "bicicleta" : "raio", ativo: !!n(m.r, 1), x: n(m.r, 2), y: n(m.r, 3), dono: quem(n(m.r, 4)) });
+    arma.p = quem(n(m.a, 0)); arma.t = n(m.a, 1) / 1000;
+    onda.ativa = !!n(m.o, 0); onda.dir = n(m.o, 2) < 0 ? -1 : 1;
+    pocas = lista(m.q).slice(0, 20).map((q) => ({ x: n(q, 0), y: n(q, 1), t: n(q, 2) / 100, forma: n(q, 3) / 100, distraidos: [] }));
+    Object.assign(juiz, { em: true, vx: n(m.j, 2), vy: n(m.j, 3), dir: n(m.j, 4) < 0 ? -1 : 1, cartao: !!n(m.j, 5) });
+    s.livre = false; s.assiste = true;
+    for (const l of lista(m.h).slice(0, 4)) {
+      const h = s.gente.find((o) => o.n === n(l, 0)), p = linhaDaSala(n(l, 1)) ? s.campo[n(l, 1)] : null;
+      if (h) h.p = p;
+      if (n(l, 0) !== s.n || !p) continue;
+      if (eu !== p) { eu = p; s.eu = null; }
+      eu.folego = n(l, 2) / 100; eu.esgotado = !!n(l, 3); eu.cansa = n(l, 4) / 100; s.livre = !!n(l, 5); s.assiste = false;
+    }
+    for (const o of lista(m.s).slice(0, 60)) {
+      if (!Array.isArray(o) || !(numero(o[0]) > s.evento)) continue;
+      s.evento = o[0];
+      const [, tipo, a, b, c, d, e] = o, cores = coresDoEfeito();
+      if (tipo === "s" && /^[a-z-]{1,20}$/.test(a)) Som.tocar(a);
+      if (tipo === "e") estouro(numero(a), numero(b), limitar(numero(c), 0, 40), limitar(numero(d), 0, 900), cores[e]);
+      if (tipo === "r") respingo(numero(a), numero(b), cores[c], limitar(numero(d), 0, 40));
+      if (tipo === "g" && LADOS.includes(a)) soltarFesta(a, !!b);
+    }
+  }
+  function posicoes(a, b, hora, dt) {
+    const s = online, k = b ? limitar((hora - a.t) / Math.max(1, b.t - a.t), 0, 1) : 0;
+    const entreDois = (l, m, i, salto = 200) => { const de = numero(lista(l)[i]), ate = m ? numero(m[i]) : de; return Math.abs(ate - de) > salto ? de : de + (ate - de) * k; };
+    s.campo.forEach((p, i) => { const m = b && b.g && Array.isArray(b.g[i]) ? b.g[i] : null; if (Array.isArray(a.g[i])) { p.x = entreDois(a.g[i], m, 0); p.y = entreDois(a.g[i], m, 1); } });
+    const mb = b && Array.isArray(b.b) ? b.b : null;
+    bola.x = entreDois(a.b, mb, 0); bola.y = entreDois(a.b, mb, 1); bola.z = entreDois(a.b, mb, 2); bola.giro = entreDois(a.b, mb, 5, 400) / 100;
+    juiz.x = entreDois(a.j, b && b.j, 0); juiz.y = entreDois(a.j, b && b.j, 1);
+    onda.x = entreDois(a.o, b && b.o, 1);
+    if (arma.p) arma.t += dt;
+    for (const q of pocas) q.t += dt;
+    if (s.assiste) { mira.ativa = false; return; }
+    // o meu boneco responde ao dedo na hora, e escorrega para onde a partida diz que ele está
+    const la = { x: eu.x, y: eu.y, vx: eu.vx, vy: eu.vy }, e = Controles.eixo();
+    if (!s.livre || !s.eu || Math.hypot(la.x - s.eu.x, la.y - s.eu.y) > 230) {
+      const q = s.eu && !s.livre && Math.hypot(la.x - s.eu.x, la.y - s.eu.y) <= 230 ? 1 - Math.exp(-12 * dt) : 1;
+      if (s.eu) { eu.x = s.eu.x + (la.x - s.eu.x) * q; eu.y = s.eu.y + (la.y - s.eu.y) * q; }
+      mira.ativa = false;
+    } else {
+      const folego = [eu.folego, eu.esgotado, eu.dir];
+      Object.assign(eu, s.eu);
+      mover(eu, e.x, mira.ativa && Controles.carregando() ? e.y * 0.2 : e.y, correr(e, dt), dt);
+      [eu.folego, eu.esgotado] = folego;
+      const dx = la.x - eu.x, dy = la.y - eu.y, d = Math.hypot(dx, dy), solta = Math.hypot(e.x, e.y) < 0.1 ? 1 : 12 + Math.hypot(eu.vx, eu.vy) * 0.28; // andando, uma folga do tamanho da demora
+      if (d > solta) { const q = (d - solta) / d * (1 - Math.exp(-9 * dt)); eu.x += dx * q; eu.y += dy * q; }
+      atualizarMira(e, eu.time === "azul" ? 1 : -1, dt);
+    }
+    s.eu = { x: eu.x, y: eu.y, vx: eu.vx, vy: eu.vy };
+    if (bola.dono === eu && !arma.p) { bola.x += eu.x - la.x; bola.y += eu.y - la.y; }
+  }
+  function mandarComando(agora) {
+    const s = online, c = s.contas, f = Controles.pegarChute(), antes = c.join();
+    if (f !== null) { c[0]++; s.forca = Math.round(f * 100); s.miraDoChute = [mira.ativa ? 1 : 0, Math.round(mira.y)]; }
+    ["pegarPasse", "pegarDrible", "pegarChapeu"].forEach((k, i) => { if (Controles[k]()) c[i + 1]++; });
+    Controles.pegarAperto();
+    if (c.join() === antes && agora - (s.mandou || 0) < COMANDO) return;
+    s.mandou = agora;
+    const e = Controles.eixo(), m = f !== null ? s.miraDoChute : [mira.ativa ? 1 : 0, Math.round(mira.y)];
+    s.rede.mandar("c" + JSON.stringify([Math.round(e.x * 100), Math.round(e.y * 100), (Controles.correndo() ? 1 : 0) | (Controles.carregando() ? 2 : 0), ...m, s.forca || 0, ...c]), true);
+  }
+
+  // ---- telas da sala ----
+  const limparCodigo = (v) => String(v).toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 5);
+  $("sala-criar").addEventListener("click", () => { Som.ligar(); Som.tocar("toque"); abrirSala({ t: "criar" }); });
+  $("sala-digitar").addEventListener("input", (e) => { e.target.value = limparCodigo(e.target.value); });
+  function entrarPeloCodigo() { const codigo = limparCodigo($("sala-digitar").value); $("sala-digitar").blur(); if (codigo.length === 5) { Som.ligar(); Som.tocar("toque"); abrirSala({ t: "entrar", codigo }); } }
+  $("sala-entrar").addEventListener("click", entrarPeloCodigo);
+  $("sala-digitar").addEventListener("keydown", (e) => { if (e.key === "Enter") entrarPeloCodigo(); });
+  $("sala-compartilhar").addEventListener("click", async () => {
+    Som.tocar("toque");
+    const url = `${location.origin}${location.pathname}?sala=${online.codigo}`;
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Futebol", url }); return; }
+      await navigator.clipboard.writeText(url);
+      avisarSala("Copiado");
+    } catch (e) { /* desistiu de compartilhar */ }
+  });
+  for (const lado of LADOS) $("sala-" + lado).addEventListener("click", () => { const h = online && online.gente.find((o) => o.n === online.n); if (h && h.lado !== lado) { Som.tocar("toque"); trocarLado(lado); } });
+  $("sala-tamanho").addEventListener("click", () => { Som.tocar("toque"); const l = TAMANHOS.filter(cabe); online.tamanho = l[(l.indexOf(online.tamanho) + 1) % l.length]; contarSala(); });
+  $("sala-jogar").addEventListener("click", () => { Som.ligar(); jogarSala(); });
+  function salaDoLink() {
+    const codigo = limparCodigo(new URLSearchParams(location.search).get("sala") || "");
+    if (codigo.length !== 5 || !window.Sala || !Sala.pode()) return;
+    modoTime = naCopa = false; irPara("amigos"); $("sala-digitar").value = codigo;
+    abrirSala({ t: "entrar", codigo });
   }
 
   // ---------- telas ----------
@@ -3654,10 +4312,11 @@
     zerarFlash();
     zerarSuper();
     zerarPerigos();
-    piso = naCopa ? CAMPOS[0] : campoEscolhido;
+    piso = online ? online.piso : naCopa ? CAMPOS[0] : campoEscolhido;
     if (euExpulso) { eu = euExpulso; euExpulso = null; }
     uniformeCarta = null;
     vestir();
+    medirCampo(eu.papel === "atacante" && porTime === 10 && !modoTime);
     escalar();
     batizarReforcos();
     prepararGente();
@@ -3665,6 +4324,7 @@
     $("partida").classList.toggle("sozinho", linha.length === 2);
     $("partida").classList.toggle("no-gol", eu.papel === "goleiro");
     posicionar(null);
+    camera.x = limitar(CENTRO.x - VISTA / 2, 0, L - VISTA + folga); camera.y = limitar(CENTRO.y - A * 0.55, 0, ALT - A);
     Controles.zerar();
     mostrar("partida");
     estado.tela = "jogo";
@@ -3679,7 +4339,7 @@
     Som.tocar("apito");
     Som.torcida(true);
     Som.musica(true, 0.32);
-    window.Partidas?.comecar(naCopa ? "copa" : modoTime ? "time" : eu.papel === "goleiro" ? "goleiro" : linha.length === 2 ? "1x1" : linha.length === 6 ? "3x3" : "2x2");
+    window.Partidas?.comecar(online ? (online.dono ? "amigos" : "amigo") : naCopa ? "copa" : modoTime ? "time" : eu.papel === "goleiro" ? "goleiro" : linha.length === 2 ? "1x1" : linha.length === 4 ? "2x2" : `${linha.length / 2}x${linha.length / 2}`);
     try {
       const el = document.documentElement;
       if (el.requestFullscreen && !document.fullscreenElement && matchMedia("(pointer: coarse)").matches) {
@@ -3701,7 +4361,8 @@
     window.Partidas?.terminar(estado.gols[eu.time], estado.gols[eu.time === "azul" ? "vermelho" : "azul"]);
     const aviso = naCopa ? registrarJogo(estado.gols[eu.time], estado.gols[eu.time === "azul" ? "vermelho" : "azul"]) : "";
     $("fim-copa").textContent = aviso; $("fim-copa").hidden = !aviso;
-    $("de-novo").textContent = naCopa ? "Continuar" : "Jogar de novo";
+    $("de-novo").textContent = naCopa || online ? "Continuar" : "Jogar de novo";
+    if (online) acabarPartidaDaSala();
     mostrar("fim");
   }
 
@@ -3742,23 +4403,25 @@
   marcarVisao();
   const abrirModos = () => { Som.ligar(); Som.tocar("toque"); irPara("modo"); };
   $("jogar").addEventListener("click", abrirModos);
-  $("de-novo").addEventListener("click", () => { if (naCopa) { Som.tocar("toque"); irPara("copa"); } else abrirModos(); });
+  $("de-novo").addEventListener("click", () => { if (online) { Som.tocar("toque"); irPara("sala"); } else if (naCopa) { Som.tocar("toque"); irPara("copa"); } else abrirModos(); });
   $("voltar").addEventListener("click", voltar);
   $("final-continuar").addEventListener("click", () => { Som.tocar("toque"); irPara(depoisDoFinal); });
   document.addEventListener("keydown", (e) => {
     if (estado.tela !== "inicio" && estado.tela !== "fim") return;
+    if (e.target.tagName === "INPUT") return;
     const naGrade = estado.tela === "inicio" && (passoMenu === "time" || passoMenu === "rival"), naEstante = estado.tela === "inicio" && passoMenu === "copas";
     const colunas = naGrade ? getComputedStyle($("times")).gridTemplateColumns.split(" ").length : 0;
     // na estante cada coluna é uma pilha de três: para o lado anda três, para baixo anda uma
-    const [lado, baixo] = naEstante ? [3, 1] : [1, colunas];
+    const [lado, baixo] = naEstante ? [3, 1] : [1, passoMenu === "tamanho" ? 3 : colunas];
     const seta = { ArrowRight: lado, ArrowLeft: -lado, ArrowDown: baixo, ArrowUp: -baixo }[e.key] || 0;
     const confirma = e.key === "Enter" || e.key === " ";
-    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia, #ajustes")) return; // o botão focado responde
+    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia, #ajustes, #personalizar, #boneco, #amigos, #sala")) return; // o botão focado responde
     if (e.key === "Escape") { voltar(); return; }
     if (!seta && !confirma) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (estado.tela === "fim" || ["titulo", "copa", "final"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar" }[passoMenu]).click(); return; }
+    if (passoMenu === "amigos" || passoMenu === "sala") return;
+    if (estado.tela === "fim" || ["titulo", "copa", "final", "boneco"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar", boneco: "boneco-jogar" }[passoMenu]).click(); return; }
     const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "campos" ? cartasCampo : passoMenu === "estilos" ? cartasEstilo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
     if (seta) {
@@ -3775,7 +4438,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   escolher(azul);
   lerCopa();
@@ -3785,6 +4448,7 @@
   escolherTamanho(2);
   posicionar(null);
   Controles.iniciar();
+  salaDoLink();
   redimensionar();
   requestAnimationFrame(quadro);
 })();

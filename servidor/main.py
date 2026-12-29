@@ -18,6 +18,7 @@ from typing import Literal
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+import salas
 from mensagens import aviso_ao_dono, boas_vindas, confirmar_jogador, confirmar_novidades, jogador_recebido
 from partidas import montar
 
@@ -222,4 +223,5 @@ def jogadores():
     return [dict(zip(('id', 'nome', 'posicao', 'numero', 'pele', 'cabelo', 'cor'), x)) for x in r]
 
 
-montar(app, abrir, modos=('1x1', '2x2', '3x3', 'goleiro', 'time', 'copa'))
+montar(app, abrir, modos=('1x1', '2x2', '3x3', '4x4', '5x5', '10x10', 'goleiro', 'time', 'copa', 'amigos'), fora=('amigo',))  # 'amigo' é quem entrou na sala: a partida já conta para quem criou
+salas.montar(app)

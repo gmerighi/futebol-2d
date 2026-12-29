@@ -163,6 +163,7 @@
   }
 
   function aoTecla(e, baixo) {
+    if (e.target && e.target.tagName === 'INPUT') return; // digitando o nome do boneco ou o código da sala
     var k = e.key;
     if (k === ' ' || k === 'Spacebar') {
       e.preventDefault();

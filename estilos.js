@@ -9,6 +9,7 @@ const Estilos = (function () {
     { id: "quadrinhos", nome: "Quadrinhos", n: 2, cel: 6, menor: 4 },
     { id: "blocos", nome: "Blocos", n: 3, cel: 5, menor: 3.4 },
     { id: "neon", nome: "Neon", n: 4, cel: 4, menor: 1 },
+    { id: "lapis", nome: "Lápis", n: 5, cel: 4, menor: 1 },
   ];
   // cores das peças de montar
   const PECAS = [[242,245,245],[28,25,25],[205,40,40],[15,90,200],[70,150,52],[112,184,74],[95,185,235],[250,205,25],[235,170,128],[110,60,35],[105,105,105],[165,165,165],[240,120,30],[205,228,240],[60,45,70],[205,170,105]];
@@ -19,7 +20,8 @@ const Estilos = (function () {
     vec3 cor(vec2 p) { return texture2D(jogo, clamp(p / tam, 0.001, 0.999)).rgb; }
     float luz(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
     vec3 media(vec2 c) { float q = cel * 0.25; return (cor(c + vec2(-q, -q)) + cor(c + vec2(q, -q)) + cor(c + vec2(-q, q)) + cor(c + vec2(q, q))) * 0.25; }
-    // contorno e grama, para o neon
+    float acaso(vec2 q) { return fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453); }
+    // contorno e grama, para o neon e o lápis
     float risco(vec2 p, float r) { vec2 x = vec2(r, 0.0), y = vec2(0.0, r); return length(cor(p + x) - cor(p - x)) + length(cor(p + y) - cor(p - y)); }
     bool gramado(vec3 c) { return c.g > c.r * 1.12 && c.g > c.b * 1.45 && c.g > 0.3; }
     void main() {
@@ -58,6 +60,12 @@ const Estilos = (function () {
         s = vec3(0.035, 0.02, 0.09) + viva * brilho * 0.075 + mix(viva, vec3(1.0), 0.45) * e;
         vec3 chao = cor(p); // a lava queima: fica acesa por dentro, e não só no contorno
         if (chao.r > 0.8 && chao.g > 0.24 && chao.g < 0.7 && chao.b < 0.22) s += vec3(0.75, 0.24, 0.03) * chao.r;
+      } else if (estilo == 5) {
+        // papel, hachura de lápis de cor e contorno a grafite
+        vec2 v = (p - origem) / un; vec3 c = cor(p); float po = acaso(v * 2.0), l = luz(c), e = smoothstep(0.28, 0.7, risco(p, 0.85 * un));
+        s = vec3(0.97, 0.955, 0.915) - 0.03 * po; float h = abs(fract((v.x * 0.8 + v.y) / 3.6 + 0.12 * sin(v.x * 0.11)) - 0.5) * 2.0;
+        float forca = gramado(c) ? 0.5 : 1.0; s = mix(s, clamp(mix(vec3(l), c, 1.45), 0.0, 1.0), smoothstep(0.25, 0.75, h) * forca * (0.65 + 0.35 * po) * (1.0 - smoothstep(0.86, 0.97, l)));
+        s = mix(s, vec3(0.13, 0.13, 0.17), e * (0.7 + 0.3 * po));
       } else {
         // peças de montar: a cor mais próxima da caixa, com o pino e a luz de cada peça
         vec3 c = media(meio); float l = luz(c), melhor = 9.0; c = clamp(mix(vec3(l), c, 1.15), 0.0, 1.0); s = c;
