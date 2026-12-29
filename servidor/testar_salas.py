@@ -16,7 +16,7 @@ with socket.socket() as s:
 AQUI = os.path.dirname(os.path.abspath(__file__))
 env = {**os.environ, 'FUTEBOL_BANCO': os.path.join(tempfile.mkdtemp(), 't.db')}
 # espera curta pelo dono, para o teste não levar três minutos
-srv = subprocess.Popen([sys.executable, '-c', f'import salas, main, uvicorn; salas.ESPERA = 2; uvicorn.run(main.app, port={PORTA}, log_level="warning")'], cwd=AQUI, env=env)
+srv = subprocess.Popen([sys.executable, '-c', f'import salas, main, uvicorn; salas.ESPERA = 2; salas.LARGADA = 0.5; uvicorn.run(main.app, port={PORTA}, log_level="warning")'], cwd=AQUI, env=env)
 
 
 def abrir(ip='1.1.1.1', origem=f'http://127.0.0.1:{PORTA}', **m):
@@ -147,17 +147,22 @@ try:
     time.sleep(0.3)
     c, s = abrir('7.7.7.7', t='criar')
     c.send('x')
-    # criar e largar salas não ocupa as vagas dos outros: a mais antiga do mesmo endereço sai (IPv6 conta pela faixa /64)
+    # criar e largar salas não ocupa as vagas dos outros (IPv6 conta pela faixa /64): recém-largada fica, a esquecida dá lugar à nova
     largadas = []
-    for i in range(8):
+    for i in range(6):
         c, s = abrir(f'2001:db8:1:1::{i + 1}', t='criar')
+        if i == 0:
+            amigo, _ = abrir('3.3.3.3', t='entrar', codigo=s['codigo'])
         c.close()
-        time.sleep(0.05)
         largadas.append(s)
-    assert abrir('3.3.3.3', t='voltar', codigo=largadas[0]['codigo'], chave=largadas[0]['chave'])[1].get('q') == 'nao-existe'
-    c, s = abrir('3.3.3.3', t='voltar', codigo=largadas[-1]['codigo'], chave=largadas[-1]['chave'])
+    time.sleep(0.1)
+    assert abrir('2001:db8:1:1::99', t='criar')[1]['q'] == 'muitas'
+    time.sleep(0.6)
+    c, s = abrir('2001:db8:1:1::99', t='criar')
     assert s['eu'] == 0
     c.send('x')
+    volta = [abrir('3.3.3.3', t='voltar', codigo=x['codigo'], chave=x['chave'])[1] for x in largadas[:3]]
+    assert volta[0]['gente'] == [1] and volta[1].get('q') == 'nao-existe' and volta[2]['eu'] == 0  # a que tem amigo dentro não cai
     # com o dono presente, a sala não é tomada: o pedido novo é que é recusado
     vivas = [abrir('6.6.6.6', t='criar') for _ in range(6)]
     assert abrir('6.6.6.6', t='criar')[1]['q'] == 'muitas'

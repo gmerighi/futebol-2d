@@ -22,6 +22,7 @@ PESSOAS = 4
 SALAS = 60  # abertas ao mesmo tempo
 POR_ENDERECO = 12  # conexões da mesma casa ou escola
 SALAS_POR_ENDERECO = 6  # abertas ou à espera do dono: sozinho, ninguém ocupa todas as vagas
+LARGADA = 60  # segundos sem dono e sem amigos para a sala poder dar lugar a outra do mesmo endereço
 ERROS = 15  # códigos errados por minuto do mesmo endereço
 RITMO = 50  # mensagens por segundo de cada um
 TAMANHO = {'dono': 12000, 'amigo': 500}
@@ -156,7 +157,8 @@ def entrar(ws, m, endereco):
     if m.get('t') == 'criar':
         minhas = [s for s in salas.values() if s.endereco == endereco]
         if len(minhas) >= SALAS_POR_ENDERECO:
-            largadas = [s for s in minhas if s.dono is None]
+            # endereço igual não quer dizer a mesma pessoa (escola, rede de celular): sala com gente ou recém-largada não se toca
+            largadas = [s for s in minhas if s.dono is None and not s.amigos and time.monotonic() - s.sem_dono > LARGADA]
             if not largadas:
                 return 'muitas'
             encerrar(min(largadas, key=lambda s: s.sem_dono))  # a largada há mais tempo dá lugar à nova
