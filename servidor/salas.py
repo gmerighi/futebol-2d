@@ -8,6 +8,7 @@ Primeira letra de cada mensagem:
   x  do dono: acabou a sala;  m  do amigo para o dono;  c  do amigo para o dono, só a mais nova importa. Ao dono chega com o número do amigo na frente.
 """
 import asyncio
+import ipaddress
 import json
 import secrets
 import time
@@ -20,6 +21,7 @@ LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # sem I, L, O, 0 e 1, que se confund
 PESSOAS = 4
 SALAS = 60  # abertas ao mesmo tempo
 POR_ENDERECO = 12  # conexões da mesma casa ou escola
+SALAS_POR_ENDERECO = 6  # abertas ou à espera do dono: sozinho, ninguém ocupa todas as vagas
 ERROS = 15  # códigos errados por minuto do mesmo endereço
 RITMO = 50  # mensagens por segundo de cada um
 TAMANHO = {'dono': 12000, 'amigo': 500}
@@ -63,8 +65,8 @@ class Conexao:
 
 
 class Sala:
-    def __init__(self, codigo):
-        self.codigo = codigo
+    def __init__(self, codigo, endereco):
+        self.codigo, self.endereco = codigo, endereco
         self.chaves = {}  # chave de cada um para retomar o lugar quando a rede cai: 0 é o dono
         self.dono, self.amigos = None, {}
         self.criada = self.mexeu = self.sem_dono = time.monotonic()
@@ -125,6 +127,15 @@ async def esperar_dono(sala, desde):
         encerrar(sala)
 
 
+def rede(endereco):
+    """Em IPv6 cada casa recebe uma faixa /64 inteira: o limite vale para a faixa, e não para cada número dela."""
+    try:
+        ip = ipaddress.ip_address(endereco)
+    except ValueError:
+        return endereco
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else endereco
+
+
 def mesma_origem(ws):
     """Só a página do próprio jogo abre a conexão: outro site no navegador da pessoa é recusado."""
     return bool(ws.headers.get('host')) and urlsplit(ws.headers.get('origin', '')).netloc == ws.headers['host']
@@ -143,10 +154,16 @@ def entrar(ws, m, endereco):
     varrer()
     texto = lambda k: m[k] if isinstance(m.get(k), str) else ''  # noqa: E731
     if m.get('t') == 'criar':
+        minhas = [s for s in salas.values() if s.endereco == endereco]
+        if len(minhas) >= SALAS_POR_ENDERECO:
+            largadas = [s for s in minhas if s.dono is None]
+            if not largadas:
+                return 'muitas'
+            encerrar(min(largadas, key=lambda s: s.sem_dono))  # a largada há mais tempo dá lugar à nova
         if len(salas) >= SALAS:
             return 'lotado'
         codigo = next(c for c in iter(lambda: ''.join(secrets.choice(LETRAS) for _ in range(5)), '') if c not in salas)
-        sala = salas[codigo] = Sala(codigo)
+        sala = salas[codigo] = Sala(codigo, endereco)
         sala.dono = Conexao(ws, 0)
         sala.dono.mandar(do_servidor(t='sala', codigo=codigo, chave=sala.chave_para(0), eu=0))
         return sala, sala.dono
@@ -231,7 +248,7 @@ def montar(app):
     @app.websocket('/api/sala')
     async def sala(ws: WebSocket):
         # o nginx põe o endereço em X-Real-IP; serve só para os limites acima, na memória
-        endereco = ws.headers.get('x-real-ip') or (ws.client.host if ws.client else '')
+        endereco = rede(ws.headers.get('x-real-ip') or (ws.client.host if ws.client else ''))
         if not mesma_origem(ws) or abertas.get(endereco, 0) >= POR_ENDERECO:
             await ws.close(1008)
             return

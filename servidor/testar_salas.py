@@ -147,6 +147,23 @@ try:
     time.sleep(0.3)
     c, s = abrir('7.7.7.7', t='criar')
     c.send('x')
+    # criar e largar salas não ocupa as vagas dos outros: a mais antiga do mesmo endereço sai (IPv6 conta pela faixa /64)
+    largadas = []
+    for i in range(8):
+        c, s = abrir(f'2001:db8:1:1::{i + 1}', t='criar')
+        c.close()
+        time.sleep(0.05)
+        largadas.append(s)
+    assert abrir('3.3.3.3', t='voltar', codigo=largadas[0]['codigo'], chave=largadas[0]['chave'])[1].get('q') == 'nao-existe'
+    c, s = abrir('3.3.3.3', t='voltar', codigo=largadas[-1]['codigo'], chave=largadas[-1]['chave'])
+    assert s['eu'] == 0
+    c.send('x')
+    # com o dono presente, a sala não é tomada: o pedido novo é que é recusado
+    vivas = [abrir('6.6.6.6', t='criar') for _ in range(6)]
+    assert abrir('6.6.6.6', t='criar')[1]['q'] == 'muitas'
+    assert abrir('5.5.5.5', t='criar')[1]['eu'] == 0
+    vivas[0][0].send('hoi')
+    assert abrir('5.5.5.5', t='entrar', codigo=vivas[0][1]['codigo'])[1]['eu'] == 1
     assert srv.poll() is None
     print('salas: tudo certo')
 finally:
