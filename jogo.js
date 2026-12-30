@@ -416,19 +416,19 @@
   // ---------- competição ----------
   // três jogos no grupo, passam os dois primeiros, semifinal e final. As taças são desenhos nossos, não as de verdade
   const COPAS = [
-    ["europa", "Champions League", "alcas", ["#e6ebf2", "#a9b4c4"], "RMA BAR ATM MCI MUN CHE LIV ARS PSG BAY DOR JUV MIL INM"],
-    ["america", "Libertadores", "larga", ["#d7dde6", "#8f9bad"], "PAL FLA COR SAO FLU BOT CRU INT GRE CAM BOC RIV RAC PEN NAC COL LDU OLI"],
-    ["asia", "Champions da Ásia", "bola", ["#ffd84d", "#c98f12"], "HIL NAS ITT AHL SAD URA KAW YFM JEO PER"],
-    ["brasil", "Brasileirão", "bola", ["#e6ebf2", "#a9b4c4"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC"],
-    ["inglaterra", "Premier League", "larga", ["#ffd84d", "#c98f12"], "MCI MUN CHE LIV ARS TOT NEW AVL EVE"],
-    ["espanha", "La Liga", "alcas", ["#ffd84d", "#c98f12"], "RMA BAR ATM SEV VAL BET ATH RSO"],
+    ["europa", "Champions League", "alcas", ["#e6ebf2", "#a9b4c4"], "RMA BAR ATM MCI MUN CHE LIV ARS PSG BAY DOR JUV MIL INM PFC"],
+    ["america", "Libertadores", "larga", ["#d7dde6", "#8f9bad"], "PAL FLA COR SAO FLU BOT CRU INT GRE CAM BOC RIV RAC PEN NAC COL LDU OLI PFC"],
+    ["asia", "Champions da Ásia", "bola", ["#ffd84d", "#c98f12"], "HIL NAS ITT AHL SAD URA KAW YFM JEO PER PFC"],
+    ["brasil", "Brasileirão", "bola", ["#e6ebf2", "#a9b4c4"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC PFC"],
+    ["inglaterra", "Premier League", "larga", ["#ffd84d", "#c98f12"], "MCI MUN CHE LIV ARS TOT NEW AVL EVE PFC"],
+    ["espanha", "La Liga", "alcas", ["#ffd84d", "#c98f12"], "RMA BAR ATM SEV VAL BET ATH RSO PFC"],
     // o número é a etapa: cada uma só abre para quem já ganhou todas as da etapa anterior
     ["mundo", "Copa do Mundo", "globo", ["#ffd84d", "#c98f12"], "BRA ARG URU FRA ALE ESP ING POR HOL BEL CRO SUI MAR JAP MEX EUA", 1],
-    ["sulamericana", "Sul-Americana", "alcas", ["#eeb27c", "#a55f2b"], "SAO SAN VAS GRE CAM BAH RAC LAN IND SLO EST PEN CER UCH LDU IDV ANL AME", 1],
-    ["copabrasil", "Copa do Brasil", "larga", ["#ffd84d", "#0b7a3b"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC FOR CEA SPT GOI", 1],
-    ["supercopa", "Supercopa do Brasil", "alcas", ["#ffd84d", "#1746a2"], "PAL FLA COR VAS SAN BOT CRU CAM CAP GRE INT SAO BAH FLU", 2],
-    ["recopa", "Recopa", "larga", ["#e6ebf2", "#c98f12"], "PAL FLA FLU BOT SAO INT GRE CAM CRU BOC RIV RAC PEN NAC COL LDU OLI LAN IND SLO EST IDV ANL", 2],
-    ["mundial", "Mundial de Clubes", "estrela", ["#ffd84d", "#c98f12"], "PAL FLA COR SAO FLU BOC RIV PEN RMA BAR ATM MCI CHE LIV PSG BAY JUV INM HIL NAS URA AHL", 2],
+    ["sulamericana", "Sul-Americana", "alcas", ["#eeb27c", "#a55f2b"], "SAO SAN VAS GRE CAM BAH RAC LAN IND SLO EST PEN CER UCH LDU IDV ANL AME PFC", 1],
+    ["copabrasil", "Copa do Brasil", "larga", ["#ffd84d", "#0b7a3b"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR SAO BAH FLU RBB VIT CFC FOR CEA SPT GOI PFC", 1],
+    ["supercopa", "Supercopa do Brasil", "alcas", ["#ffd84d", "#1746a2"], "PAL FLA COR VAS SAN BOT CRU CAM CAP GRE INT SAO BAH FLU PFC", 2],
+    ["recopa", "Recopa", "larga", ["#e6ebf2", "#c98f12"], "PAL FLA FLU BOT SAO INT GRE CAM CRU BOC RIV RAC PEN NAC COL LDU OLI LAN IND SLO EST IDV ANL PFC", 2],
+    ["mundial", "Mundial de Clubes", "estrela", ["#ffd84d", "#c98f12"], "PAL FLA COR SAO FLU BOC RIV PEN RMA BAR ATM MCI CHE LIV PSG BAY JUV INM HIL NAS URA AHL PFC", 2],
   ].map(([id, nome, forma, metal, times, etapa = 0]) => ({ id, nome, forma, metal, etapa, times: times.split(" ").map(porSigla) }));
   const RODADAS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]; // eu sou sempre o 0 do grupo A
   const SEMI = 3, FINAL = 4;
