@@ -1164,6 +1164,20 @@
     g.vy = (Math.abs(alvo) > 25 ? -Math.sign(alvo) : g.y > MEIO_GOL + 28 ? -1 : 1) * CAVADINHA.tomba;
   }
 
+  // chute falso: com o chute carregando e a mira na tela, o drible arma a perna e não solta a bola. O goleiro pode cair para o
+  // lado da mira e deixar o outro aberto. Repetido em seguida, ele desconfia
+  const FINTA = { longe: 560, engana: 0.72, esperto: 0.25, desconfia: 0.2, lembra: 15, tempo: 1, tomba: 380, protege: 0.45 };
+  function fingir(p) {
+    p.chuteT = 0.32; p.vx *= 0.3; p.vy *= 0.3;
+    bola.protegeT = Math.max(bola.protegeT || 0, FINTA.protege);
+    const g = p.time === "azul" ? gVermelho : gAzul, viu = g.jaViu > 0;
+    if (humano(g) || g.brilho > 0 || g.levado || g.turbo > 0 || g.enganado > 0 || foraDaArea(g) || Math.abs(g.x - bola.x) > FINTA.longe) return;
+    g.jaViu = FINTA.lembra;
+    if (Math.random() > (viu ? FINTA.desconfia : FINTA.engana - FINTA.esperto * aperto())) return;
+    g.enganado = FINTA.tempo; g.mergulho = 0.5;
+    g.vy = (mira.y < MEIO_GOL ? -1 : 1) * FINTA.tomba;
+  }
+
   // super chute: de tempos em tempos um raio aparece num lugar sorteado do campo. Quem passar por cima, da criança ou do
   // computador, fica carregado, e o próximo chute certeiro (o da criança, com a barra no vermelho) leva o goleiro junto para dentro do gol
   const SUPER = { espera: [5, 11], fica: 10, guarda: 15, pega: 42, busca: 300, vermelho: 1.04, vel: 1750, alcance: 1100, empurra: 60, tonto: 0.8 };
@@ -1178,7 +1192,7 @@
   function zerarSuper() {
     raio.tipo = "raio"; raio.vez = Math.random() < 0.5; bola.bike = false;
     raio.ativo = false; raio.dono = null; raio.espera = SUPER.espera[0]; bola.super = false; bola.curva = null; arma.p = null;
-    gAzul.enganado = gVermelho.enganado = 0;
+    gAzul.enganado = gVermelho.enganado = gAzul.jaViu = gVermelho.jaViu = 0;
     gAzul.usouDefesa = gVermelho.usouDefesa = false;
     apagarLuva(gAzul); apagarLuva(gVermelho);
     rastro = []; faiscas = []; ondas = []; show.lento = show.treme = 0; show.zunindo = false;
@@ -1931,11 +1945,13 @@
     const nivel = eu.papel === "goleiro" ? NIVEL.distraido : g.bicho && g.bicho.tipo === "chefe" ? NIVEL.pesado : !temGente(g.time) ? misturar(NIVEL.rival, NIVEL.esperto, aperto()) : misturar(NIVEL.nosso, NIVEL.rival, APERTO.goleiro * aperto()); // o goleiro contra a criança é mais fácil
     g.dir = lado;
     g.mergulho = Math.max(0, (g.mergulho || 0) - dt);
+    g.jaViu = Math.max(0, (g.jaViu || 0) - dt);
 
     if (g.levado) { levar(g, dt); return; }
     if (g === eu) { goleiroEu(g, dt, lado); if (!foraDaArea(g) || podeTomar(g, dt)) defender(g); return; }
-    if (g.enganado > 0) { // caiu na cavadinha: fica no chão até a bola chegar; se ela passar nele, ainda é dele
+    if (g.enganado > 0) { // caiu na cavadinha ou no chute falso: fica no chão até a bola chegar; se ela passar nele, ainda é dele
       g.enganado -= dt; g.vx = 0;
+      if (g.jaViu > FINTA.lembra - FINTA.tempo) g.mergulho = Math.max(g.mergulho, 0.02); // no chute falso, só levanta no fim
       g.y = limitar(g.y + g.vy * dt, GOL.y1 + 40, GOL.y2 + 8); g.vy *= Math.exp(-3 * dt);
       defender(g); return;
     }
@@ -2357,6 +2373,7 @@
     else { c.marcador.tonto = 0; eu.roubo = 1; Som.tocar("defesa"); }
   }
 
+  Controles.podeFingir = () => mira.ativa && bola.dono === eu;
   const podeRasteira = () => bola.dono !== eu && bola.dono?.time !== eu.time && !devolveEspaco(eu);
   function jogador(dt) {
     const e = Cmd.eixo();
@@ -2366,7 +2383,10 @@
     if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
     if (noChao(eu, dt)) { Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
     if (toque && bola.dono === eu && !(eu.dribla > 0) && !devolveEspaco(eu) && tentarChapeu(e)) { mira.ativa = false; return; }
-    if (drible && !eu.cansa) {
+    if (drible === "finta") {
+      if (Cmd.remoto) Object.assign(mira, Cmd.mira(eu));
+      if (bola.dono === eu && mira.ativa && !(eu.dribla > 0) && !devolveEspaco(eu)) fingir(eu);
+    } else if (drible && !eu.cansa) {
       if (bola.dono === eu) driblar(e);
       else if (podeRasteira()) { // sem apontar, vai na direção da bola
         const parado = Math.hypot(e.x, e.y) < 0.25;
@@ -4034,7 +4054,7 @@
   function abrirSala(pedido) {
     fecharSala();
     if (eu.papel === "goleiro") escolher(azul);
-    const s = online = { dono: pedido.t === "criar", codigo: "", n: 0, gente: [], tamanho: 2, piso: campoEscolhido, jogando: false, partida: 0, campo: [], fotos: [], eventos: [], evento: 0, contas: [0, 0, 0, 0, 0], calado: false };
+    const s = online = { dono: pedido.t === "criar", codigo: "", n: 0, gente: [], tamanho: 2, piso: campoEscolhido, jogando: false, partida: 0, campo: [], fotos: [], eventos: [], evento: 0, contas: [0, 0, 0, 0, 0, 0], calado: false };
     s.rede = Sala.ligar(pedido, (texto, m) => { if (online === s) { if (m) doServidor(m); else if (s.dono) doAmigo(texto); else doDono(texto); } }, (motivo) => {
       if (online !== s) return;
       const emJogo = s.jogando;
@@ -4071,7 +4091,7 @@
         else for (const h of s.gente.filter((o) => o.n && !lista(m.gente).includes(o.n))) sairDaSala(h.n); // saiu enquanto eu estava fora
         for (const n of lista(m.gente)) if (!s.gente.some((h) => h.n === n)) chegarNaSala(n);
         contarSala();
-      } else { s.contas = [0, 0, 0, 0, 0]; contarMeuVisual(); }
+      } else { s.contas = [0, 0, 0, 0, 0, 0]; contarMeuVisual(); }
       if (primeira) irPara("sala");
     } else if (m.t === "entrou" && s.dono) chegarNaSala(numero(m.n));
     else if (m.t === "saiu" && s.dono) sairDaSala(numero(m.n));
@@ -4217,10 +4237,10 @@
     return {
       remoto: true,
       ouvir(l) {
-        const [x, y, marcas, ativa, miraY, forca, ...contas] = Array.from({ length: 11 }, (_, i) => numero(l[i]));
+        const [x, y, marcas, ativa, miraY, forca, ...contas] = Array.from({ length: 12 }, (_, i) => numero(l[i]));
         const d = Math.max(1, Math.hypot(x, y) / 100);
         e = { x: x / 100 / d, y: y / 100 / d }; corre = !!(marcas & 1); carrega = !!(marcas & 2); m = [ativa, miraY]; em = performance.now();
-        if (vistas) contas.forEach((c, i) => { if (c > vistas[i]) { if (i === 4) pronto[0] = "alto"; else if (i) pronto[i - 1] = true; else chute = limitar(forca / 100, 0.15, 1.2); } });
+        if (vistas) contas.forEach((c, i) => { if (c > vistas[i]) { if (i === 4) pronto[0] = "alto"; else if (i === 5) pronto[1] = "finta"; else if (i) pronto[i - 1] = true; else chute = limitar(forca / 100, 0.15, 1.2); } });
         vistas = contas;
       },
       eixo: () => performance.now() - em < 1500 ? e : nada(), // parou de mandar: solta o direcional
@@ -4409,7 +4429,7 @@
   function mandarComando(agora) {
     const s = online, c = s.contas, f = Controles.pegarChute(), antes = c.join();
     if (f !== null) { c[0]++; s.forca = Math.round(f * 100); s.miraDoChute = [mira.ativa ? 1 : 0, Math.round(mira.y)]; }
-    ["pegarPasse", "pegarDrible", "pegarChapeu"].forEach((k, i) => { const v = Controles[k](); if (v) c[v === "alto" ? 4 : i + 1]++; });
+    ["pegarPasse", "pegarDrible", "pegarChapeu"].forEach((k, i) => { const v = Controles[k](); if (v) c[v === "alto" ? 4 : v === "finta" ? 5 : i + 1]++; });
     Controles.pegarAperto();
     if (c.join() === antes && agora - (s.mandou || 0) < COMANDO) return;
     s.mandou = agora;
@@ -4606,7 +4626,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   if (window.__teste) Object.defineProperties(window.__teste, Object.getOwnPropertyDescriptors({ FASES, pato, chamarPato, entrarNoBolinha, marcarFase, vencerFase, irPara, corpoDe, get modoBolinha() { return modoBolinha; }, get bolasGanhas() { return bolasGanhas; }, set bolasGanhas(l) { bolasGanhas = l; }, set elemento(e) { elementoDoBolinha = e; }, set novaBolinha(v) { bolinhaNova = v; } }));
 

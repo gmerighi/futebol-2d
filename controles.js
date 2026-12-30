@@ -24,7 +24,7 @@
   // passe: toque rápido passa; segurando SEGURA_PASSE segundos, lança por cima
   var SEGURA_PASSE = 0.3;
   var passeId = null, passeInicio = 0, passePronto = false; // passePronto: false, "toque" ou "alto"
-  // drible
+  // drible: true é o drible; "finta" é o drible apertado com o chute carregando e a mira na tela (chute falso)
   var driblePronto = false;
   // correr: vale enquanto o dedo (ou o Shift) está apertado
   var correrId = null;
@@ -51,6 +51,14 @@
     chuteInicio = agora();
     apertoPronto = true;
     if (botao) botao.classList.add('apertado');
+  }
+
+  // quem sabe se dá para fingir é o jogo (podeFingir). Fingiu: o chute carregado some, e soltar o botão não chuta
+  function pedirDrible() {
+    if (!chuteInicio || !Controles.podeFingir()) { driblePronto = true; return; }
+    driblePronto = 'finta';
+    chuteInicio = 0;
+    if (botao) botao.classList.remove('apertado');
   }
 
   function iniciarPasse(id) {
@@ -132,7 +140,7 @@
       return;
     }
     if (botaoDrible && botaoDrible.contains(e.target)) {
-      driblePronto = true;
+      pedirDrible();
       e.preventDefault();
       return;
     }
@@ -167,6 +175,10 @@
 
   function aoMover(e) {
     if (e.pointerId === correrId) { escorregar(e); e.preventDefault(); return; }
+    if (e.pointerId === botaoId) { // o polegar escorrega do chute para o drible: chute falso
+      if (chuteInicio && dentro(botaoDrible, e) && Controles.podeFingir()) pedirDrible();
+      return;
+    }
     if (e.pointerId === stickId) {
       toqueX = e.clientX; toqueY = e.clientY;
       atualizarStick();
@@ -203,7 +215,7 @@
       return;
     }
     if (k === 'c' || k === 'C') {
-      if (baixo && !e.repeat) driblePronto = true;
+      if (baixo && !e.repeat) pedirDrible();
       return;
     }
     var mapa = {
@@ -287,7 +299,10 @@
       return p;
     },
 
-    // pedido de drible, uma única vez
+    // o jogo troca por uma função que diz se a pessoa está com a bola e a mira na tela
+    podeFingir: function () { return false; },
+
+    // pedido de drible, uma única vez: true, "finta" (chute falso) ou false
     pegarDrible: function () {
       var d = driblePronto;
       driblePronto = false;
