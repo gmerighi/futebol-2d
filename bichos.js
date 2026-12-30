@@ -39,6 +39,14 @@ const Bichos = (function () {
     mancha(c, "#f98a1c", () => gota(0.72)); mancha(c, "#ffe066", () => gota(0.42));
     c.restore();
   }
+  // gota d'água com a ponta para cima: o que a chama é para o fogo
+  function gota(c, x, y, alt, larg, t, semente = 0, giro = 0) {
+    const b = Math.sin(t * 7 + semente * 2.1) * larg * 0.16, h = alt * (1 + Math.sin(t * 9 + semente) * 0.08);
+    c.save(); c.translate(x, y); c.rotate(giro);
+    massa(c, () => { c.moveTo(b, -h); c.bezierCurveTo(larg * 0.15, -h * 0.65, larg * 0.62, -h * 0.4, larg / 2, -h * 0.1); c.quadraticCurveTo(0, larg * 0.45, -larg / 2, -h * 0.1); c.bezierCurveTo(-larg * 0.62, -h * 0.4, -larg * 0.15, -h * 0.65, b, -h); c.closePath(); }, "#8ad4fb", 2.5);
+    mancha(c, "#ffffff", () => oval(c, -larg * 0.16, -h * 0.28, larg * 0.11, h * 0.14, 0.3));
+    c.restore();
+  }
   function faisca(c, x, y, r, cor) { mancha(c, cor, () => { for (let i = 0; i < 8; i++) { const a = i / 8 * VOLTA, k = i % 2 ? r * 0.35 : r; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.closePath(); }); }
   function raiozinho(c, x, y, k, giro) {
     c.save(); c.translate(x, y); c.rotate(giro); c.scale(k, k);
@@ -144,6 +152,7 @@ const Bichos = (function () {
     if (r.pelo === "tufo" && liso === false && el !== "gelo") for (const x of [-7, 2, 9]) risco(c, tom(cor, 0.8), 1.7, () => { c.moveTo(xc + x - 5, yc - 3 + sobe); c.quadraticCurveTo(xc + x - 3, yc + 4, xc + x - 7, yc + 8 + sobe); });
     // costas do elemento
     if (el === "fogo") for (const [x, h, i] of [[-27, 15, 1], [-17, 20, 2], [-7, 17, 3]]) chama(c, x, yc - 10 + sobe, h, 12, t, i, -0.45);
+    if (el === "agua") for (const [x, h, i] of [[-27, 17, 1], [-17, 23, 2], [-7, 19, 3]]) gota(c, x, yc - 10 + sobe, h, 12, t, i, -0.55); // a crista nas costas
     if (el === "gelo") for (const [x, h, a] of [[-28, 14, -0.6], [-18, 19, -0.35], [-8, 15, -0.2]]) { c.save(); c.translate(x, yc - 10 + sobe); c.rotate(a); massa(c, () => { c.moveTo(-5, 3); c.lineTo(-2, -h); c.lineTo(5, 3); c.closePath(); }, "#a9e0f7", 2.6, () => mancha(c, "#ffffff", () => { c.moveTo(-5, 3); c.lineTo(-2, -h); c.lineTo(-1, 3); })); c.restore(); }
     if (el === "pedra") for (const [x, k] of [[-25, 4.5], [-14, 6], [-3, 4.5]]) massa(c, () => poligono(c, x, yc - 12 + sobe, k * 1.5, k, 6, 0.14), x === -14 ? "#6fb35a" : tom(cor, 0.86), 2.6);
     // pernas do lado de cá: na hora do chute a da frente vai até a bola
@@ -162,6 +171,7 @@ const Bichos = (function () {
     if (el === "fogo") for (const [x, h, a, i] of [[-12, 17, -0.55, 5], [-3, 25, -0.15, 6], [7, 19, 0.3, 7]]) chama(c, x, -12, h, 14, t, i, a);
     if (el === "raio") massa(c, () => { c.moveTo(-14, -9); c.lineTo(-19, -23); c.lineTo(-8, -18); c.lineTo(-6, -32); c.lineTo(3, -19); c.lineTo(12, -28); c.lineTo(12, -9); c.closePath(); }, cor, 3);
     if (el === "gelo") for (const [x, h, a] of [[-9, 13, -0.4], [0, 20, 0], [9, 13, 0.4]]) { c.save(); c.translate(x, -14); c.rotate(a); massa(c, () => { c.moveTo(-5.5, 4); c.lineTo(0, -h); c.lineTo(5.5, 4); c.closePath(); }, "#a9e0f7", 2.6, () => mancha(c, "#ffffff", () => { c.moveTo(-5.5, 4); c.lineTo(0, -h); c.lineTo(-0.5, 4); })); c.restore(); }
+    if (el === "agua") for (const [x, h, a, i] of [[-12, 18, -0.6, 5], [11, 17, 0.5, 7]]) gota(c, x, -12, h, 11, t, i, a);
     if (el === "agua") massa(c, () => { c.moveTo(-9, -13); c.bezierCurveTo(-15, -30, 2, -38, 12, -28); c.bezierCurveTo(5, -30, 1, -25, 8, -13); c.closePath(); }, "#8ad4fb", 3, () => mancha(c, "rgba(255,255,255,0.7)", () => oval(c, -5, -24, 2.2, 6, 0.3)));
     const cabeca = () => el === "pedra" ? poligono(c, 0, 0, R + 1.5, R, 8, 0.06) : r.pelo === "cacho" ? oval(c, 0, 1, R - 0.5, R - 1) : r.pelo && !liso ? tufos(c, 0, 0, R + 1.6, R + 0.8, 17, 0.06, 1, 0.1) : oval(c, 0, 0, R + 0.5, R - 0.5);
     massa(c, cabeca, r.marca === "sela" ? "#b56a33" : cor, 3, () => {
@@ -205,7 +215,7 @@ const Bichos = (function () {
     c.save(); c.lineCap = "round";
     for (const [x, y, s] of [[9, 10, 1], [9, -10, -1], [-comp + 5, 10, -1], [-comp + 5, -10, 1]]) massa(c, () => oval(c, x + s * anda * 8, y, 7, 4.6), r.claro, 2.4);
     c.save(); c.translate(-comp, 0); c.rotate(Math.sin(t * 12) * 0.5);
-    if (el === "fogo") chama(c, 2, 0, 24, 14, t, 1, -Math.PI / 2); else massa(c, () => oval(c, -9, 0, 12, r.rabo === "pluma" ? 6 : 3.6), r.cor, 2.6);
+    if (el === "fogo") chama(c, 2, 0, 24, 14, t, 1, -Math.PI / 2); else if (el === "agua") gota(c, 0, 0, 26, 15, t, 1, -Math.PI / 2); else massa(c, () => oval(c, -9, 0, 12, r.rabo === "pluma" ? 6 : 3.6), r.cor, 2.6);
     c.restore();
     massa(c, () => r.pelo && el !== "agua" ? tufos(c, -5, 0, comp + 1, 14.5, 14, 0.08, r.pelo === "cacho" ? 0 : 1) : oval(c, -5, 0, comp, 13), r.cor, 3, () => {
       if (r.marca === "sela") mancha(c, "#2f2a2a", () => oval(c, -9, 0, comp * 0.7, 11));
@@ -213,6 +223,7 @@ const Bichos = (function () {
       mancha(c, "rgba(255,255,255,0.35)", () => oval(c, -6, -5, comp * 0.6, 3));
     });
     if (el === "fogo") for (let i = 0; i < 3; i++) chama(c, -2 - i * 9, 0, 17, 11, t, i, -Math.PI / 2);
+    if (el === "agua") for (let i = 0; i < 3; i++) gota(c, -2 - i * 9, 0, 18, 11, t, i, -Math.PI / 2);
     massa(c, () => c.roundRect(6, -11, 7, 22, 3.5), o.bandana || r.bandana || "#2563eb", 2.4);
     massa(c, () => oval(c, 32, 0, 9 * r.foc, 6.6), r.marca === "mascara" ? "#4a403c" : r.claro, 2.6);
     massa(c, () => oval(c, 20, 0, 14.5, 14.5), r.marca === "sela" ? "#b56a33" : r.cor);
@@ -240,12 +251,20 @@ const Bichos = (function () {
       risco(c, "#b9c1ca", 2, () => { for (let i = 0; i < 3; i++) { const a = fase * 1.5 + i * VOLTA / 3; c.moveTo(-1 + Math.cos(a) * 5, -10 + Math.sin(a) * 5); c.lineTo(-1 + Math.cos(a) * 8.5, -10 + Math.sin(a) * 8.5); } }); base = -19;
     }
     const y = base + treme;
+    // boia de pato na cintura: a metade de trás antes do tronco, a da frente depois
+    const boia = (de, ate) => { for (const [cor, larg] of [[TINTA, 13], ["#ffd21f", 8]]) risco(c, cor, larg, () => c.ellipse(-1, y - 4, 22, 7.5, 0, de, ate)); };
+    if (o.agua) boia(Math.PI, VOLTA);
     // braço de lá, tronco, braço de cá
     const braco = (x, cor, a) => { c.save(); c.translate(x, y - 20); c.rotate(a); massa(c, () => c.roundRect(-3, 0, 6, 15, 3), "#5b6672", 2.4); massa(c, () => { c.arc(0, 17, 6, 0.6, Math.PI - 0.6, true); c.lineTo(-2, 17); c.lineTo(2, 17); c.closePath(); }, cor, 2.4); c.restore(); };
     braco(13, tom(l.cor, 0.8), -0.5 - anda * 0.6);
     massa(c, () => c.roundRect(-17, y - 25, 33, 27, 7), l.cor, 3, () => { mancha(c, "rgba(0,0,0,0.16)", () => c.rect(-20, y - 7, 40, 12)); brilho(-13, y - 22, 16, 3.5); });
     massa(c, () => c.roundRect(-1, y - 17, 12, 10, 3), "#2b2f36", 2.2); mancha(c, Math.sin(t * 6 + o.tipo) > 0 ? l.luz : tom(l.luz, 0.6), () => oval(c, 5, y - 12, 3, 3));
     for (const x of [-12, -7]) mancha(c, tom(l.cor, 0.6), () => oval(c, x, y - 3, 1.5, 1.5));
+    if (o.agua) {
+      boia(0, Math.PI);
+      risco(c, "rgba(255,255,255,0.8)", 2, () => c.ellipse(-1, y - 5, 21, 7, 0, 1.9, 2.7));
+      massa(c, () => oval(c, 21, y - 12, 7.5, 7), "#ffd21f", 2.4); massa(c, () => { c.moveTo(27, y - 13); c.lineTo(35, y - 10); c.lineTo(27, y - 8); c.closePath(); }, "#f98a1c", 2.2); mancha(c, TINTA, () => oval(c, 23, y - 14, 1.6, 1.9));
+    }
     braco(-13, l.cor, 0.35 + anda * 0.6);
     // cabeça
     c.translate(2, y - 26); c.rotate(anda * 0.05 + (o.humor === "tonto" ? Math.sin(t * 14) * 0.25 : 0));
@@ -256,6 +275,10 @@ const Bichos = (function () {
     if (o.humor === "tonto") risco(c, l.luz, 2.2, () => { for (const x of [-1, 11]) { c.moveTo(x - 3, -13.5); c.lineTo(x + 3, -7.5); c.moveTo(x + 3, -13.5); c.lineTo(x - 3, -7.5); } });
     else { mancha(c, l.luz, () => { c.moveTo(-5, -14); c.lineTo(3, -11.5); c.lineTo(3, -7.5); c.lineTo(-4, -7.5); c.closePath(); }); mancha(c, l.luz, () => { c.moveTo(16, -14); c.lineTo(8, -11.5); c.lineTo(8, -7.5); c.lineTo(15, -7.5); c.closePath(); }); }
     massa(c, () => oval(c, -14, -10, 4.4, 5.6), l.detalhe, 2.4);
+    if (o.agua) { // óculos de mergulho por cima do visor, com a lente clara para os olhos aparecerem
+      risco(c, TINTA, 5.5, () => { c.moveTo(-19, -11); c.lineTo(-8, -11); }); risco(c, "#1663b5", 3, () => { c.moveTo(-19, -11); c.lineTo(-8, -11); });
+      for (const x of [-1, 11.5]) { mancha(c, "rgba(150,225,255,0.38)", () => oval(c, x, -10.5, 6.6, 6.8)); for (const [cor, larg] of [[TINTA, 4.6], ["#1e9be0", 2.4]]) risco(c, cor, larg, () => oval(c, x, -10.5, 6.6, 6.8)); risco(c, "#ffffff", 1.5, () => c.arc(x, -10.5, 4, 3.6, 4.6)); }
+    }
     c.restore();
     return 78;
   }
@@ -268,11 +291,103 @@ const Bichos = (function () {
     massa(c, () => c.roundRect(-9, -13, 25, 26, 8), tom(l.cor, 1.2), 3); massa(c, () => c.roundRect(10, -9, 7, 18, 3), "#20242b", 2.4);
     mancha(c, l.luz, () => { oval(c, 14, -5, 2, 2.6); }); mancha(c, l.luz, () => { oval(c, 14, 5, 2, 2.6); });
     massa(c, () => oval(c, -3, 0, 4, 4), Math.sin(t * 6) > 0 ? l.luz : tom(l.luz, 0.6), 2.2);
+    if (o.agua) { // boia em volta, cabeça do pato de lado, e as lentes dos óculos
+      for (const [cor, larg] of [[TINTA, 13], ["#ffd21f", 8]]) risco(c, cor, larg, () => oval(c, -3, 0, 19, 21));
+      massa(c, () => oval(c, 11, 22, 7, 7), "#ffd21f", 2.4); massa(c, () => { c.moveTo(16, 19); c.lineTo(25, 22); c.lineTo(16, 26); c.closePath(); }, "#f98a1c", 2.2); mancha(c, TINTA, () => oval(c, 12, 20, 1.7, 1.7));
+      for (const s of [-1, 1]) { mancha(c, "rgba(150,225,255,0.5)", () => oval(c, 14, s * 5.5, 4.6, 5)); for (const [cor, larg] of [[TINTA, 4], ["#1e9be0", 2]]) risco(c, cor, larg, () => oval(c, 14, s * 5.5, 4.6, 5)); }
+    }
+    c.restore();
+  }
+
+  // ---------- chefe de água: robô-aquário ----------
+  const PETROLEO = "#1d6673", LATAO = "#d3a046", CIANO = "#5ff2ff";
+  // peixinho laranja, com o centro na origem, olhando para onde "lado" aponta
+  function peixe(c, x, y, lado, t, tonto, k = 1) {
+    c.save(); c.translate(x, y); c.scale(lado * k, k);
+    const rabinho = Math.sin(t * (tonto ? 18 : 9)) * 3.5;
+    massa(c, () => { c.moveTo(-9, 0); c.lineTo(-19, -8 + rabinho); c.quadraticCurveTo(-15, rabinho * 0.5, -19, 8 + rabinho); c.closePath(); }, "#ff7a12", 2.4);
+    massa(c, () => { c.moveTo(-4, -8); c.quadraticCurveTo(1, -16, 7, -8); c.closePath(); }, "#ff7a12", 2.2);
+    massa(c, () => oval(c, 1, 0, 13, 9.5), "#ff9a1f", 2.6, () => mancha(c, "#ffd27a", () => oval(c, 3, 7, 11, 5)));
+    massa(c, () => oval(c, 6, -2, 4.8, 5), "#ffffff", 1.8);
+    if (tonto) risco(c, TINTA, 1.8, () => { c.moveTo(3.4, -4.6); c.lineTo(8.6, 0.6); c.moveTo(8.6, -4.6); c.lineTo(3.4, 0.6); });
+    else mancha(c, TINTA, () => oval(c, 7.2, -1.8, 2.4, 2.8));
+    risco(c, TINTA, 1.6, () => { c.moveTo(10, 4); c.quadraticCurveTo(12, 5.5, 13.4, 3.4); });
+    c.restore();
+  }
+  // o vidro cheio d'água com o peixe nadando; "forma" desenha o contorno, (x, y) é o meio e rx, ry o tamanho
+  function aquario(c, forma, x, y, rx, ry, t, tonto) {
+    massa(c, forma, "#d6f4ff", 0, () => {
+      const onda = tonto ? 9 : 2.8, nivel = y - ry * 0.55, inclina = Math.sin(t * (tonto ? 10 : 2.6)) * (tonto ? 11 : 3);
+      mancha(c, "#2f9fd8", () => { c.moveTo(x - rx - 2, nivel + inclina); c.quadraticCurveTo(x - rx * 0.5, nivel + inclina - onda * 2, x, nivel); c.quadraticCurveTo(x + rx * 0.5, nivel - inclina + onda * 2, x + rx + 2, nivel - inclina); c.lineTo(x + rx + 2, y + ry + 2); c.lineTo(x - rx - 2, y + ry + 2); c.closePath(); });
+      for (let i = 0; i < 3; i++) { const s = (t * 0.55 + i * 0.34) % 1; risco(c, "rgba(255,255,255,0.85)", 1.4, () => oval(c, x - rx * 0.55 + i * rx * 0.55, y + ry - s * ry * 1.4, 2 + i * 0.5, 2 + i * 0.5)); }
+      const vai = Math.sin(t * 1.7);
+      peixe(c, x + vai * (rx - 17), y + ry * 0.2 + Math.sin(t * 3.4) * (tonto ? 8 : 2.5), Math.cos(t * 1.7) >= 0 ? 1 : -1, t, tonto);
+    });
+    for (const [cor, larg] of [[TINTA, 8], [LATAO, 4]]) { c.beginPath(); forma(); c.lineWidth = larg; c.lineJoin = "round"; c.strokeStyle = cor; c.stroke(); }
+    risco(c, "rgba(255,255,255,0.8)", 3, () => { c.moveTo(x - rx + 6, y + ry * 0.15); c.quadraticCurveTo(x - rx + 6, y - ry + 7, x - rx * 0.25, y - ry + 6); });
+  }
+  // esguicho: gotas saindo em arco da boca do cano, na direção "a"
+  function esguicho(c, x, y, a, t, semente) {
+    c.save(); c.translate(x, y); c.rotate(a); c.scale(1.3, 1.3);
+    gota(c, 0, 0, 17, 13, t, semente);
+    for (let i = 0; i < 3; i++) { const s = (t * 1.5 + i / 3 + semente * 0.17) % 1; mancha(c, "#8ad4fb", () => oval(c, -s * 20 + Math.sin(i * 2.4) * 3, -15 - s * 22 + s * s * 20, 3.6 * (1 - s * 0.5), 4.4 * (1 - s * 0.5))); }
+    c.restore();
+  }
+  // braço de mangueira: gomos até a luva grande
+  function mangueira(c, comp) {
+    risco(c, TINTA, 17, () => { c.moveTo(0, 0); c.lineTo(0, comp); });
+    risco(c, "#2b8a96", 11, () => { c.moveTo(0, 0); c.lineTo(0, comp); });
+    for (let y = 6; y < comp; y += 7) risco(c, TINTA, 2.2, () => { c.moveTo(-6.5, y); c.quadraticCurveTo(0, y + 3, 6.5, y); });
+  }
+  function chefeAgua(c, o) {
+    const { t = 0, fase = 0, corre = 0, abre = 0 } = o, anda = Math.sin(fase) * corre, tonto = o.humor === "tonto";
+    c.save(); c.lineCap = "round";
+    for (const s of [1, -1]) { c.save(); c.translate(s * 15 - 2, -28); c.rotate(s * anda * 0.4); massa(c, () => c.roundRect(-8, 0, 16, 20, 5), tom(PETROLEO, 0.75), 3); massa(c, () => c.roundRect(-12, 16, 28, 13, 5), s > 0 ? tom(LATAO, 0.82) : LATAO, 3.2); c.restore(); }
+    // canos nas costas, soltando água
+    esguicho(c, -41, -118, -0.6, t, 1); esguicho(c, -18, -128, -0.12, t, 5);
+    for (const [x, y, a] of [[-38, -113, -0.55], [-18, -121, -0.1]]) { c.save(); c.translate(x, y); c.rotate(a); massa(c, () => c.roundRect(-7, -2, 14, 36, 3), tom(LATAO, 0.85), 3); massa(c, () => c.roundRect(-11, -9, 22, 10, 4), LATAO, 3); c.restore(); }
+    const braco = (x, a, cor) => { c.save(); c.translate(x, -76); c.rotate(a); mangueira(c, 30); massa(c, () => c.roundRect(-11, 27, 22, 8, 3), LATAO, 2.8); massa(c, () => { c.moveTo(-11, 36); c.bezierCurveTo(-18, 62, 18, 62, 11, 36); c.closePath(); }, cor, 3.2, () => mancha(c, "rgba(255,255,255,0.3)", () => oval(c, -6, 42, 3, 7, 0.3))); massa(c, () => oval(c, x > 0 ? -12 : 12, 43, 5, 8, x > 0 ? 0.5 : -0.5), cor, 2.8); c.restore(); };
+    const alto = abre * 2.2;
+    braco(30, -0.55 - alto - anda * 0.15, "#c9432f");
+    massa(c, () => { c.moveTo(-34, -78); c.quadraticCurveTo(-34, -92, -20, -92); c.lineTo(24, -92); c.quadraticCurveTo(38, -92, 38, -78); c.lineTo(32, -34); c.quadraticCurveTo(30, -24, 20, -24); c.lineTo(-18, -24); c.quadraticCurveTo(-28, -24, -30, -34); c.closePath(); }, PETROLEO, 3.6, () => { mancha(c, "rgba(0,0,0,0.2)", () => c.rect(-40, -40, 90, 20)); mancha(c, "rgba(255,255,255,0.22)", () => c.roundRect(-28, -88, 34, 5, 2.5)); });
+    massa(c, () => c.roundRect(-22, -30, 46, 8, 4), LATAO, 2.8); // cinto
+    // barriga de vidro
+    aquario(c, () => c.roundRect(-22, -82, 52, 48, 19), 4, -58, 26, 24, t, tonto);
+    for (const [x, y] of [[-28, -80], [-26, -36], [33, -80], [28, -36]]) mancha(c, LATAO, () => oval(c, x, y, 3, 3));
+    braco(-31, 0.55 + alto + anda * 0.15, "#e2563b");
+    // cabeça: capacete redondo de mergulho
+    c.translate(8, -92 + Math.sin(t * 3)); c.rotate(tonto ? Math.sin(t * 12) * 0.2 : 0);
+    massa(c, () => c.roundRect(-20, -8, 42, 12, 5), tom(LATAO, 0.82), 3);
+    massa(c, () => c.roundRect(-6, -53, 14, 9, 3), tom(LATAO, 0.82), 2.8); risco(c, TINTA, 4, () => { c.moveTo(-10, -53); c.lineTo(12, -53); });
+    massa(c, () => oval(c, 1, -25, 23, 23), LATAO, 3.6, () => { mancha(c, "rgba(0,0,0,0.16)", () => oval(c, -4, -4, 26, 12)); mancha(c, "rgba(255,255,255,0.4)", () => oval(c, -9, -40, 9, 4, -0.5)); });
+    massa(c, () => oval(c, -16, -23, 5, 7), tom(LATAO, 0.78), 2.6);
+    massa(c, () => oval(c, 6, -23, 16, 15), "#0e2b3a", 3, () => mancha(c, "rgba(255,255,255,0.18)", () => oval(c, 0, -33, 9, 3, -0.5)));
+    if (tonto) risco(c, CIANO, 3.2, () => { for (const x of [-1, 13]) { c.moveTo(x - 4, -27); c.lineTo(x + 4, -19); c.moveTo(x + 4, -27); c.lineTo(x - 4, -19); } });
+    else for (const [a, b] of [[-7, 4], [20, 9]]) massa(c, () => { c.moveTo(a, -29); c.lineTo(b, -23); c.lineTo(b, -17); c.lineTo(a + (a < 0 ? 2 : -2), -17); c.closePath(); }, CIANO, 2);
+    for (const x of [-4, 16]) mancha(c, TINTA, () => oval(c, x, -6, 1.8, 1.8));
+    c.restore();
+    return 142;
+  }
+  function chefeAguaDeCima(c, o) {
+    const { t = 0, abre = 0 } = o, tonto = o.humor === "tonto";
+    c.save(); c.lineCap = "round";
+    for (const s of [-1, 1]) {
+      c.save(); c.translate(abre * 6, s * 26); c.rotate(s > 0 ? 0 : Math.PI); mangueira(c, 22 + abre * 8); c.restore();
+      massa(c, () => oval(c, abre * 10, s * (56 + abre * 8), 13, 12), "#e2563b", 3);
+      massa(c, () => oval(c, 10 + abre * 10, s * (48 + abre * 8), 6, 5), "#e2563b", 2.6);
+    }
+    massa(c, () => c.roundRect(-27, -33, 48, 66, 16), PETROLEO, 3.6, () => mancha(c, "rgba(255,255,255,0.18)", () => c.rect(-22, -29, 6, 58)));
+    for (const s of [-1, 1]) { esguicho(c, -30, s * 23, -Math.PI / 2 - s * 0.3, t, s + 2); massa(c, () => oval(c, -23, s * 23, 8, 8), LATAO, 3); mancha(c, "#0e2b3a", () => oval(c, -23, s * 23, 3.6, 3.6)); }
+    aquario(c, () => oval(c, -7, 0, 22, 26), -7, 0, 22, 26, t, tonto);
+    massa(c, () => oval(c, 26, 0, 12, 15), LATAO, 3.4, () => mancha(c, "rgba(255,255,255,0.35)", () => oval(c, 22, -8, 5, 3.5)));
+    massa(c, () => oval(c, 31, 0, 6.5, 11), "#0e2b3a", 2.6);
+    for (const s of [-1, 1]) mancha(c, CIANO, () => oval(c, 32.5, s * 4.6, 2.6, 3.6));
     c.restore();
   }
 
   // chefe de fogo: fornalha com braços compridos. o: { t, fase, corre, abre 0 a 1 (mergulho), humor }
   function chefe(c, o) {
+    if (o.agua) return chefeAgua(c, o);
     const { t = 0, fase = 0, corre = 0, abre = 0 } = o, anda = Math.sin(fase) * corre, aco = "#4b4653", quente = 0.5 + Math.sin(t * 5) * 0.5;
     c.save(); c.lineCap = "round";
     for (const s of [1, -1]) { c.save(); c.translate(s * 15 - 2, -28); c.rotate(s * anda * 0.4); massa(c, () => c.roundRect(-8, 0, 16, 20, 5), "#38343f", 3); massa(c, () => c.roundRect(-12, 16, 28, 13, 5), s > 0 ? tom(aco, 0.85) : aco, 3.2); c.restore(); }
@@ -299,6 +414,7 @@ const Bichos = (function () {
     return 142;
   }
   function chefeDeCima(c, o) {
+    if (o.agua) return chefeAguaDeCima(c, o);
     const { t = 0, abre = 0 } = o, aco = "#4b4653";
     c.save();
     for (const s of [-1, 1]) { massa(c, () => c.roundRect(-8 + abre * 6, s > 0 ? 20 : -50 - abre * 8, 16, 30 + abre * 8, 7), "#38343f", 3); massa(c, () => c.roundRect(-11 + abre * 8, s > 0 ? 40 + abre * 8 : -58 - abre * 8, 24, 18, 6), aco, 3); }
@@ -312,7 +428,7 @@ const Bichos = (function () {
   // ---------- dragão-pato ----------
   // voa com a origem no meio do corpo. o: { t, sopra 0 a 1 }
   function dragao(c, o) {
-    const { t = 0, sopra = 0 } = o, bate = Math.sin(t * 9), verde = "#2f9e5b", asa = "#d8432b";
+    const { t = 0, sopra = 0 } = o, bate = Math.sin(t * 9), verde = o.agua ? "#1c9aa6" : "#2f9e5b", asa = o.agua ? "#2f6fd6" : "#d8432b";
     c.save(); c.lineCap = "round"; c.translate(0, -bate * 4);
     const desenharAsa = (x, k, cor) => { c.save(); c.translate(x, -10); c.scale(1, -(0.35 + bate * 0.65) * k); massa(c, () => { c.moveTo(14, 0); c.quadraticCurveTo(10, 36, -14, 54); c.quadraticCurveTo(-14, 38, -24, 34); c.quadraticCurveTo(-28, 24, -40, 24); c.quadraticCurveTo(-34, 10, -16, 0); c.closePath(); }, cor, 3, () => risco(c, "rgba(0,0,0,0.35)", 2, () => { c.moveTo(6, 2); c.lineTo(-13, 50); c.moveTo(2, 2); c.lineTo(-38, 24); })); c.restore(); };
     desenharAsa(6, 0.9, tom(asa, 0.75));
@@ -330,7 +446,7 @@ const Bichos = (function () {
     // cabeça
     c.save(); c.translate(30, -44); c.rotate(-sopra * 0.12);
     for (const [x, a] of [[-7, -0.5], [4, -0.15]]) { c.save(); c.translate(x, -13); c.rotate(a); massa(c, () => { c.moveTo(-4.5, 3); c.quadraticCurveTo(-6, -10, -10, -16); c.quadraticCurveTo(4, -13, 5, 3); c.closePath(); }, "#f8e7b0", 2.6); c.restore(); }
-    massa(c, () => oval(c, 0, 0, 17, 16), "#1f8a4c", 3.2, () => mancha(c, "rgba(255,255,255,0.28)", () => oval(c, -3, -10, 9, 3.5)));
+    massa(c, () => oval(c, 0, 0, 17, 16), o.agua ? "#147f8c" : "#1f8a4c", 3.2, () => mancha(c, "rgba(255,255,255,0.28)", () => oval(c, -3, -10, 9, 3.5)));
     const abre = sopra * 9;
     massa(c, () => { c.moveTo(9, 6); c.quadraticCurveTo(24, 6 + abre, 34, 7 + abre); c.quadraticCurveTo(32, 13 + abre, 10, 12); c.closePath(); }, "#d9680f", 2.8);
     massa(c, () => { c.moveTo(9, -4); c.quadraticCurveTo(20, -5, 27, 0); c.quadraticCurveTo(39, -1, 38, 5); c.quadraticCurveTo(26, 9, 9, 7); c.closePath(); }, "#f98a1c", 3, () => mancha(c, "rgba(255,255,255,0.4)", () => oval(c, 18, -1, 8, 1.8)));

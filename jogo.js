@@ -1006,7 +1006,61 @@
     }
     ctx.closePath();
   }
+  // bolha de sabão grande: transparente no meio, borda clara e dois brilhos; treme de leve
+  function bolha(x, y, r, fase) {
+    const a = 1 + Math.sin(estado.t * 6 + fase) * 0.035, rx = r * a, ry = r * (2 - a);
+    ctx.save();
+    const tinta = ctx.createRadialGradient(x, y, r * 0.35, x, y, r);
+    tinta.addColorStop(0, "rgba(190,235,255,0.10)"); tinta.addColorStop(1, "rgba(150,220,255,0.55)");
+    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = tinta; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = "#1663b5"; ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = "#e6f8ff"; ctx.stroke();
+    ctx.lineCap = "round"; ctx.lineWidth = Math.max(2.5, r * 0.1); ctx.strokeStyle = "#ffffff";
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.72, ry * 0.72, 0, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x + rx * 0.45, y + ry * 0.45, r * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // o meio e o tamanho da bolha que envolve alguém, nas duas visões
+  function centroBolha(p) {
+    const cao = p.bicho.tipo === "cao", k = cao ? (p.papel === "goleiro" ? 1.35 : 1.15) : 1.12, alto = alturaPreso(p);
+    return cima() ? { x: p.x, y: p.y - 12 - alto * 0.4, r: (cao ? 56 : 46) * k } : { x: p.x, y: p.y - alto - 38 * k, r: (cao ? 58 : 52) * k };
+  }
+  function bolhaEmVolta(p) {
+    const t = tempoPreso(p), c = centroBolha(p);
+    if (t < BOLHA.sobe + BOLHA.flutua) bolha(c.x + Math.sin(t * 5) * 3, c.y, c.r * Math.min(1, 0.75 + t), p.x);
+  }
+  function desenharEstalos() {
+    ctx.save(); ctx.lineCap = "round";
+    for (const e of estalos) {
+      const v = e.t / ESTALO, r = e.r * (1 + v * 0.45);
+      ctx.globalAlpha = 1 - v * v;
+      for (let i = 0; i < 4; i++) { // o que sobra da película
+        const a = i * Math.PI / 2 + 0.5;
+        for (const [cor, larg] of [["#1f86cf", 4], ["#d3f1ff", 2]]) { ctx.strokeStyle = cor; ctx.lineWidth = larg * (1 - v * 0.5); ctx.beginPath(); ctx.arc(e.x, e.y, r, a, a + 0.85 - v * 0.45); ctx.stroke(); }
+      }
+      ctx.fillStyle = "#38a5ea";
+      for (let i = 0; i < 10; i++) { // gotas para fora, caindo
+        const a = i / 10 * Math.PI * 2 + 0.2, d = e.r * (0.95 + v * (0.6 + (i % 3) * 0.18)), tam = (i % 2 ? 4.5 : 6) * (1 - v * 0.45);
+        const x = e.x + Math.cos(a) * d, y = e.y + Math.sin(a) * d + v * v * 46;
+        ctx.beginPath(); ctx.arc(x, y, tam, 0, Math.PI * 2); ctx.moveTo(x - tam * 0.9, y - tam * 0.4); ctx.lineTo(x - Math.cos(a) * tam * 2, y - Math.sin(a) * tam * 2); ctx.lineTo(x + tam * 0.9, y - tam * 0.4); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  function desenharBolhaNoChao(q) {
+    const aviso = Math.min(1, q.t / LAVA.aviso), some = limitar((q.t - LAVA.aviso - LAVA.dura) / LAVA.esfria, 0, 1);
+    ctx.save(); ctx.globalAlpha = (0.35 + aviso * 0.65) * (1 - some);
+    // a poça d'água marca o tamanho que vale
+    ctx.beginPath(); contornoPoca(q, 0.45 + aviso * 0.55); ctx.fillStyle = "rgba(30,120,200,0.55)"; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = "#e6f8ff"; ctx.stroke();
+    if (q.t < LAVA.aviso) { // enchendo: bolhinhas e a bolha que cresce
+      for (let i = 0; i < 5; i++) { const v = (estado.t * 0.9 + i * 0.21) % 1, a = q.forma + i * 1.3; bolha(q.x + Math.cos(a) * 40, q.y + Math.sin(a) * 18 - v * 22, 4 + v * 5, i); }
+      bolha(q.x, q.y - 26 * aviso, 40 * aviso, q.forma);
+    } else bolha(q.x, q.y - 34 - some * 20, 50 * (1 + some * 0.4), q.forma);
+    ctx.restore();
+  }
   function desenharPoca(q) {
+    if (q.bolha) { desenharBolhaNoChao(q); return; }
     if (q.t < LAVA.aviso) { // esquenta por baixo: o brilho cresce sem piscar
       const v = q.t / LAVA.aviso;
       ctx.save(); ctx.globalAlpha = 0.25 + v * 0.6;
@@ -1047,8 +1101,8 @@
         ctx.globalAlpha = 1 - v * v; ctx.fillStyle = "#ffe08a"; ctx.beginPath(); ctx.arc(x, y, 3 + v * 10, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (estado.tela !== "inicio") for (const q of pocas) desenharPoca(q);
     }
+    if (estado.tela !== "inicio") for (const q of pocas) desenharPoca(q);
     if (piso.onda && onda.ativa && estado.tela !== "inicio") desenharOnda();
   }
   // arquibancada de cima: degraus com as cabeças enfileiradas
@@ -1214,6 +1268,8 @@
     faiscas = faiscas.filter((f) => f.vida > 0);
     for (const o of ondas) o.t += dt;
     ondas = ondas.filter((o) => o.t < 0.5);
+    for (const e of estalos) e.t += dt;
+    estalos = estalos.filter((e) => e.t < ESTALO);
     show.treme = Math.max(0, show.treme - dt * 1.6);
     if (bola.super) {
       const y = bola.y - RAIO_BOLA - bola.z;
@@ -1229,7 +1285,7 @@
     if (carrega !== show.zunindo) { show.zunindo = carrega; Som.tocar(carrega ? "carga" : "carga-fim"); }
     if (eu.papel === "goleiro" || estado.tela !== "jogo" || visitante()) return;
     if (raio.ativo) {
-      const p = linha.find((o) => dist(o, raio) < SUPER.pega);
+      const p = linha.find((o) => !preso(o) && dist(o, raio) < SUPER.pega);
       if (p) { raio.ativo = false; raio.dono = p; raio.prazo = SUPER.guarda; Som.tocar("raio"); }
       else if ((raio.fica -= dt) <= 0) sortearRaio(); // ninguém foi buscar: muda de lugar
     } else if (raio.dono) { // demorou para usar: o raio volta para o campo (não no meio de um chute que já está carregando)
@@ -1598,9 +1654,22 @@
   // distrai: chance de cada jogador do computador não reparar numa poça
   const LAVA = { espera: [4, 9], aviso: 1.8, dura: 6, esfria: 0.8, rx: 64, ry: 34, tonto: 1.1, pulo: 0.55, foge: 170, livre: 1.5, distrai: 0.3, juntas: 3 };
   let pocas = [], proximaPoca = 5;
+  // bolha do dragão-pato da fase da Água: avisa, ocupa o mesmo lugar e é desviada como a poça, mas prende quem encosta
+  const BOLHA = { sobe: 0.3, flutua: 1.3, cai: 0.25, alto: 70, livre: 1.5 };
+  // o estouro é fino, para quem estava dentro continuar visível: a película abre em arcos e as gotas saltam e caem
+  const ESTALO = 0.35;
+  let estalos = []; // { p (quem estava dentro) ou x e y, r, t }
+  const preso = (p) => !!p.bolha && p.susto > 0; // quem zera o susto (gol, falta) também solta
+  const tempoPreso = (p) => BOLHA.sobe + BOLHA.flutua + BOLHA.cai - p.susto;
+  function alturaPreso(p) {
+    const t = tempoPreso(p), estoura = BOLHA.sobe + BOLHA.flutua;
+    if (t < BOLHA.sobe) return BOLHA.alto * Math.sin(t / BOLHA.sobe * Math.PI / 2);
+    if (t < estoura) return BOLHA.alto + Math.sin((t - BOLHA.sobe) * 7) * 5;
+    return BOLHA.alto * Math.max(0, 1 - ((t - estoura) / BOLHA.cai) ** 2);
+  }
   const aberta = (q) => q.t > LAVA.aviso && q.t < LAVA.aviso + LAVA.dura;
   const naPoca = (q, o, k = 1) => Math.hypot((o.x - q.x) / LAVA.rx, (o.y - q.y) / LAVA.ry) < k;
-  function abrirPoca(x, y) { pocas.push({ x, y, t: 0, forma: Math.random() * 6, distraidos: linha.filter(() => Math.random() < LAVA.distrai) }); }
+  function abrirPoca(x, y, bolha = false) { pocas.push({ x, y, bolha, t: 0, forma: Math.random() * 6, distraidos: linha.filter(() => Math.random() < LAVA.distrai) }); }
   // fora das áreas e longe de quem está em campo, da bola, do raio e das outras poças
   function sortearPoca() {
     for (let i = 0; i < 14; i++) {
@@ -1610,14 +1679,23 @@
       return;
     }
   }
+  function largarBola(p, tempo, vx, vy, vz) {
+    if (bola.dono !== p) return;
+    Object.assign(bola, { dono: null, livreDe: p, livreT: tempo, vx, vy, vz, recebe: null });
+    if (p === eu) mira.ativa = false;
+  }
+  function prender(p, q) {
+    p.bolha = true; p.susto = BOLHA.sobe + BOLHA.flutua + BOLHA.cai; p.imune = p.susto + BOLHA.livre;
+    p.vx = p.vy = 0; p.rasteira = p.chao = p.dribla = p.mergulho = p.chuteT = 0;
+    largarBola(p, p.susto, p.dir * 230, (p.y > CENTRO.y ? -1 : 1) * 90, 160);
+    pocas.splice(pocas.indexOf(q), 1); // cada bolha pega um só: agora ela é a que sobe com ele
+    Som.tocar("bolha");
+  }
   function queimar(p, q) {
     const dx = (p.x - q.x) / LAVA.rx || p.dir * -0.1, dy = (p.y - q.y) / LAVA.ry, d = Math.hypot(dx, dy);
-    p.susto = LAVA.tonto; p.imune = LAVA.tonto + LAVA.livre; p.foge = [dx / d, dy / d];
+    p.bolha = false; p.susto = LAVA.tonto; p.imune = LAVA.tonto + LAVA.livre; p.foge = [dx / d, dy / d];
     p.rasteira = p.chao = p.dribla = p.mergulho = 0;
-    if (bola.dono === p) {
-      Object.assign(bola, { dono: null, livreDe: p, livreT: LAVA.tonto, vx: dx / d * 210, vy: dy / d * 130, vz: 230, recebe: null });
-      if (p === eu) mira.ativa = false;
-    }
+    largarBola(p, LAVA.tonto, dx / d * 210, dy / d * 130, 230);
     Som.tocar("queima");
   }
   function atualizarLava(dt) {
@@ -1625,18 +1703,25 @@
       p.imune = Math.max(0, (p.imune || 0) - dt);
       if (!(p.susto > 0)) continue;
       p.susto -= dt;
+      if (p.bolha) { // flutua parado; na hora de estourar, as gotas
+        const antes = tempoPreso(p) - dt, estoura = BOLHA.sobe + BOLHA.flutua;
+        if (antes < estoura && antes + dt >= estoura) { const c = centroBolha(p); estalos.push({ x: c.x, y: c.y, r: c.r, t: 0 }); Som.tocar("estoura"); }
+        continue;
+      }
       if (p.susto < LAVA.tonto - LAVA.pulo) continue;
       p.x = limitar(p.x + p.foge[0] * LAVA.foge * dt, CAMPO.x1 - 20, CAMPO.x2 + 20); // pula para fora da poça
       p.y = limitar(p.y + p.foge[1] * LAVA.foge * dt, CAMPO.y1, CAMPO.y2 + 6);
       faiscas.push({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 6, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 120, vida: 0.4, total: 0.4, r: 3 + Math.random() * 4, c: FOGO[Math.floor(Math.random() * 4)] });
     }
-    if (!piso.lava) return;
+    if (!piso.lava && !pocas.length) return; // fora do vulcão só há o que o dragão-pato soltar
     for (const q of pocas) q.t += dt;
     pocas = pocas.filter((q) => q.t < LAVA.aviso + LAVA.dura + LAVA.esfria);
-    if ((proximaPoca -= dt) <= 0) { proximaPoca = entre(LAVA.espera); if (pocas.length < LAVA.juntas) sortearPoca(); }
-    for (const q of pocas) {
+    if (piso.lava && (proximaPoca -= dt) <= 0) { proximaPoca = entre(LAVA.espera); if (pocas.length < LAVA.juntas) sortearPoca(); }
+    for (const q of [...pocas]) { // cópia: a bolha que pega alguém sai da lista
       if (!aberta(q)) continue;
-      const p = todos.find((o) => !o.imune && !o.levado && !nasMaos(o) && !(o.bicho && (o.bicho.elemento === "fogo" || o.bicho.tipo === "chefe")) && naPoca(q, o));
+      const imune = q.bolha ? "agua" : "fogo"; // o Bolinha do elemento não cai no perigo dele
+      const p = todos.find((o) => !o.imune && !o.levado && !nasMaos(o) && !(o.bicho && (o.bicho.elemento === imune || o.bicho.tipo === "chefe")) && naPoca(q, o));
+      if (p && q.bolha) { prender(p, q); continue; }
       if (p) queimar(p, q);
       // bola parada ali dentro ninguém pegaria: a lava cospe para fora
       if (!bola.dono && !bola.fora && !bola.noGol && !bola.super && bola.z < 3 && Math.hypot(bola.vx, bola.vy) < 130 && naPoca(q, bola)) {
@@ -1673,10 +1758,10 @@
     onda.x += onda.dir * ONDA.vel * dt;
     if (onda.x < -ONDA.larg - 40 || onda.x > L + ONDA.larg + 40) { onda.ativa = false; onda.espera = entre(ONDA.espera); return; }
     if (estado.tela !== "jogo") return;
-    for (const p of linha) if (naOnda(p)) p.x = limitar(p.x + onda.dir * ONDA.leva * dt, CAMPO.x1 - 20, CAMPO.x2 + 20);
+    for (const p of linha) if (!preso(p) && !(p.bicho && p.bicho.elemento === "agua") && naOnda(p)) p.x = limitar(p.x + onda.dir * ONDA.leva * dt, CAMPO.x1 - 20, CAMPO.x2 + 20);
     if (!bola.dono && !bola.fora && !bola.noGol && !bola.super && bola.z < 30 && naOnda(bola) && bola.vx * onda.dir < ONDA.bola) bola.vx += onda.dir * ONDA.forca * dt;
   }
-  function zerarPerigos() { pocas = []; proximaPoca = entre(LAVA.espera); onda.ativa = false; onda.espera = entre(ONDA.espera); }
+  function zerarPerigos() { pocas = []; estalos = []; proximaPoca = entre(LAVA.espera); onda.ativa = false; onda.espera = entre(ONDA.espera); }
 
   function soltarDono() {
     if (bola.dono) { bola.livreDe = bola.dono; bola.livreT = 0.25; bola.dono = null; }
@@ -1694,7 +1779,7 @@
     if (chapeu || bola.z > 40 || bola.fora || bola.noGol || (bola.cai && bola.vz > 0)) return; // no lançamento, subindo, ela já passa por cima
     for (const p of linha) {
       p.roubo = Math.max(0, p.roubo - dt);
-      if (bola.livreDe === p || p.roubo > 0) continue;
+      if (bola.livreDe === p || p.roubo > 0 || preso(p)) continue;
       if (bola.reposicao && bola.reposicao.time !== p.time) continue; // a entrega do goleiro chega no time dele
       const d = Math.hypot(p.x + p.dir * 14 - bola.x, p.y - bola.y);
       if (d > 30) continue;
@@ -1948,6 +2033,7 @@
     g.jaViu = Math.max(0, (g.jaViu || 0) - dt);
 
     if (g.levado) { levar(g, dt); return; }
+    if (preso(g)) { g.vx = g.vy = 0; return; }
     if (g === eu) { goleiroEu(g, dt, lado); if (!foraDaArea(g) || podeTomar(g, dt)) defender(g); return; }
     if (g.enganado > 0) { // caiu na cavadinha ou no chute falso: fica no chão até a bola chegar; se ela passar nele, ainda é dele
       g.enganado -= dt; g.vx = 0;
@@ -2132,6 +2218,7 @@
       if (!alto && rivais.some((v) => { const k = ((v.x - p.x) * dx + (v.y - p.y) * dy) / (d * d); return k > 0.1 && k < 0.95 && Math.hypot(p.x + dx * k - v.x, p.y + dy * k - v.y) < TOQUE_DE_BOLA.caminho; })) n -= 150;
       if (p.lugar || alto) n -= Math.max(0, d - (alto ? LANCE.longe : 480)); // passe comprido demais não chega
       if (aponta && Math.hypot(aponta.x, aponta.y) > 0.25) n = (dx * aponta.x + dy * aponta.y) / d;
+      else if (preso(o)) n -= 400; // na bolha ele não recebe
       if (alto && d < LANCE.perto) n -= 300; // lançamento é para quem está longe
       if (n > nota) { nota = n; melhor = o; }
     }
@@ -2143,7 +2230,7 @@
     const gx = frente === 1 ? CAMPO.x2 : CAMPO.x1;
     if (noChao(p, dt)) return;
     p.cansa = Math.max(0, (p.cansa || 0) - dt);
-    if (p.susto > 0) { p.comBola = 0; mover(p, 0, 0, 0, dt); return; } // pisou na lava
+    if (p.susto > 0) { p.comBola = 0; mover(p, 0, 0, 0, dt); return; } // pisou na lava ou está na bolha
     if (p.tonto > 0) { p.tonto -= dt; mover(p, 0, 0, 0, dt); return; } // levou o drible
     const time = companheiros(p), par = paraQuem(p); // no 1 x 1 não tem
     const rivais = linha.filter((o) => o.time !== p.time);
@@ -2247,6 +2334,7 @@
 
   // os bonecos controlados pelo computador não ficam em cima dos outros
   function separar(p, dt) {
+    if (preso(p)) return;
     for (const o of linha) {
       if (o === p || dist(p, o) > (o.time === p.time ? 70 : 48)) continue;
       if (o === bola.dono && o.time !== p.time && p.boteT <= 0) continue; // no bote chega junto
@@ -2350,7 +2438,7 @@
   function atualizarChapeu(dt) {
     const c = chapeu, eu = c.quem;
     // o goleiro pegou, a lava queimou ou a bola saiu: o lance acabou
-    if (bola.dono || bola.fora || bola.noGol || eu.susto > 0) { chapeu = null; return; }
+    if (bola.dono || bola.fora || bola.noGol || eu.susto > 0 || (!c.certo && preso(c.marcador))) { chapeu = null; return; }
     c.t += dt;
     const s = Math.min(1, c.t / c.tempo);
     bola.x = c.bx + (c.x - c.bx) * s; bola.y = c.by + (c.y - c.by) * s;
@@ -2499,10 +2587,10 @@
 
   // ---------- laço ----------
   // ---------- modo Bolinha: cachorros contra robôs ----------
-  // um elemento por fase (ritmo é a velocidade dos robôs): o campo dela, o chefe no gol e a bola especial, que libera o Bolinha daquele elemento. Fase nova: "pronta"
+  // um elemento por fase (ritmo é a velocidade dos robôs; pato, quando o dragão-pato vem e a que distância da jogada ele mira, se não for como o de sempre): o campo dela, o chefe no gol e a bola especial, que libera o Bolinha daquele elemento. Fase nova: "pronta"
   const FASES = [
     { id: "fogo", nome: "Fogo", campo: "vulcao", pronta: true, ritmo: 0.88 },
-    { id: "agua", nome: "Água", campo: "mar" },
+    { id: "agua", nome: "Água", campo: "mar", pronta: true, ritmo: 1.02, pato: { primeira: [3, 5], espera: [4.5, 7.5], naJogada: [80, 190] } },
     { id: "gelo", nome: "Gelo", campo: "gelo" },
     { id: "raio", nome: "Raio", campo: "estadio" },
     { id: "pedra", nome: "Pedra", campo: "rua" },
@@ -2513,11 +2601,12 @@
   const faseLiberada = (f) => { const i = FASES.indexOf(f); return !!f.pronta && (!i || bolasGanhas.includes(FASES[i - 1].id)); };
   function soltarBichos() {
     const racas = sortear(Object.keys(Bichos.RACAS).filter((r) => r !== "bolinha")), apelidos = sortear(NOMES_CAES);
+    const agua = faseDaVez.id === "agua"; // o chefe e os robôs se vestem para a fase
     let robos = 0;
     todos.forEach((p, i) => {
       p.bicho = p === eu ? { tipo: "cao", raca: "bolinha", elemento: elementoDoBolinha, nome: "Bolinha" }
         : p.time === eu.time ? { tipo: "cao", raca: racas.pop(), nome: apelidos.pop() }
-        : p.papel === "goleiro" ? { tipo: "chefe" } : { tipo: "robo", n: robos++ };
+        : p.papel === "goleiro" ? { tipo: "chefe", agua } : { tipo: "robo", n: robos++, agua };
       p.bicho.t = i * 0.9;
     });
   }
@@ -2536,7 +2625,7 @@
     const corre = Math.min(1, Math.hypot(p.vx, p.vy) / 190), pula = p.mergulho > 0 ? Math.sin((1 - p.mergulho / 0.5) * Math.PI) : 0;
     const tombado = p.caido || p.rasteira > 0 || p.chao > 0, k = cao ? (p.papel === "goleiro" ? 1.35 : 1.15) : chefe ? 0.95 : 1.12;
     const o = {
-      raca: b.raca, elemento: b.elemento, tipo: b.n, t, fase: p.m ? p.m.fase : 0, corre: tombado || c ? 0 : corre, abre: pula, bandana: natal ? "#dc2626" : null,
+      raca: b.raca, elemento: b.elemento, agua: b.agua, tipo: b.n, t, fase: p.m ? p.m.fase : 0, corre: tombado || c ? 0 : corre, abre: pula, bandana: natal ? "#dc2626" : null,
       chute: p.chuteT > 0 ? 1 - p.chuteT / 0.32 : 0, pata: c ? c.perna : null, gorro: natal ? gorro : null, pisca: b.t,
       humor: p.susto > 0 || p.tonto > 0 || p.levado || p.caido ? "tonto" : (estado.tela === "gol" || estado.tela === "fim") && (estado.tela === "gol" ? estado.ultimoGol === p.time : estado.gols[p.time] > estado.gols[p.time === "azul" ? "vermelho" : "azul"]) ? "festa" : c ? "bravo" : "normal",
     };
@@ -2547,10 +2636,12 @@
       ctx.save(); ctx.translate(x, p.y - (chefe ? 42 : 12)); ctx.scale(p.dir, 1);
       if (!chefe) ctx.rotate(limitar(Math.atan2(p.vy, Math.max(90, Math.abs(p.vx))), -0.8, 0.8));
       if (p.levado) ctx.rotate(-p.voo);
+      if (preso(p)) ctx.translate(0, -alto * 0.4);
       const q = k * (1 + alto / 220); ctx.scale(q, q);
       (cao ? Bichos.cachorroDeCima : chefe ? Bichos.chefeDeCima : Bichos.roboDeCima)(ctx, o);
       ctx.restore();
-      if (b.nome) rotulo(b.nome, p.x, p.y - 38, "#bcd3ff", 19);
+      if (preso(p)) bolhaEmVolta(p);
+      if (b.nome) rotulo(b.nome, p.x, p.y - 38 - (preso(p) ? alto * 0.4 + 34 : 0), "#bcd3ff", 19);
       return;
     }
     ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x - (cao ? p.dir * 8 : 0), p.y, Math.max(14, (chefe ? 44 : cao ? 32 : 25) - alto * 0.3), chefe ? 11 : 7.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -2565,14 +2656,35 @@
     (cao ? Bichos.cachorro : chefe ? Bichos.chefe : Bichos.robo)(ctx, o);
     if (c && c.fogo > 0.05) for (const [dx, i] of [[6, 1], [-4, 2], [14, 3]]) Bichos.chama(ctx, dx - 2, 2, 26 * c.fogo, 13, t, i, 0.3 * (i - 2));
     ctx.restore();
+    if (preso(p)) bolhaEmVolta(p);
     if (b.nome && estado.tela !== "inicio") rotulo(b.nome, p.x, p.y - alto - (natal ? 96 : 80) * k - 2, p.time === "azul" ? "#bcd3ff" : "#ffc4c4", 19);
   }
 
-  // dragão-pato: atravessa a tela voando e cospe uma bola de fogo, que abre uma poça de lava onde cai
+  // dragão-pato: atravessa a tela voando e cospe uma bola de fogo, que abre uma poça de lava onde cai. Na fase da Água é uma bolha
   const PATO = { primeira: [7, 11], espera: [13, 22], vel: 340, alto: 185, cai: 0.6 };
   const pato = { em: false, x: 0, y: 0, dir: 1, espera: 8, alvo: null, sopra: 0, fogo: null };
-  function zerarPato() { pato.em = false; pato.fogo = pato.alvo = null; pato.sopra = 0; pato.espera = entre(PATO.primeira); }
+  function zerarPato() { pato.em = false; pato.fogo = pato.alvo = null; pato.sopra = 0; pato.espera = entre(faseDaVez.pato ? faseDaVez.pato.primeira : PATO.primeira); }
+  // um ponto à frente ou ao lado de quem tem a bola; null quando não há lugar: dentro do campo, fora das áreas e nunca em cima de quem tem a bola
+  function pontoNaJogada([perto, longe]) {
+    const p = bola.dono;
+    if (!p || nasMaos(p)) return null;
+    const frente = p.time === "azul" ? 0 : Math.PI;
+    for (let i = 0; i < 12; i++) {
+      const a = frente + (Math.random() - 0.5) * Math.PI, d = perto + Math.random() * (longe - perto);
+      const c = { x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d };
+      const naArea = c.y > AREA.y1 && c.y < AREA.y2 && (c.x < CAMPO.x1 + AREA.larg || c.x > CAMPO.x2 - AREA.larg);
+      if (naArea || c.x < CAMPO.x1 + 40 || c.x > CAMPO.x2 - 40 || c.y < CAMPO.y1 + 30 || c.y > CAMPO.y2 - 20 || pocas.some((q) => dist(q, c) < 100)) continue;
+      return c;
+    }
+    return null;
+  }
   function chamarPato() {
+    if (faseDaVez.pato) { // o ponto se escolhe na hora de soltar, quando ele chega perto da bola
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      Object.assign(pato, { em: true, dir, alvo: { naJogada: faseDaVez.pato.naJogada }, y: limitar(bola.y, CAMPO.y1 + 60, CAMPO.y2 - 45), x: dir > 0 ? camera.x - 130 : camera.x + VISTA + 130, sopra: 0 });
+      Som.tocar("quack");
+      return;
+    }
     const x1 = Math.max(CAMPO.x1 + AREA.larg + 90, camera.x + VISTA * 0.3), x2 = Math.min(CAMPO.x2 - AREA.larg - 90, camera.x + VISTA * 0.7);
     if (x2 < x1) { pato.espera = 1.5; return; } // a câmera está em cima de um gol: volta daqui a pouco
     const alvo = { x: x1 + Math.random() * (x2 - x1), y: CAMPO.y1 + 60 + Math.random() * (CAMPO.y2 - CAMPO.y1 - 105) };
@@ -2583,26 +2695,33 @@
   }
   function atualizarPato(dt) {
     if (pato.fogo && (pato.fogo.t += dt / PATO.cai) >= 1) { // a poça já nasce na metade do aviso: a bola de fogo avisou antes
-      abrirPoca(pato.fogo.x, pato.fogo.y); pocas[pocas.length - 1].t = LAVA.aviso * 0.5;
-      estouro(pato.fogo.x, pato.fogo.y, 14, 260); Som.tocar("queima"); pato.fogo = null;
+      const agua = faseDaVez.id === "agua";
+      abrirPoca(pato.fogo.x, pato.fogo.y, agua); pocas[pocas.length - 1].t = LAVA.aviso * 0.5;
+      if (agua) estalos.push({ x: pato.fogo.x, y: pato.fogo.y - 34, r: 40, t: 0 }); else estouro(pato.fogo.x, pato.fogo.y, 14, 260);
+      Som.tocar(agua ? "bolha" : "queima"); pato.fogo = null;
     }
     if (!pato.em) { if ((pato.espera -= dt) <= 0) chamarPato(); return; }
     pato.x += pato.dir * PATO.vel * dt;
     pato.sopra = pato.fogo ? 1 : Math.max(0, pato.sopra - dt * 4);
-    if (pato.alvo && (pato.alvo.x - pato.x) * pato.dir < 60) {
-      pato.fogo = { ...pato.alvo, de: pato.x + pato.dir * 72, t: 0 }; pato.alvo = null; Som.tocar("quack");
+    const naJogada = pato.alvo && pato.alvo.naJogada;
+    if (pato.alvo && ((naJogada ? bola.x : pato.alvo.x) - pato.x) * pato.dir < 60 && pato.x > camera.x - 60 && pato.x < camera.x + VISTA + 60) {
+      const alvo = naJogada ? pontoNaJogada(naJogada) : pato.alvo;
+      if (alvo) { pato.fogo = { ...alvo, de: pato.x + pato.dir * 72, t: 0 }; pato.alvo = null; Som.tocar("quack"); }
     }
-    if (!pato.alvo && (pato.x < camera.x - 160 || pato.x > camera.x + VISTA + 160)) { pato.em = false; pato.espera = entre(PATO.espera); }
+    const saiu = pato.dir > 0 ? pato.x > camera.x + VISTA + 160 : pato.x < camera.x - 160;
+    if (saiu && pato.alvo) { pato.em = false; pato.alvo = null; pato.espera = 1; } // não achou onde soltar: volta logo
+    else if (!pato.alvo && (pato.x < camera.x - 160 || pato.x > camera.x + VISTA + 160)) { pato.em = false; pato.espera = entre(faseDaVez.pato ? faseDaVez.pato.espera : PATO.espera); }
   }
   function desenharPato() {
     if (pato.fogo) {
       const { x, y, de, t } = pato.fogo, fx = de + (x - de) * t, fy = y - PATO.alto * (cima() ? 0.4 : 1) * (1 - t * t) - 26 * (1 - t);
       ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.beginPath(); ctx.ellipse(x, y, 10 + 16 * t, 5 + 7 * t, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.atan2(PATO.alto * 2 * t, x - de) - Math.PI / 2 + Math.PI); Bichos.chama(ctx, 0, 10, 58, 36, estado.t, 1); ctx.restore();
+      if (faseDaVez.id === "agua") bolha(fx, fy - 6, 20 + 14 * t, 0); // cresce enquanto cai
+      else { ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.atan2(PATO.alto * 2 * t, x - de) - Math.PI / 2 + Math.PI); Bichos.chama(ctx, 0, 10, 58, 36, estado.t, 1); ctx.restore(); }
     }
     if (!pato.em) return;
     ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.beginPath(); ctx.ellipse(pato.x, pato.y, 50, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(pato.x, pato.y - PATO.alto * (cima() ? 0.4 : 1)); ctx.scale(pato.dir * 1.15, 1.15); Bichos.dragao(ctx, { t: estado.t, sopra: pato.sopra }); ctx.restore();
+    ctx.save(); ctx.translate(pato.x, pato.y - PATO.alto * (cima() ? 0.4 : 1)); ctx.scale(pato.dir * 1.15, 1.15); Bichos.dragao(ctx, { t: estado.t, sopra: pato.sopra, agua: faseDaVez.id === "agua" }); ctx.restore();
   }
 
   let ultimo = 0;
@@ -3152,8 +3271,8 @@
   }
 
   // ---------- desenho ----------
-  // o susto da lava: um pulo só, no começo
-  const pulinho = (p) => p.susto > LAVA.tonto - LAVA.pulo ? Math.sin((LAVA.tonto - p.susto) / LAVA.pulo * Math.PI) * 46 : 0;
+  // o susto da lava: um pulo só, no começo. Na bolha, sobe, flutua e cai
+  const pulinho = (p) => preso(p) ? alturaPreso(p) : p.susto > LAVA.tonto - LAVA.pulo ? Math.sin((LAVA.tonto - p.susto) / LAVA.pulo * Math.PI) * 46 : 0;
   function desenharPessoa(p) {
     if (p.bicho) { desenharBicho(p); return; }
     if (cima()) { desenharDeCima(p); return; }
@@ -3439,7 +3558,7 @@
     ctx.globalAlpha = 1;
     // estrelinhas rodando em cima do goleiro caído na rede e de quem pisou na lava
     for (const g of [gAzul, gVermelho]) if (g.levado && g.voo >= VOLTA) estrelinhas(g);
-    if (estado.tela !== "inicio") for (const p of todos) if (p.susto > 0 && p.susto < LAVA.tonto - LAVA.pulo) estrelinhas(p);
+    if (estado.tela !== "inicio") for (const p of todos) if (!preso(p) && p.susto > 0 && p.susto < LAVA.tonto - LAVA.pulo) estrelinhas(p);
   }
   function estrelinhas(g) {
     for (let i = 0; i < 4; i++) {
@@ -3528,6 +3647,7 @@
     desenharFoco();
     if (juiz.em && juiz.cartao && estado.tela !== "inicio") desenharCartao(juiz.x + juiz.dir * (cima() ? 34 : 14), juiz.y - (cima() ? 14 : 112)); // por cima dos nomes
     desenharFaiscas();
+    desenharEstalos();
     if (modoBolinha && estado.tela !== "inicio") desenharPato();
     desenharClarao();
 
@@ -3611,7 +3731,7 @@
       const x = c.getContext("2d"), ganhou = bolasGanhas.includes(f.id);
       b.disabled = !faseLiberada(f);
       x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, 200, 220);
-      if (!ganhou && !b.disabled) { em(x, 88, 206, 1.36, () => Bichos.chefe(x, { t: 1 })); x.save(); x.translate(168, 188); Bichos.bola(x, f.id, 19, 1); x.restore(); continue; }
+      if (!ganhou && !b.disabled) { em(x, 88, 206, 1.36, () => Bichos.chefe(x, { t: 1, agua: f.id === "agua" })); x.save(); x.translate(168, 188); Bichos.bola(x, f.id, 19, 1); x.restore(); continue; }
       em(x, 118, 200, 1.9, () => Bichos.cachorro(x, { elemento: f.id, t: 1 }));
       if (ganhou) { x.save(); x.translate(30, 182); Bichos.bola(x, f.id, 17, 1); x.restore(); continue; }
       x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(26,26,26,0.72)"; x.fillRect(0, 0, 200, 220);

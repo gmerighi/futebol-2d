@@ -181,6 +181,15 @@
       ruido('lowpass', 700, 0.7, t, 3.2, 0.7, 1.4);
       ruido('bandpass', 2200, 0.7, t + 0.8, 2.4, 0.25, 1);
     },
+    // a bolha pega alguém: três gluglus subindo
+    bolha: function (t) {
+      [0, 0.09, 0.2].forEach(function (d, i) { osc('sine', 260 + i * 90, 700 + i * 180, t + d, 0.1, 0.35); });
+    },
+    // a bolha estoura: estalo seco e água caindo
+    estoura: function (t) {
+      osc('sine', 900, 200, t, 0.08, 0.5);
+      ruido('highpass', 1800, 0.7, t, 0.25, 0.35);
+    },
     // dragão-pato: dois grasnados roucos
     quack: function (t) {
       [0, 0.2].forEach(function (d) { osc('sawtooth', 520, 250, t + d, 0.15, 0.3); osc('square', 260, 180, t + d, 0.15, 0.12); ruido('bandpass', 1500, 2.5, t + d, 0.13, 0.35); });
