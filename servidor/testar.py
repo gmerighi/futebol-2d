@@ -1,6 +1,7 @@
 """Uso: uv run --with-requirements servidor/requirements.txt --with httpx python servidor/testar.py"""
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -142,3 +143,27 @@ assert manda_ap({**AP, 'modelo': 'SM-A546E'}) == 204 and manda_ap(AP) == 204 and
 assert manda_ap({**AP, 'sistema': 'iPhone'}, visita='0' * 32) == 204 and len(vistos()) == 1  # partida de outra visita não grava aparelho
 assert c.get('/api/painel').json()['aparelhos'][-1]['sistema'] in ('', 'Android')
 print('aparelhos ok')
+
+# números da página inicial: só os dois totais, iguais aos do painel, e guardados por um minuto
+r = c.get('/api/numeros')
+total = c.get('/api/painel').json()['total']
+assert r.status_code == 200 and r.json() == {'partidas': total['partidas'], 'segundos': total['segundos']}
+assert r.headers['cache-control'] == 'public, max-age=60' and c.post('/api/numeros').status_code == 405
+arq = os.path.join(tempfile.mkdtemp(), 'n.db')
+
+
+def novo_site():  # outro app no mesmo banco, sem nada guardado
+    outro = FastAPI()
+    partidas.montar(outro, lambda: sqlite3.connect(arq), modos=('1x1',), fora=('amigo',))
+    return TestClient(outro)
+
+
+n = novo_site()
+assert n.get('/api/numeros').json() == {'partidas': 0, 'segundos': 0}
+for letra, modo in (('1', '1x1'), ('2', '1x1'), ('3', 'amigo')):
+    assert n.post('/api/partida', json={'id': letra * 32, 'visita': '4' * 32, 'modo': modo}).status_code == 204
+with closing(sqlite3.connect(arq)) as con, con:
+    con.execute('UPDATE partidas SET segundos = 100')
+assert n.get('/api/numeros').json() == {'partidas': 0, 'segundos': 0}  # ainda o guardado
+assert novo_site().get('/api/numeros').json() == {'partidas': 2, 'segundos': 300}  # 'amigo' conta no tempo, não nas partidas
+print('números ok')

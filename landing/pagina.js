@@ -86,4 +86,14 @@
     botaoSom.addEventListener('click', () => { ligado = !ligado; botaoSom.setAttribute('aria-pressed', ligado); if (ligado) Som.ligar(); tudo(ligado); tocar('apito'); });
     document.addEventListener('visibilitychange', () => { if (ligado) tudo(!document.hidden); });
   }
+
+  /* ---------- partidas e tempo jogado: a faixa só aparece com resposta válida do servidor ---------- */
+  fetch('/api/numeros').then(r => r.ok ? r.json() : Promise.reject()).then(({ partidas, segundos }) => {
+    if (![partidas, segundos].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+    const br = n => n.toLocaleString('pt-BR'), minutos = Math.floor(segundos / 60), horas = Math.floor(minutos / 60);
+    // espaço que não quebra entre o número e a unidade: em tela estreita, a linha só quebra entre horas e minutos
+    document.querySelector('[data-numero="partidas"]').textContent = br(partidas);
+    document.querySelector('[data-numero="tempo"]').textContent = `${horas ? `${br(horas)}\u00a0h ` : ''}${minutos % 60}\u00a0min`;
+    document.querySelector('.numeros').hidden = false;
+  }).catch(() => {});
 })();

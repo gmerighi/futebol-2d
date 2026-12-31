@@ -63,6 +63,13 @@ a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset:
 .craque .boneco { height: auto; width: 100%; }
 .bola { position: absolute; left: 66%; bottom: 4%; width: 17%; height: auto; }
 
+/* partidas e tempo jogado */
+.numeros { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; padding: 1.2rem var(--margem); background: var(--creme); border-bottom: 6px solid var(--tinta); text-align: center; }
+.numeros[hidden] { display: none; }
+.numeros div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: .2rem; min-width: 0; }
+.numeros dt { font-size: 1rem; line-height: 1.2; }
+.numeros dd { font-size: clamp(1.9rem, 1rem + 3.4vw, 3.6rem); line-height: 1.05; font-variant-numeric: tabular-nums; color: #fff; -webkit-text-stroke: var(--traco); paint-order: stroke fill; text-wrap: balance; }
+
 /* pedidos: antes e depois */
 #pedidos { padding: clamp(2.5rem, 6vw, 5rem) var(--margem); background: var(--gramado); border-bottom: 6px solid var(--tinta); }
 #pedidos h2 { max-width: 20ch; margin: 0 auto .8em; text-align: center; }

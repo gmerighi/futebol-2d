@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 SINAL = 30  # segundos entre dois avisos do jogo
 TETO = 5000  # partidas novas por dia: acima disso é abuso, e não gente jogando
 DIAS = 30  # quantos dias o painel mostra, no horário de Brasília
+GUARDA = 60  # segundos em que os números da página inicial valem sem nova consulta ao banco
 
 
 class Aparelho(BaseModel):
@@ -67,6 +68,19 @@ def montar(app, abrir, modos, fora=()):
                 con.execute("""INSERT INTO aparelhos (visita, sistema, versao, modelo, navegador) VALUES (?,?,?,?,?)
                     ON CONFLICT (visita) DO UPDATE SET versao = excluded.versao, modelo = excluded.modelo WHERE modelo = '' AND excluded.modelo <> ''""",
                             (p.visita, a.sistema, a.versao, a.modelo, a.navegador))
+
+    guardado = {'ate': 0.0}
+
+    @app.get('/api/numeros')
+    def numeros(r: Response):
+        """Público, para a página inicial: só o total de partidas e o tempo jogado."""
+        r.headers['Cache-Control'] = f'public, max-age={GUARDA}'
+        agora = time.monotonic()
+        if agora >= guardado['ate']:
+            with closing(banco()) as con:
+                partidas, segundos = con.execute('SELECT coalesce(sum(conta), 0), coalesce(sum(segundos), 0) FROM partidas').fetchone()
+            guardado.update(ate=agora + GUARDA, numeros={'partidas': partidas, 'segundos': segundos})
+        return guardado['numeros']
 
     @app.get('/api/painel')
     def painel(r: Response):
