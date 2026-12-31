@@ -220,9 +220,11 @@
     #modos .carta, #tamanhos .carta { width: clamp(140px, 22 * var(--lw), 230px); font-size: clamp(20px, 3 * var(--lw), 32px); }
     #modos .carta canvas, #tamanhos .carta canvas { height: clamp(110px, 32 * var(--lh), 230px); }
     #modos .carta.escolhida, #tamanhos .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
-    #tamanhos { display: grid; grid-template-columns: repeat(3, auto); }
+    #tamanhos { display: grid; grid-template-columns: repeat(8, auto); } /* quatro em cima e três embaixo, no meio */
+    #tamanhos .carta { grid-column: span 2; }
+    #tamanhos .carta:nth-child(5) { grid-column: 2 / span 2; }
     /* duas fileiras: a largura segue o lado mais apertado da tela, e o desenho acompanha a carta */
-    #tamanhos .carta { width: clamp(118px, min((100 * var(--lw) - 180px) / 3, 45 * var(--lh)), 330px); padding: 4px 6px 6px; font-size: clamp(17px, min(2.5 * var(--lw), 4.6 * var(--lh)), 32px); }
+    #tamanhos .carta { width: clamp(88px, min((100 * var(--lw) - 200px) / 4, 45 * var(--lh)), 330px); padding: 4px 6px 6px; font-size: clamp(17px, min(2.5 * var(--lw), 4.6 * var(--lh)), 32px); }
     #tamanhos .carta canvas { width: 100%; height: auto; }
     #tamanhos .carta.escolhida { transform: scale(1.04); }
     #escolha #personalizar { order: -2; }

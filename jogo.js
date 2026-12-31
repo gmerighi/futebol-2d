@@ -28,20 +28,22 @@
   const AREA = { larg: 230, y1: VAO.alto - 44, y2: VAO.baixo + 44 };
   const RECUO = 300;    // distância que o adversário dá quando o goleiro está com a bola na mão
 
-  // campo grande: só do 10 x 10. A torcida continua em cima, o gol tem o mesmo tamanho e fica no meio da linha de fundo
+  // campo maior: o médio, do 7 x 7, e o grande, do 10 x 10. A torcida continua em cima, o gol tem o mesmo tamanho e fica no meio da linha de fundo
+  const MAIORES = { 7: { L: 2820, ALT: 860, larg: 280, sobra: 76, roda: 1.3 }, 10: { L: 3390, ALT: 1030, larg: 330, sobra: 110, roda: 1.6 } };
   const PALCO = { x1: 206, x2: 2054, y2: 662 }; // o contorno do campo que flutua ou brota no meio de outra coisa
-  let grande = false;
-  function medirCampo(sim) {
-    if (sim === grande) return;
-    grande = sim;
-    L = sim ? 3390 : 2260; ALT = sim ? 1030 : A;
+  let grande = 0; // 0 é o campo normal; no maior, para quantos de cada lado ele é
+  function medirCampo(n) {
+    if (n === grande) return;
+    grande = n;
+    const maior = MAIORES[n];
+    L = maior ? maior.L : 2260; ALT = maior ? maior.ALT : A;
     CAMPO.x2 = L - 340; CAMPO.y2 = ALT - 18;
     CENTRO.x = (CAMPO.x1 + CAMPO.x2) / 2; CENTRO.y = (CAMPO.y1 + CAMPO.y2) / 2;
     const desce = (ALT - A) / 2;
     VAO.alto = 296 + desce; VAO.baixo = 540 + desce;
     GOL.y1 = VAO.alto + RAIO_BOLA; GOL.y2 = VAO.baixo + RAIO_BOLA; MEIO_GOL = (GOL.y1 + GOL.y2) / 2;
-    const sobra = sim ? 110 : 44;
-    AREA.larg = sim ? 330 : 230; AREA.y1 = VAO.alto - sobra; AREA.y2 = VAO.baixo + sobra;
+    const sobra = maior ? maior.sobra : 44;
+    AREA.larg = maior ? maior.larg : 230; AREA.y1 = VAO.alto - sobra; AREA.y2 = VAO.baixo + sobra;
     PALCO.x2 = L - 206; PALCO.y2 = ALT - 8;
     bolinha.x = CENTRO.x + 150;
     fundos.de = null;
@@ -135,6 +137,7 @@
   const FORMACAO = {
     4: [[T, 0.72, 0.15], [M, 0.5, -0.45], [Z, 0.26, 0.45], [Z, 0.26, -0.4]],
     5: [[T, 0.76, 0.35], [T, 0.72, -0.4], [M, 0.5, 0], [Z, 0.26, 0.5], [Z, 0.26, -0.5]],
+    7: [[T, 0.78, 0.35], [T, 0.74, -0.4], [M, 0.52, -0.6], [M, 0.52, 0.6], [V, 0.36, 0], [Z, 0.26, -0.45], [Z, 0.26, 0.45]],
     10: [[T, 0.8, 0.05], [T, 0.74, -0.72], [T, 0.74, 0.72], [M, 0.52, -0.5], [M, 0.52, 0.5], [V, 0.36, 0], [Z, 0.26, -0.25], [Z, 0.26, 0.25], [Z, 0.26, -0.78], [Z, 0.26, 0.78]],
   };
   // zagueiro e volante seguram a posição, cada um na sua linha: espera e marca até "linha", e com a bola nunca passa do meio do campo.
@@ -775,7 +778,7 @@
     f.strokeStyle = campo.linha || "rgba(255,255,255,0.9)"; f.lineWidth = 4;
     f.strokeRect(CAMPO.x1, CAMPO.y1, CAMPO.x2 - CAMPO.x1, CAMPO.y2 - CAMPO.y1);
     f.beginPath(); f.moveTo(CENTRO.x, CAMPO.y1); f.lineTo(CENTRO.x, CAMPO.y2); f.stroke();
-    f.beginPath(); const roda = grande ? 1.6 : 1; f.ellipse(CENTRO.x, CENTRO.y, (deCima ? 92 : 110) * roda, (deCima ? 92 : 76) * roda, 0, 0, Math.PI * 2); f.stroke();
+    f.beginPath(); const roda = grande ? MAIORES[grande].roda : 1; f.ellipse(CENTRO.x, CENTRO.y, (deCima ? 92 : 110) * roda, (deCima ? 92 : 76) * roda, 0, 0, Math.PI * 2); f.stroke();
     f.fillStyle = campo.linha || "white"; f.beginPath(); f.ellipse(CENTRO.x, CENTRO.y, 5, 4, 0, 0, Math.PI * 2); f.fill();
     f.strokeRect(CAMPO.x1, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
     f.strokeRect(CAMPO.x2 - AREA.larg, AREA.y1, AREA.larg, AREA.y2 - AREA.y1);
@@ -3727,7 +3730,7 @@
   if (window.Sala && Sala.pode()) modos.push(Object.assign(carta(joao, "Amigos", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); modoTime = naCopa = false; escolherModo("atacante"); irPara("amigos"); }), { papel: "amigos", grupo: [[joao, 40, 168, 1, 1.35], [tharcisio, 160, 168, -1, 1.35], [azul, 78, 206, 1, 1.35], [vermelho, 122, 206, -1, 1.35]] }));
   // os dois times em fileiras, do fundo para a frente, num canvas de 300×200; os quatro da turma ficam na frente
   // tamanho do boneco, quantos por fileira, x do primeiro, recuo para o lado e para cima a cada fileira
-  const FILEIRAS = { 1: [1.7, 1, 98, 0, 0], 2: [1.4, 1, 112, 42, 40], 3: [1.15, 1, 118, 34, 32], 4: [1, 1, 122, 28, 26], 5: [0.95, 1, 126, 25, 22], 10: [0.7, 2, 130, 12, 27] };
+  const FILEIRAS = { 1: [1.7, 1, 98, 0, 0], 2: [1.4, 1, 112, 42, 40], 3: [1.15, 1, 118, 34, 32], 4: [1, 1, 122, 28, 26], 5: [0.95, 1, 126, 25, 22], 7: [0.8, 2, 130, 17, 32], 10: [0.7, 2, 130, 12, 27] };
   function multidao(n) {
     const [k, porFila, x0, lado, cima] = FILEIRAS[n], r = [], nos = [azul, joao, ...reforcos.filter((p) => p.time === "azul")], eles = [vermelho, tharcisio, ...reforcos.filter((p) => p.time === "vermelho")];
     for (let i = n - 1; i >= 0; i--) {
@@ -3736,7 +3739,8 @@
     }
     return r;
   }
-  const tamanhos = [1, 2, 3, 4, 5, 10].map((n) => [n, `${n} x ${n}`, multidao(n)]
+  const TAMANHOS = [1, 2, 3, 4, 5, 7, 10];
+  const tamanhos = TAMANHOS.map((n) => [n, `${n} x ${n}`, multidao(n)]
   ).map(([n, texto, grupo]) => { const k = Object.assign(carta(null, texto, "modo", $("tamanhos"), () => { Som.tocar("toque"); escolherTamanho(n); irPara("personagem"); }), { n, grupo }); k.c.width = 300; k.c.height = 200; return k; });
   // modo Bolinha: a fase e, depois da primeira bola especial, qual Bolinha entra em campo
   const cartaoBolinha = Object.assign(carta(azul, "Bolinha", "modo", $("modos"), () => { Som.ligar(); Som.tocar("toque"); entrarNoBolinha(); irPara("fases"); }), { papel: "bolinha",
@@ -4166,7 +4170,7 @@
   // amigo desenha um pouco atrás do último retrato, para andar liso, e adianta o próprio boneco, para responder na hora.
   // Tudo o que chega pela rede é conferido antes de usar
   const RETRATO = 40, COMANDO = 33, ATRASO = 90; // milissegundos
-  const TAMANHOS = [1, 2, 3, 4, 5, 10], LADOS = ["azul", "vermelho"];
+  const LADOS = ["azul", "vermelho"];
   const numero = (v) => Number.isFinite(v) ? v : 0;
   const lista = (v) => Array.isArray(v) ? v : [];
   const visitante = () => !!online && !online.dono && online.jogando;
@@ -4625,7 +4629,7 @@
     if (euEscolhido) { eu = euEscolhido; euEscolhido = null; }
     uniformeCarta = null;
     vestir();
-    medirCampo(eu.papel === "atacante" && porTime === 10 && !modoTime);
+    medirCampo(eu.papel === "atacante" && MAIORES[porTime] && !modoTime ? porTime : 0);
     escalar();
     batizarReforcos();
     recolherBichos(); if (modoBolinha) soltarBichos();
