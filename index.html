@@ -288,9 +288,12 @@
     #times .carta canvas { height: clamp(38px, 12 * var(--lh), 92px); }
     #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #times .carta:disabled { filter: grayscale(1) brightness(0.7); cursor: default; }
-    #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três: as seis primeiras, as da segunda etapa e as da terceira */
-    #copas { gap: clamp(5px, 1.6 * var(--lh), 16px) clamp(6px, 1.1 * var(--lw), 18px); }
-    #copas .carta { width: clamp(98px, (100 * var(--lw) - 214px) / 4, 250px); padding-inline: 0; padding-block: clamp(2px, 0.8 * var(--lh), 8px); font-size: clamp(9px, min(1.6 * var(--lw), 3.4 * var(--lh)), 25px); white-space: nowrap; }
+    #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três: as seis primeiras, as da segunda etapa e as da terceira; a Copa Maluca fica sozinha na última */
+    #copas .carta:nth-child(13) { grid-row: 1 / span 3; align-self: center; }
+    /* --vao: entre as colunas; --carta: o que sobra ao lado do botão de voltar, dividido por cinco. Na tela mais estreita a grade anda para a direita */
+    #copas { --vao: clamp(6px, 1.1 * var(--lw), 18px); --carta: clamp(84px, (100 * var(--lw) - 196px - var(--esq) - var(--dir) - 4 * var(--vao)) / 5, 250px); }
+    #copas { gap: clamp(5px, 1.6 * var(--lh), 16px) var(--vao); translate: max(0px, (660px - 100 * var(--lw)) * 0.2) 0; }
+    #copas .carta { width: var(--carta); padding-inline: 0; padding-block: clamp(2px, 0.8 * var(--lh), 8px); font-size: clamp(8.5px, min(0.095 * var(--carta), 3.4 * var(--lh)), 25px); white-space: nowrap; }
     #copas .carta canvas { height: clamp(48px, 19 * var(--lh), 180px); }
     #copas .carta:disabled { cursor: default; }
     #copas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); transform: scale(1.04); }

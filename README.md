@@ -40,7 +40,7 @@ Abra http://127.0.0.1:8766 para o jogo e http://127.0.0.1:8766/landing/ para o s
 | `landing/` | O site; `gerar.py` tira as imagens dele do próprio jogo |
 
 Em `jogo.js`, bons lugares para começar a mexer: `NIVEL` (goleiros), `MARCA` (marcação), `DRIBLE`, `RASTEIRA`, `FALTA`, `DEFESA` (super defesa), `INVASAO`, `COPAS` (competições e times), `CAMPOS` (o chão de cada campo), `LAVA` e `ONDA`.
-O campo (estádio, rua, gelo, vulcão ou mar) e o tema de Natal se escolhem na tela inicial. Para forçar pelo endereço: `?campo=gelo`, `?natal=1` ou `?natal=0`. A competição é sempre no estádio.
+O campo (estádio, rua, gelo, vulcão ou mar) e o tema de Natal se escolhem na tela inicial. Para forçar pelo endereço: `?campo=gelo`, `?natal=1` ou `?natal=0`. A competição é no estádio, menos a Copa Maluca: um campo por jogo e a final com a bola gigante (`GIGANTE`).
 
 ## Colaborar
 
