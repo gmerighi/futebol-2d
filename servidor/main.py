@@ -223,5 +223,5 @@ def jogadores():
     return [dict(zip(('id', 'nome', 'posicao', 'numero', 'pele', 'cabelo', 'cor'), x)) for x in r]
 
 
-montar(app, abrir, modos=('1x1', '2x2', '3x3', '4x4', '5x5', '10x10', 'goleiro', 'time', 'copa', 'amigos', 'bolinha'), fora=('amigo',))  # 'amigo' é quem entrou na sala: a partida já conta para quem criou
+montar(app, abrir, modos=('1x1', '2x2', '3x3', '4x4', '5x5', '7x7', '10x10', 'goleiro', 'time', 'copa', 'maluca', 'amigos', 'bolinha'), fora=('amigo',))  # 'amigo' é quem entrou na sala: a partida já conta para quem criou
 salas.montar(app)
