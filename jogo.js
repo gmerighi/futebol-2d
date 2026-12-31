@@ -129,14 +129,21 @@
     .map(([tipo, cor], i) => pessoa(i % 2 ? "vermelho" : "azul", "atacante", i % 2 ? "vermelho" : "azul", "", { tipo, cor }));
   const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito", "Nico", "Gael", "Bento", "Otto", "Ravi", "Luan", "Hugo", "Yuri"];
   // posição de cada um: o atacante corre mais e o zagueiro, menos. No 1 x 1 não há posição
-  const RITMO = { atacante: 1.06, meia: 1, zagueiro: 0.93 };
+  const RITMO = { atacante: 1.06, meia: 1, volante: 0.97, zagueiro: 0.93 };
   // de 4 em diante cada um tem o seu lugar: posição, avanço (0 é o próprio gol, 1 é o do adversário) e lado (-1 é em cima, 1 é embaixo)
-  const Z = "zagueiro", M = "meia", T = "atacante";
+  const Z = "zagueiro", V = "volante", M = "meia", T = "atacante";
   const FORMACAO = {
     4: [[T, 0.72, 0.15], [M, 0.5, -0.45], [Z, 0.26, 0.45], [Z, 0.26, -0.4]],
     5: [[T, 0.76, 0.35], [T, 0.72, -0.4], [M, 0.5, 0], [Z, 0.26, 0.5], [Z, 0.26, -0.5]],
-    10: [[T, 0.8, 0.05], [T, 0.74, -0.72], [T, 0.74, 0.72], [M, 0.54, 0], [M, 0.48, -0.5], [M, 0.48, 0.5], [Z, 0.24, -0.25], [Z, 0.24, 0.25], [Z, 0.3, -0.78], [Z, 0.3, 0.78]],
+    10: [[T, 0.8, 0.05], [T, 0.74, -0.72], [T, 0.74, 0.72], [M, 0.52, -0.5], [M, 0.52, 0.5], [V, 0.36, 0], [Z, 0.26, -0.25], [Z, 0.26, 0.25], [Z, 0.26, -0.78], [Z, 0.26, 0.78]],
   };
+  // zagueiro e volante seguram a posição, cada um na sua linha: espera e marca até "linha", e com a bola nunca passa do meio do campo.
+  // De "solta" em diante já procura para quem tocar. Do meia para a frente, sobe. Vale para o computador: quem a pessoa controla vai aonde quiser
+  const SEGURA = { linha: { zagueiro: 0.45, volante: 0.49 }, meio: 0.49, solta: 0.36, lanca: 0.44, sobe: 0.14 }; // sobe: quanto os outros avançam no campo grande com a bola do time
+  const linhaDe = (p) => (p.lugar && SEGURA.linha[p.posicao]) || 0;
+  const avanco = (p, x) => ((x - CENTRO.x) * (p.time === "azul" ? 1 : -1)) / (CAMPO.x2 - CAMPO.x1) + 0.5; // 0 é o próprio gol, 1 é o do adversário
+  const alcanca = (p, x) => !linhaDe(p) || humano(p) || avanco(p, x) <= linhaDe(p);
+  const segurar = (p, ax, ate) => linhaDe(p) && ax * (p.time === "azul" ? 1 : -1) > 0 ? ax * limitar((ate - avanco(p, p.x)) / 0.02, 0, 1) : ax; // chega na linha e para
   function darPosicoes() {
     for (const time of ["azul", "vermelho"]) {
       const l = linha.filter((p) => p.time === time).sort((a, b) => humano(b) - humano(a)); // o personagem escolhido é sempre o atacante
@@ -2248,8 +2255,8 @@
     if (!bola.dono && bola.recebe === p) {
       // o passe é para ele: vai ao encontro da bola
       p.comBola = 0;
-      if (bola.cai) mover(p, (bola.cai.x - p.x) / 25, (bola.cai.y - p.y) / 25, 240, dt); // na bola alta, espera onde ela vai cair
-      else mover(p, (bola.x - p.x) / 40, (bola.y + bola.vy * 0.15 - p.y) / 14, 225, dt);
+      if (bola.cai) mover(p, segurar(p, (bola.cai.x - p.x) / 25, SEGURA.meio), (bola.cai.y - p.y) / 25, 240, dt); // na bola alta, espera onde ela vai cair
+      else mover(p, segurar(p, (bola.x - p.x) / 40, SEGURA.meio), (bola.y + bola.vy * 0.15 - p.y) / 14, 225, dt);
       return;
     }
     if (bola.dono === p) {
@@ -2273,6 +2280,9 @@
         }
         // passa quando está marcado; o companheiro da criança devolve logo a bola para ela
         const livre = par && !rivais.some((o) => dist(o, par) < 55);
+        const solta = par && linhaDe(p) ? avanco(p, p.x) : 0; // quem segura a posição não leva a bola para o ataque: toca, ou lança se chegou à linha sem ninguém livre
+        if (solta > SEGURA.solta && livre && dist(p, par) > 90 && dist(p, par) < 620) { passar(p, par); return; }
+        if (solta > SEGURA.lanca) { const longe = paraQuem(p, null, true); if (dist(p, longe) > LANCE.perto) lancar(p, longe); else passar(p, longe); return; }
         const marcado = rivais.some((o) => dist(o, p) < 75);
         const nosso = temGente(p.time), demora = p.comBola > (nosso ? TOQUE_DE_BOLA.nosso : TOQUE_DE_BOLA.deles) && (nosso || time.length > 1) && falta > 520; // perto do gol, em vez de tocar, chuta
         const quer = !par ? false : humano(par) ? (marcado || p.comBola > 0.9) : ((marcado || demora) && (par.x - p.x) * frente > (nosso && marcado && falta > 520 ? -160 : -60));
@@ -2282,7 +2292,7 @@
       p.comBola = 0;
       const nossa = bola.dono ? bola.dono.time === p.time : !!bola.reposicao && bola.reposicao.time === p.time;
       const espera = bola.reposicao && bola.reposicao.time !== p.time; // não corta a reposição
-      if (!nasMaos(bola.dono) && !espera && !bola.fora && !(bola.dono && nossa) && time.every((o) => (p.lugar && humano(o)) || dist(p, bola) <= dist(o, bola))) { // em time grande não se espera pela criança
+      if (!nasMaos(bola.dono) && !espera && !bola.fora && !(bola.dono && nossa) && alcanca(p, bola.x) && time.every((o) => (p.lugar && humano(o)) || !alcanca(o, bola.x) || dist(p, bola) <= dist(o, bola))) { // em time grande não se espera pela criança
         // o mais perto do time vai na bola, prevendo um pouco o movimento dela
         ax = bola.x + bola.vx * 0.25 - frente * 18 - p.x;
         ay = bola.y + bola.vy * 0.25 - p.y;
@@ -2303,12 +2313,12 @@
         if (p.lugar) {
           // de 4 em diante o time anda em bloco com a bola, cada um no seu lugar
           const larg = CAMPO.x2 - CAMPO.x1, dela = ((bola.x - CENTRO.x) * frente) / larg + 0.5;
-          let d = dela * 0.62 + p.lugar[1] * 0.56 - 0.12 + (espera ? -0.12 : nossa ? 0.06 : -0.06);
-          d = limitar(d, p.posicao === Z ? 0.08 : 0.16, p.posicao === Z ? 0.62 : p.posicao === M ? 0.78 : 0.88);
+          let d = dela * 0.62 + p.lugar[1] * 0.56 - 0.12 + (espera ? -0.12 : !nossa ? -0.06 : grande && !linhaDe(p) ? SEGURA.sobe : 0.06);
+          d = limitar(d, p.posicao === Z ? 0.08 : p.posicao === V ? 0.12 : 0.16, linhaDe(p) || (p.posicao === M ? 0.78 : 0.88) + (grande ? 0.04 : 0));
           ax = (CENTRO.x + (d - 0.5) * larg * frente - p.x) / 40;
           ay = (limitar(CENTRO.y + p.lugar[2] * (CAMPO.y2 - CAMPO.y1) * 0.44 + (bola.y - CENTRO.y) * 0.3, CAMPO.y1 + 30, CAMPO.y2 - 24) - p.y) / 40;
           vel = 190;
-          if (raio.ativo && !espera && dist(p, raio) < SUPER.busca) { ax = raio.x - p.x; ay = raio.y - p.y; }
+          if (raio.ativo && !espera && dist(p, raio) < SUPER.busca && alcanca(p, raio.x)) { ax = raio.x - p.x; ay = raio.y - p.y; }
           [ax, ay] = desviarDaLava(p, ax, ay);
           mover(p, ax, ay, vel, dt);
           return;
@@ -2326,6 +2336,7 @@
       }
     }
     [ax, ay] = desviarDaLava(p, ax, ay);
+    if (par) ax = segurar(p, ax, SEGURA.meio);
     if (modoBolinha && p.time !== eu.time) vel *= faseDaVez.ritmo;
     mover(p, ax, ay, vel, dt);
     // perto da bola, vira de frente para ela
@@ -4746,7 +4757,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { SEGURA, avanco, get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   if (window.__teste) Object.defineProperties(window.__teste, Object.getOwnPropertyDescriptors({ FASES, pato, chamarPato, entrarNoBolinha, marcarFase, vencerFase, irPara, corpoDe, get modoBolinha() { return modoBolinha; }, get bolasGanhas() { return bolasGanhas; }, set bolasGanhas(l) { bolasGanhas = l; }, set elemento(e) { elementoDoBolinha = e; }, set novaBolinha(v) { bolinhaNova = v; } }));
 
