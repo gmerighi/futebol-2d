@@ -114,7 +114,7 @@
 
   // ---------- estado ----------
   const estado = {
-    tela: "inicio", // inicio | jogo | gol | falta | invasao | fim
+    tela: "inicio", // inicio | legenda | jogo | gol | replay | falta | invasao | fim
     tempo: DURACAO,
     gols: { azul: 0, vermelho: 0 },
     pausa: 0,
@@ -2570,6 +2570,7 @@
     estado.tela = "gol";
     estado.pausa = 1.6;
     estado.ultimoGol = time;
+    replay.pede = !!bola.super || !!bola.bike || golDecide(time);
     $("gols-azul").textContent = estado.gols.azul;
     $("gols-vermelho").textContent = estado.gols.vermelho;
     festejar(time, bola.bike);
@@ -2625,6 +2626,114 @@
       risca(2.6, "#f7f4ef", rodas); risca(3.6, cor, quadroDela); risca(3, "#6b3f1d", pontas);
     }
     ctx.save(); ctx.translate(x, y); ctx.rotate(giro); ctx.drawImage(b, -32 * k, -22 * k, 64 * k, 44 * k); ctx.restore();
+  }
+
+  // ---------- replay do gol ----------
+  // Cada aparelho guarda os últimos segundos do que desenhou e, no gol que merece, mostra de novo em câmera lenta. Na hora de pintar
+  // o quadro o estado guardado entra no lugar do de verdade e sai logo depois: a partida, parada na comemoração, não é tocada.
+  // Merece: bicicleta, super chute e o gol que decide, que é o de ouro ou o que desempata nos segundos finais (reta).
+  // cena: folga antes da cena do super chute; antes: idem, antes de a bola sair num chute comum; maximo: o mais cedo que começa, contado do gol
+  const REPLAY = { reta: 15, guarda: 4.2, passo: 1 / 30, cena: 0.2, antes: 0.9, maximo: 2.4, depois: 0.55, rapido: 0.75, lento: 0.4, teto: 5, trava: 0.5, folga: 0.3 };
+  const replay = { pede: false, passa: false, t: 0, de: 0, ate: 0, visto: 0, resta: 0, acelera: 1 };
+  let fita = { t: 0, tela: "", quadros: [] }; // armou, saiu e gol: quando começou a cena do super chute, a bola saiu do pé e entrou
+  const outroTime = (time) => time === "azul" ? "vermelho" : "azul";
+  const golDecide = (time) => estado.tempo <= REPLAY.reta && estado.gols[time] === estado.gols[outroTime(time)] + 1;
+  const replayNaTela = () => replay.passa && estado.tela === "replay";
+  function zerarReplay() { fita = { t: 0, tela: "", quadros: [] }; replay.pede = replay.passa = false; }
+  function copiar(p) {
+    const c = { ...p };
+    if (p.m) c.m = { fase: p.m.fase, corpo: { ...p.m.corpo }, pernas: p.m.pernas.map((o) => ({ ...o })), bracos: p.m.bracos.map((o) => ({ ...o })) };
+    if (p.cena) c.cena = { ...p.cena };
+    return c;
+  }
+  const copiarLista = (l) => l.map((o) => ({ ...o }));
+  function gravar(dt) {
+    const tela = estado.tela, f = fita;
+    if (tela !== f.tela) {
+      if (tela === "jogo") { f.quadros = []; f.armou = f.saiu = f.gol = undefined; } // saída de bola, falta: o que veio antes é outro lance
+      if (tela === "gol") f.gol = f.t;
+      f.tela = tela;
+    }
+    if (tela !== "jogo" && tela !== "gol") return;
+    f.t += dt;
+    if (arma.p && !f.arma) f.armou = f.t;
+    if (!bola.dono && f.dono && tela === "jogo") f.saiu = f.t;
+    f.arma = arma.p; f.dono = bola.dono;
+    const q = f.quadros, ultimo = q[q.length - 1];
+    if (ultimo && f.t - ultimo.t < REPLAY.passo - 0.002) return;
+    if (f.gol !== undefined && f.t > f.gol + REPLAY.depois + 0.1) return; // já tem o lance inteiro
+    q.push({
+      t: f.t, te: estado.t, eu, linha, todos: todos.slice(), saindo: saindo.slice(), gente: [...todos, ...saindo, juiz].map((p) => [p, copiar(p)]), cx: camera.x, cy: camera.y,
+      bola: { ...bola }, arma: { p: arma.p, t: arma.t }, raio: { tipo: raio.tipo, ativo: raio.ativo, x: raio.x, y: raio.y, dono: raio.dono, prazo: raio.prazo },
+      onda: { ...onda }, pato: { ...pato, fogo: pato.fogo && { ...pato.fogo } },
+      pocas: copiarLista(pocas), estalos: copiarLista(estalos), rastro: copiarLista(rastro), faiscas: copiarLista(faiscas), ondas: copiarLista(ondas), confete: copiarLista(confete),
+    });
+    while (q[0].t < f.t - REPLAY.guarda) q.shift();
+  }
+  function comecarReplay() {
+    const f = fita, q = f.quadros;
+    replay.pede = replay.passa = false; replay.resta = replay.visto = 0;
+    if (f.gol === undefined || !q.length) return; // entrou na sala agora: não viu o lance
+    const cena = f.armou > f.gol - 3 ? f.armou - REPLAY.cena : Infinity, saiu = f.saiu === undefined ? f.gol : f.saiu;
+    replay.saiu = saiu;
+    replay.de = replay.t = Math.max(q[0].t, Math.min(cena, Math.max(saiu - REPLAY.antes, f.gol - REPLAY.maximo)));
+    replay.ate = Math.min(q[q.length - 1].t, f.gol + REPLAY.depois);
+    const dura = Math.max(0, saiu - replay.de) / REPLAY.rapido + Math.max(0, replay.ate - Math.max(saiu, replay.de)) / REPLAY.lento;
+    replay.acelera = Math.max(1, dura / REPLAY.teto);
+    replay.resta = dura / replay.acelera + (online ? REPLAY.folga : 0); // na sala o lance chega um pouco depois aos amigos
+    replay.passa = dura > 0;
+    if (online) for (const h of online.gente) h.pronto = false;
+  }
+  function andarReplay(dt) {
+    replay.resta -= dt; replay.visto += dt;
+    replay.t += dt * replay.acelera * (replay.t < replay.saiu ? REPLAY.rapido : REPLAY.lento);
+    if (replay.t >= replay.ate) replay.passa = false;
+  }
+  const acabouReplay = () => replay.resta <= 0 || (online ? online.gente.every((h) => h.pronto || !h.p) : !replay.passa);
+  function pularReplay() {
+    if (!replayNaTela() || replay.visto < REPLAY.trava) return; // o toque que vinha da jogada não pula
+    Som.tocar("toque");
+    replay.passa = false;
+    if (!online) return;
+    if (online.dono) { const h = online.gente.find((o) => o.n === 0); if (h) h.pronto = true; } // a partida espera os outros
+    else online.rede.mandar("m" + JSON.stringify({ t: "pronto" }));
+  }
+  if ($("replay")) { // a página antiga guardada no aparelho não tem
+    $("replay").addEventListener("pointerdown", (e) => e.stopPropagation()); // não vira direcional
+    $("replay").addEventListener("click", pularReplay);
+  }
+  // o quadro da vez, no meio do caminho entre dois guardados
+  const ANDA = ["x", "y", "vx", "vy", "voo"], RELOGIOS = ["chuteT", "golpe", "rasteira", "chao", "susto", "mergulho", "salva", "turbo"];
+  function comReplay(pintar) {
+    const q = fita.quadros;
+    let i = 0;
+    while (i < q.length - 1 && q[i + 1].t <= replay.t) i++;
+    const a = q[i], b = q[i + 1] || a, d = limitar(replay.t - a.t, 0, Math.max(0, b.t - a.t)), k = b === a ? 0 : d / (b.t - a.t);
+    const meio = (de, para) => Math.abs(para - de) > 200 ? de : de + (para - de) * k, desce = (de, para) => para < de ? de + (para - de) * k : de; // relógio que subiu recomeçou
+    const giros = (de, para) => de.map((o, j) => ({ a: meio(o.a, para[j].a), v: 0 }));
+    const depois = new Map(b.gente), guardado = [], poe = (o, v) => { guardado.push([o, Object.fromEntries(Object.keys(v).map((c) => [c, o[c]]))]); Object.assign(o, v); };
+    const antes = [eu, linha, todos, saindo, rastro, faiscas, ondas, confete, estalos, pocas];
+    for (const [p, de] of a.gente) {
+      const para = depois.get(p) || de, v = { ...de };
+      for (const c of ANDA) if (de[c] !== undefined && para[c] !== undefined) v[c] = meio(de[c], para[c]);
+      for (const c of RELOGIOS) if (de[c] > 0 && para[c] !== undefined) v[c] = desce(de[c], para[c]);
+      if (de.m && para.m) v.m = { fase: meio(de.m.fase, para.m.fase), corpo: giros([de.m.corpo], [para.m.corpo])[0], pernas: giros(de.m.pernas, para.m.pernas), bracos: giros(de.m.bracos, para.m.bracos) };
+      if (de.cena && para.cena) { v.cena = { ...de.cena }; for (const c in PARADO) v.cena[c] = meio(de.cena[c], para.cena[c]); }
+      poe(p, v);
+    }
+    poe(bola, { ...a.bola, x: meio(a.bola.x, b.bola.x), y: meio(a.bola.y, b.bola.y), z: meio(a.bola.z, b.bola.z), giro: meio(a.bola.giro, b.bola.giro) });
+    poe(arma, { p: a.arma.p, t: a.arma.p ? a.arma.t + d : a.arma.t }); poe(raio, a.raio); poe(pato, { ...a.pato, x: meio(a.pato.x, b.pato.x) }); poe(onda, { ...a.onda, x: meio(a.onda.x, b.onda.x) });
+    poe(camera, { x: limitar(meio(a.cx, b.cx), 0, L - VISTA + folga), y: limitar(meio(a.cy, b.cy), 0, ALT - A) });
+    poe(estado, { t: a.te + d }); poe(show, { treme: 0 }); poe(flash, { ativo: false }); // o clarão não pisca de novo
+    const vivos = (l) => l.map((o) => ({ ...o, vida: o.vida - d })).filter((o) => o.vida > 0), voam = (l) => vivos(l).map((o) => Object.assign(o, { x: o.x + o.vx * d, y: o.y + o.vy * d })), passam = (l) => l.map((o) => ({ ...o, t: o.t + d }));
+    ({ eu, linha, todos, saindo } = a);
+    rastro = vivos(a.rastro); faiscas = voam(a.faiscas); ondas = passam(a.ondas).filter((o) => o.t < 0.5); estalos = passam(a.estalos); pocas = passam(a.pocas);
+    confete = voam(a.confete); for (const c of confete) c.r += c.vr * d;
+    if (a.bola.super && b.bola.super) for (const j of [0.5, 1]) rastro.push({ x: a.bola.x + (bola.x - a.bola.x) * j, y: a.bola.y - RAIO_BOLA - a.bola.z + (bola.y - bola.z - a.bola.y + a.bola.z) * j, vida: 0.45, bike: a.bola.bike }); // o fogo alcança a bola
+    try { pintar(); } finally {
+      for (const [o, v] of guardado.reverse()) Object.assign(o, v);
+      [eu, linha, todos, saindo, rastro, faiscas, ondas, confete, estalos, pocas] = antes;
+    }
   }
 
   // ---------- laço ----------
@@ -2778,7 +2887,14 @@
     requestAnimationFrame(quadro);
   }
 
-  function atualizar(dt) {
+  function atualizar(dt) { andarPartida(dt); gravar(dt); }
+  function depoisDoGol() {
+    if (estado.tempo <= 0 && !desempate()) { terminar(); return; }
+    posicionar(outroTime(estado.ultimoGol));
+    estado.tela = "jogo";
+    Som.tocar("apito");
+  }
+  function andarPartida(dt) {
     estado.t += dt;
     for (const p of todos) animarMembros(p, arma.p && p !== arma.p ? dt * 0.06 : dt); // na cena do super chute os outros quase param
     for (const c of confete) {
@@ -2811,7 +2927,7 @@
       atualizarBola(dt);
       if (chapeu) atualizarChapeu(dt);
       conferirTroca(dt);
-      if (estado.tempo <= 0 && !desempate()) terminar();
+      if (estado.tempo <= 0 && estado.tela !== "gol" && !desempate()) terminar(); // no gol de ouro, primeiro a comemoração
     } else if (estado.tela === "legenda") {
       estado.lida += dt;
       if (online && (estado.lida > LEGENDA.sala || online.gente.every((h) => h.pronto || !h.p))) rolar();
@@ -2821,11 +2937,12 @@
       for (const p of todos) if (p.levado) levar(p, dt); else mover(p, 0, 0, 0, dt);
       estado.pausa -= dt;
       if (estado.pausa <= 0) {
-        if (estado.tempo <= 0 && !desempate()) { terminar(); return; }
-        posicionar(estado.ultimoGol === "azul" ? "vermelho" : "azul");
-        estado.tela = "jogo";
-        Som.tocar("apito");
+        if (replay.pede) { comecarReplay(); estado.tela = "replay"; } else depoisDoGol();
       }
+    } else if (estado.tela === "replay") {
+      for (const p of todos) if (p.levado) levar(p, dt); else mover(p, 0, 0, 0, dt);
+      andarReplay(dt);
+      if (acabouReplay()) { largar(); replay.passa = false; depoisDoGol(); } // o que foi apertado durante o replay não vira jogada
     } else if (estado.tela === "falta") {
       for (const p of todos) mover(p, 0, 0, 0, dt);
       estado.pausa -= dt;
@@ -3651,6 +3768,11 @@
 
   function desenhar() {
     if (faltam) return; // as imagens ainda estão chegando
+    const passa = replayNaTela();
+    if ($("replay") && $("replay").hidden === passa) $("replay").hidden = !passa;
+    if (passa) comReplay(desenharQuadro); else desenharQuadro();
+  }
+  function desenharQuadro() {
     $("partida").classList.toggle("defendendo", eu.papel === "goleiro" && bola.dono !== eu);
     $("chute").classList.toggle("super", raio.meu);
     $("chute").classList.toggle("bici", raio.meu && raio.tipo === "bicicleta");
@@ -4429,7 +4551,7 @@
   Som.tocar = (nome) => { if (!SO_MEUS.includes(nome)) anotar("s", nome); tocarSom.call(Som, nome); };
 
   const EXTRAS = ["chuteT", "golpe", "rasteira", "chao", "voo", "susto", "mergulho", "salva", "turbo", "brilho", "dribla"], VOA = ["giro", "x", "alto"];
-  const BITS = ["caido", "levado", "queima", "bici", "comPes"], TELAS = ["jogo", "gol", "falta", "legenda"], FORA = [null, "esq", "dir"];
+  const BITS = ["caido", "levado", "queima", "bici", "comPes"], TELAS = ["jogo", "gol", "falta", "legenda", "replay"], FORA = [null, "esq", "dir"];
   function fotografar() {
     const s = online, r = Math.round, qual = (p) => p ? s.campo.indexOf(p) : -1, agora = performance.now();
     s.eventos = s.eventos.filter((o) => agora - o[1] < 1200);
@@ -4509,6 +4631,8 @@
     for (const c of confete) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.99; c.r += c.vr * dt; c.vida -= dt; }
     confete = confete.filter((c) => c.vida > 0);
     atualizarLuzia(dt); atualizarCamera(dt); atualizarSuper(dt);
+    if (estado.tela === "replay") andarReplay(dt);
+    gravar(dt);
   }
   // o que não se mistura entre dois retratos: quem tem a bola, placar, cena, cartão
   function aplicar(m) {
@@ -4532,6 +4656,7 @@
     Object.assign(bola, { vx: n(m.b, 3), vy: n(m.b, 4), dono: quem(n(m.b, 6)), super: LADOS[n(m.b, 7) - 1] || false, bike: !!n(m.b, 8), noGol: lado(9), fora: lado(10), reposicao: quem(n(m.b, 11)) });
     const cena = TELAS[n(m.e, 0)] || "jogo";
     if (estado.tela === "legenda" && cena !== "legenda") rolar();
+    if (cena === "replay" && estado.tela !== "replay") comecarReplay();
     estado.tela = cena; estado.tempo = n(m.e, 1) / 10; estado.pausa = n(m.e, 4) / 100;
     estado.gols.azul = n(m.e, 2); estado.gols.vermelho = n(m.e, 3);
     $("gols-azul").textContent = estado.gols.azul; $("gols-vermelho").textContent = estado.gols.vermelho;
@@ -4642,6 +4767,7 @@
     zerarFlash();
     zerarSuper();
     zerarPerigos();
+    zerarReplay();
     piso = online ? online.piso : naCopa ? campoDaCopa() : modoBolinha ? CAMPOS.find((c) => c.id === faseDaVez.campo) : campoEscolhido;
     zerarPato();
     if (euEscolhido) { eu = euEscolhido; euEscolhido = null; }
@@ -4757,6 +4883,7 @@
   $("final-continuar").addEventListener("click", () => { Som.tocar("toque"); irPara(depoisDoFinal); });
   document.addEventListener("keydown", (e) => {
     if (estado.tela === "legenda" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) fecharLegenda(); return; }
+    if (replayNaTela() && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) pularReplay(); return; }
     if (estado.tela !== "inicio" && estado.tela !== "fim") return;
     if (e.target.tagName === "INPUT") return;
     const naGrade = estado.tela === "inicio" && (passoMenu === "time" || passoMenu === "rival"), naEstante = estado.tela === "inicio" && passoMenu === "copas";
@@ -4790,7 +4917,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { GIGANTE, get gorda() { return gorda; }, set gorda(n) { gorda = n; medirGol(); }, SEGURA, avanco, get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { REPLAY, replay, pularReplay, replayNaTela, get fita() { return fita; }, gravar, GIGANTE, get gorda() { return gorda; }, set gorda(n) { gorda = n; medirGol(); }, SEGURA, avanco, get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   if (window.__teste) Object.defineProperties(window.__teste, Object.getOwnPropertyDescriptors({ FASES, pato, chamarPato, entrarNoBolinha, marcarFase, vencerFase, irPara, corpoDe, get modoBolinha() { return modoBolinha; }, get bolasGanhas() { return bolasGanhas; }, set bolasGanhas(l) { bolasGanhas = l; }, set elemento(e) { elementoDoBolinha = e; }, set novaBolinha(v) { bolinhaNova = v; } }));
 

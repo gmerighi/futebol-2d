@@ -100,6 +100,15 @@
     #legenda kbd svg { width: calc(3.6 * var(--lh)); height: calc(3.6 * var(--lh)); fill: none; stroke: var(--tinta); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
     /* no aparelho de toque, os botões; no computador, as teclas */
     #legenda .tecla { display: none; }
+    /* replay do gol: faixas de cinema e nada por cima do lance. Um toque em qualquer lugar pula */
+    #replay { position: absolute; inset: 0; z-index: 9; width: 100%; height: 100%; padding: 0; border: 0; background: linear-gradient(var(--tinta) 9%, transparent 9% 91%, var(--tinta) 91%); cursor: pointer; touch-action: manipulation; }
+    #replay[hidden] { display: none; }
+    #jogo:has(#replay:not([hidden])) :is(.hud, #visao, #chute, #passe, #drible, #correr, #tela-cheia) { visibility: hidden; }
+    #replay svg { position: absolute; height: 6%; width: auto; fill: var(--creme); }
+    #replay .volta { top: 1.5%; left: calc(var(--esq) + 2.5 * var(--u)); animation: replay 1.2s steps(1) infinite; }
+    #replay .pula { bottom: 1.5%; right: calc(var(--dir) + 2.5 * var(--u)); }
+    @keyframes replay { 60% { opacity: 0.25; } }
+    @media (prefers-reduced-motion: reduce) { #replay .volta { animation: none; } }
     @media not all and (pointer: coarse) { #legenda .dedo { display: none; } #legenda i.tecla { display: flex; } #legenda span.tecla { display: inline; } }
     #legenda .goleiro, .no-gol #legenda .atacante, .sozinho #legenda .dupla { display: none; }
     .no-gol #legenda span.goleiro { display: inline; }
@@ -424,6 +433,10 @@
       <button id="passe" type="button">Passe</button>
       <button id="chute" type="button"><span>Chute</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-5L3.6 12.2a1.6 1.6 0 0 1 2.5-2L8 12V5.2a1.5 1.5 0 0 1 3 0V4a1.5 1.5 0 0 1 3 0v1.2a1.5 1.5 0 0 1 3 0V7.5a1.5 1.5 0 0 1 3 0V15l-2 3v3z"/><path d="M11 5.2V10M14 5.2V10M17 7.5V10.5M7 18h11"/></svg><svg class="bici" viewBox="0 0 64 44" aria-hidden="true"><g fill="none" stroke-width="5"><circle cx="15" cy="30" r="10"/><circle cx="49" cy="30" r="10"/><path d="M15 30l9-15h19L30 30zM30 30L22.5 10M49 30L42 9M18 9.5h9M42 9l6-2"/></g></svg></button>
       <button id="correr" type="button">Correr</button>
+      <button id="replay" type="button" aria-label="Pular" hidden>
+        <svg class="volta" viewBox="0 0 26 20" aria-hidden="true"><path d="M13 1v18L1 10zM25 1v18L13 10z"/></svg>
+        <svg class="pula" viewBox="0 0 30 20" aria-hidden="true"><path d="M1 1v18l12-9zM13 1v18l12-9zM25 1h4v18h-4z"/></svg>
+      </button>
       <div id="legenda" hidden>
         <ul>
           <li><i class="dedo" aria-hidden="true"><svg class="arrasta" viewBox="0 0 48 48"><path d="M24 2l6 8H18zM24 46l6-8H18zM2 24l8-6v12zM46 24l-8-6v12z"/><circle cx="24" cy="24" r="9"/></svg></i><i class="tecla" aria-hidden="true"><kbd><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></kbd><kbd><svg viewBox="0 0 24 24"><path d="M12 20V5M5 11l7-7 7 7"/></svg></kbd><kbd><svg viewBox="0 0 24 24"><path d="M12 4v15M5 13l7 7 7-7"/></svg></kbd><kbd><svg viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></svg></kbd></i><span class="dedo">Arraste para andar</span><span class="tecla">Segure para andar</span></li>
