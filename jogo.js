@@ -194,7 +194,7 @@
     for (const p of linha) p.dir = p.time === "azul" ? 1 : -1;
     gAzul.x = CAMPO.x1 + 44; gAzul.y = MEIO_GOL + 28; gAzul.dir = 1;
     gVermelho.x = CAMPO.x2 - 44; gVermelho.y = MEIO_GOL + 28; gVermelho.dir = -1;
-    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = 0; p.tonto = 0; p.caido = p.levado = false; p.voo = p.rasteira = p.chao = p.salva = p.turbo = p.golpe = p.susto = p.imune = 0; p.folego = 1; p.esgotado = false; }
+    for (const p of todos) { p.vx = p.vy = 0; p.mergulho = 0; p.cansa = 0; p.chuteT = 0; p.dribla = p.serie = 0; p.emenda = false; p.tonto = 0; p.caido = p.levado = false; p.voo = p.rasteira = p.chao = p.salva = p.turbo = p.golpe = p.susto = p.imune = 0; p.folego = 1; p.esgotado = false; }
     pocas = []; // o jogo recomeça com o chão limpo
     chapeu = null;
     bola.super = bola.bike = false;
@@ -1551,7 +1551,7 @@
     if (h) { h.p = para; h.mira.ativa = false; } else euEscolhido = euEscolhido || de;
     if (de === eu) { eu = para; mira.ativa = false; }
     if (raio.dono === de) raio.dono = para; // o super chute segue com a pessoa
-    de.tonto = para.tonto = 0; para.dribla = 0; para.comBola = 0; de.pensa = 0.4;
+    de.tonto = para.tonto = 0; para.dribla = 0; de.serie = para.serie = 0; para.comBola = 0; de.pensa = 0.4;
   }
 
   // o goleiro da criança pode sair da área: lá fora a bola fica no pé dele e dá para roubar
@@ -2391,17 +2391,25 @@
     ctx.restore();
   }
 
-  // drible: arrancada curta com a bola saltando no pé; quem marca de perto fica parado um instante
-  const DRIBLE = { vel: 470, tempo: 0.26, descanso: 1.8, perto: 125, tonto: 0.55 };
+  // drible: arrancada curta com a bola saltando no pé; quem marca de perto fica parado um instante. Dá para emendar até três, cada um
+  // para um lado: o seguinte vale até "emenda" depois do começo do anterior. O descanso conta do último, e cresce com quantos foram
+  const DRIBLE = { vel: 470, tempo: 0.26, descanso: [1.8, 2.6, 3.6], emenda: 0.85, perto: 125, tonto: 0.55 };
+  function contarDribles(p, dt) {
+    if (!p.serie) return;
+    p.serieT += dt;
+    if (p.serie < DRIBLE.descanso.length && bola.dono === p && p.serieT < DRIBLE.emenda) return;
+    p.cansa = Math.max(p.cansa, DRIBLE.descanso[p.serie - 1] - p.serieT); p.serie = 0; p.emenda = false;
+  }
   function driblar(e) {
     let dx = e.x, dy = e.y;
     if (Math.hypot(dx, dy) < 0.25) { dx = eu.dir; dy = 0; }
     const m = Math.hypot(dx, dy);
     eu.vx = dx / m * DRIBLE.vel; eu.vy = dy / m * DRIBLE.vel;
     if (Math.abs(dx / m) > 0.2) eu.dir = dx > 0 ? 1 : -1;
-    eu.dribla = DRIBLE.tempo; eu.cansa = DRIBLE.descanso;
-    bola.vz = 210; bola.protegeT = Math.max(bola.protegeT || 0, DRIBLE.tempo + 0.25);
+    eu.dribla = eu.cansa = DRIBLE.tempo; eu.serie = (eu.serie || 0) + 1; eu.serieT = 0; eu.emenda = false;
+    bola.vz = 180 + 30 * eu.serie; bola.protegeT = Math.max(bola.protegeT || 0, DRIBLE.tempo + 0.25);
     for (const o of linha) if (o.time !== eu.time && dist(o, eu) < DRIBLE.perto) o.tonto = DRIBLE.tonto * (1 - APERTO.tonto * aperto());
+    if (eu.serie > 1) respingo(eu.x - eu.dir * 14, eu.y - 12, VENTO, eu.serie * 5); // o segundo e o terceiro levantam vento
     Som.tocar("chute");
   }
 
@@ -2479,13 +2487,15 @@
     const drible = Cmd.pegarDrible(), toque = Cmd.pegarChapeu();
     if (chapeu && chapeu.quem === eu) { Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; } // no meio do chapéu
     eu.cansa = Math.max(0, (eu.cansa || 0) - dt);
+    contarDribles(eu, dt);
+    if (drible === true && eu.serie && eu.cansa) eu.emenda = true; // apertou no meio do drible: o próximo sai assim que este acabar
     if (eu.susto > 0) { mover(eu, 0, 0, 0, dt); Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
     if (noChao(eu, dt)) { Cmd.pegarChute(); Cmd.pegarPasse(); mira.ativa = false; return; }
     if (toque && bola.dono === eu && !(eu.dribla > 0) && !devolveEspaco(eu) && tentarChapeu(e)) { mira.ativa = false; return; }
     if (drible === "finta") {
       if (Cmd.remoto) Object.assign(mira, Cmd.mira(eu));
       if (bola.dono === eu && mira.ativa && !(eu.dribla > 0) && !devolveEspaco(eu)) fingir(eu);
-    } else if (drible && !eu.cansa) {
+    } else if ((drible || eu.emenda) && !eu.cansa) {
       if (bola.dono === eu) driblar(e);
       else if (podeRasteira()) { // sem apontar, vai na direção da bola
         const parado = Math.hypot(e.x, e.y) < 0.25;
