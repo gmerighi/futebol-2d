@@ -3241,9 +3241,17 @@
     desenharCao(bolinha.x, bolinha.y + 8 - pulo, bola.x < bolinha.x ? -1 : 1, 0, festa ? "festa" : "normal"); // olha para o lado da bola
     rotulo("Bolinha", bolinha.x, bolinha.y - pulo - (natal ? 92 : 76), "#ffffff");
   }
-  function desenharCao(x, y, dir, corre, humor) {
+  // shih tzu preto e branco, ao lado do Bolinha: pedido de um inscrito. Quando o Bolinha entra em campo, ele fica
+  function desenharShihTzu() {
+    if (modoBolinha) return;
+    const x = bolinha.x + 92;
+    if (cima()) { desenharCaoDeCima(x, bolinha.y - 14, Math.PI / 2, 0, "shihtzu"); return; }
+    const festa = estado.tela === "gol", pulo = festa ? Math.abs(Math.sin(estado.t * 12 + 1.2)) * 14 : 0;
+    desenharCao(x, bolinha.y + 8 - pulo, bola.x < x ? -1 : 1, 0, festa ? "festa" : "normal", "shihtzu");
+  }
+  function desenharCao(x, y, dir, corre, humor, raca = "bolinha") {
     ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
-    Bichos.cachorro(ctx, { raca: "bolinha", t: estado.t, fase: estado.t * 20, corre, humor, bandana: natal ? "#dc2626" : null, gorro: natal ? gorro : null });
+    Bichos.cachorro(ctx, { raca, pisca: raca === "bolinha" ? 0 : 1.3, t: estado.t, fase: estado.t * 20, corre, humor, bandana: natal ? "#dc2626" : raca === "bolinha" ? null : "#f43f5e", gorro: natal ? gorro : null });
     ctx.restore();
   }
 
@@ -3255,9 +3263,9 @@
     desenharCao(cao.x, cao.y - pulo, cao.dir, 1, "normal");
     rotulo("Bolinha", cao.x, cao.y - pulo - (natal ? 98 : 82), "#ffffff");
   }
-  function desenharCaoDeCima(x, y, ang, corre) {
+  function desenharCaoDeCima(x, y, ang, corre, raca = "bolinha") {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-    Bichos.cachorroDeCima(ctx, { raca: "bolinha", t: estado.t, fase: estado.t * 20, corre, bandana: natal ? "#dc2626" : null });
+    Bichos.cachorroDeCima(ctx, { raca, t: estado.t, fase: estado.t * 20, corre, bandana: natal ? "#dc2626" : raca === "bolinha" ? null : "#f43f5e" });
     ctx.restore();
   }
 
@@ -3795,7 +3803,7 @@
 
     // ordem de profundidade: quem está mais embaixo na tela fica na frente
     desenharFotos();
-    desenharBolinha();
+    desenharBolinha(); desenharShihTzu();
     ctx.save(); ctx.translate(camera.x, 0); desenharLuzia(); ctx.restore();
 
     const gente = estado.tela === "inicio" ? todos : [...todos, ...saindo, ...invasao.gente, ...(juiz.em ? [juiz] : [])];

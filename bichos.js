@@ -56,7 +56,7 @@ const Bichos = (function () {
 
   // ---------- cachorros ----------
   // orelha: longa, caida, dobrada, empe, morcego, pompom · rabo: pluma, fino, enrolado, pompom, toco
-  // marca: sela, pintas, mascara, olho · pelo: liso, tufo (comprido) ou cacho · perna e corpo: comprimento; foc: tamanho do focinho
+  // marca: sela, pintas, mascara, shihtzu (preto e branco, com laço), olho · pelo: liso, tufo (comprido) ou cacho · perna e corpo: comprimento; foc: tamanho do focinho
   const RACAS = {
     bolinha: { cor: "#fbfaf5", claro: "#ffffff", orelha: "#ddd8ca", tipo: "longa", rabo: "pluma", pelo: "tufo", perna: 11, corpo: 1, foc: 0.9, barba: true },
     caramelo: { cor: "#d38a3f", claro: "#f6d9ae", orelha: "#a8652a", tipo: "dobrada", rabo: "fino", perna: 17, corpo: 1, foc: 1.1 },
@@ -68,6 +68,7 @@ const Bichos = (function () {
     beagle: { cor: "#ffffff", claro: "#ffffff", orelha: "#a55e2b", tipo: "caida", rabo: "fino", marca: "sela", perna: 13, corpo: 1.02, foc: 1.05 },
     buldogue: { cor: "#4a4d56", claro: "#8d919c", orelha: "#383a42", tipo: "morcego", rabo: "toco", perna: 10, corpo: 0.98, foc: 0.75 },
     golden: { cor: "#eeb558", claro: "#fbe0a8", orelha: "#cf8f35", tipo: "caida", rabo: "pluma", pelo: "tufo", perna: 15, corpo: 1.08, foc: 1.1 },
+    shihtzu: { cor: "#fbfaf5", claro: "#ffffff", orelha: "#37323a", tipo: "longa", rabo: "pluma", pelo: "tufo", marca: "shihtzu", perna: 9, corpo: 0.9, foc: 0.78, barba: true, olho: "#8a5226" },
   };
   // o Bolinha de cada elemento: mesmas medidas, outro pelo
   const ELEMENTOS = {
@@ -116,10 +117,16 @@ const Bichos = (function () {
     c.restore();
   }
 
+  function laco(c, x, y, k = 1) {
+    for (const s of [-1, 1]) massa(c, () => { c.moveTo(x, y); c.quadraticCurveTo(x + s * 5 * k, y - 8 * k, x + s * 11 * k, y - 5 * k); c.quadraticCurveTo(x + s * 9 * k, y, x + s * 11 * k, y + 5 * k); c.quadraticCurveTo(x + s * 5 * k, y + 6 * k, x, y); c.closePath(); }, "#f43f5e", 2.2);
+    massa(c, () => oval(c, x, y, 3 * k, 3.2 * k), "#fda4af", 2);
+  }
+
   function olhos(c, r, humor, pisca) {
+    const fio = r.marca === "shihtzu" ? "#ffffff" : TINTA; // fechado, o olho some na máscara preta
     for (const [x, k] of [[-4, 1], [11, 0.94]]) {
-      if (humor === "tonto") { risco(c, TINTA, 2.6, () => { c.moveTo(x - 3.4, -5.4); c.lineTo(x + 3.4, 1.4); c.moveTo(x + 3.4, -5.4); c.lineTo(x - 3.4, 1.4); }); continue; }
-      if (humor === "festa" || pisca) { risco(c, TINTA, 2.6, () => { c.moveTo(x - 4, -1); c.quadraticCurveTo(x, humor === "festa" ? -7 : 2, x + 4, -1); }); continue; }
+      if (humor === "tonto") { risco(c, fio, 2.6, () => { c.moveTo(x - 3.4, -5.4); c.lineTo(x + 3.4, 1.4); c.moveTo(x + 3.4, -5.4); c.lineTo(x - 3.4, 1.4); }); continue; }
+      if (humor === "festa" || pisca) { risco(c, fio, 2.6, () => { c.moveTo(x - 4, -1); c.quadraticCurveTo(x, humor === "festa" ? -7 : 2, x + 4, -1); }); continue; }
       mancha(c, TINTA, () => oval(c, x, -2, 4.4 * k, 5.6 * k));
       if (r.olho) mancha(c, r.olho, () => oval(c, x + 0.4, -1.6, 3 * k, 4 * k)), mancha(c, TINTA, () => oval(c, x + 0.6, -1.6, 1.7 * k, 2.4 * k));
       mancha(c, "#ffffff", () => oval(c, x + 1.4, -4.2, 1.7, 2)); mancha(c, "rgba(255,255,255,0.7)", () => oval(c, x - 1.4, 0.6, 0.9, 0.9));
@@ -135,7 +142,7 @@ const Bichos = (function () {
     const galope = Math.sin(fase) * corre, sobe = Math.sin(fase * 2) * 1.6 * corre;
     c.save(); c.lineCap = "round";
     // atrás: rabo e pernas do lado de lá
-    rabo(c, r, cor, xc - comprido + 3, yc - 5 + sobe, t, corre > 0.3, el);
+    rabo(c, r, r.marca === "shihtzu" ? r.orelha : cor, xc - comprido + 3, yc - 5 + sobe, t, corre > 0.3, el);
     const escura = tom(r.marca === "pintas" || r.marca === "sela" ? "#ffffff" : cor, 0.82), pe = tom(r.claro, 0.88);
     perna(c, frente + 5, yc + 8, pl - 1, -galope * 0.95, escura, pe, 9); perna(c, tras + 6, yc + 8, pl - 1, galope * 0.95, escura, pe, 9);
     // corpo
@@ -143,6 +150,7 @@ const Bichos = (function () {
     massa(c, corpo, cor, 3, () => {
       if (r.marca === "sela") mancha(c, "#2f2a2a", () => oval(c, xc - 5, yc - 7 + sobe, comprido * 0.8, 11)), mancha(c, "#a55e2b", () => oval(c, tras - 1, yc + 1, 9, 9));
       if (r.marca === "pintas") for (const [x, y, k] of [[-17, -5, 4], [-7, -9, 3], [-3, 2, 3.6], [-24, 3, 3], [-29, -6, 3.2], [-12, 5, 2.4]]) mancha(c, "#2b2b2f", () => oval(c, x, yc + y + sobe, k, k * 0.86));
+      if (r.marca === "shihtzu") mancha(c, r.orelha, () => { oval(c, xc - 9, yc - 8 + sobe, comprido * 0.62, 13); });
       if (r.marca === "husky" || (r.claro !== cor && !r.marca && liso)) mancha(c, r.claro, () => oval(c, xc + 8, yc + 12 + sobe, comprido * 1.05, 8.5));
       mancha(c, "rgba(40,30,60,0.13)", () => c.rect(xc - 60, yc + 6 + sobe, 120, 30));
       mancha(c, "rgba(255,255,255,0.35)", () => oval(c, xc - 4, yc - 10 + sobe, comprido * 0.6, 3));
@@ -177,6 +185,7 @@ const Bichos = (function () {
     massa(c, cabeca, r.marca === "sela" ? "#b56a33" : cor, 3, () => {
       if (r.marca === "sela") mancha(c, "#ffffff", () => { c.moveTo(1, -20); c.quadraticCurveTo(6, -6, 1, 4); c.lineTo(-7, 22); c.lineTo(26, 22); c.lineTo(20, 5); c.quadraticCurveTo(9, 0, 7, -20); });
       if (r.marca === "husky") mancha(c, "#ffffff", () => { oval(c, -4, 0, 8, 8); oval(c, 12, 0, 7.5, 8); }), mancha(c, "#ffffff", () => oval(c, 4, 13, 19, 11));
+      if (r.marca === "shihtzu") mancha(c, r.orelha, () => { oval(c, -10, -3, 11.5, 13, 0.25); oval(c, 17, -3, 9.5, 12, -0.2); });
       if (r.marca === "mascara") mancha(c, "#38302d", () => { oval(c, 5, 9, 12.5, 10.5); oval(c, -5, -1, 6.5, 7); oval(c, 12, -1, 6, 7); });
       if (r.marca === "pintas") { mancha(c, "#2b2b2f", () => { oval(c, 11.5, -2, 7, 8.5); }); mancha(c, "#2b2b2f", () => { oval(c, -9, -11, 2.6, 2.2); }); mancha(c, "#2b2b2f", () => { oval(c, -12, 7, 2, 2); }); }
       if (!r.marca && liso) mancha(c, r.claro, () => oval(c, 5, 11, 13, 9));
@@ -185,7 +194,12 @@ const Bichos = (function () {
     });
     // pelo do alto da cabeça
     if (r.pelo === "cacho") massa(c, () => tufos(c, 0, -14, 15, 11, 9, 0.13, 0), cor, 3, () => mancha(c, "rgba(255,255,255,0.4)", () => oval(c, -3, -19, 7, 3)));
-    if (r.barba && !el) massa(c, () => { c.moveTo(-14, -9); c.quadraticCurveTo(-13, -21, -6, -20); c.quadraticCurveTo(-4, -28, 1, -21); c.quadraticCurveTo(6, -28, 8, -20); c.quadraticCurveTo(16, -19, 16, -9); c.quadraticCurveTo(12, -13, 9, -9); c.quadraticCurveTo(6, -14, 3, -9.5); c.quadraticCurveTo(-1, -14, -4, -9); c.quadraticCurveTo(-9, -14, -14, -9); c.closePath(); }, "#ffffff", 2.6, () => mancha(c, "rgba(120,110,90,0.14)", () => c.rect(-20, -13, 40, 6)));
+    if (r.marca === "shihtzu") { if (!o.gorro) { // rabinho de cavalo no alto da cabeça
+      massa(c, () => { c.moveTo(0, -19); c.quadraticCurveTo(-3, -29, -13, -27); c.quadraticCurveTo(-18, -25, -18, -17); c.quadraticCurveTo(-13, -22, -9, -20); c.quadraticCurveTo(-5, -20, 0, -19); c.closePath(); }, r.orelha, 2.6);
+      massa(c, () => { c.moveTo(5, -19); c.quadraticCurveTo(8, -29, 18, -27); c.quadraticCurveTo(23, -25, 23, -17); c.quadraticCurveTo(18, -22, 14, -20); c.quadraticCurveTo(10, -20, 5, -19); c.closePath(); }, r.orelha, 2.6);
+      massa(c, () => { c.moveTo(-1, -19); c.quadraticCurveTo(-7, -27, -5, -32); c.quadraticCurveTo(-1, -31, 1, -28); c.quadraticCurveTo(3, -35, 8, -34); c.quadraticCurveTo(7, -30, 8, -28); c.quadraticCurveTo(11, -30, 13, -29); c.quadraticCurveTo(11, -23, 6, -19); c.closePath(); }, "#ffffff", 2.6);
+      laco(c, 2.5, -18, 0.85);
+    } } else if (r.barba && !el) massa(c, () => { c.moveTo(-14, -9); c.quadraticCurveTo(-13, -21, -6, -20); c.quadraticCurveTo(-4, -28, 1, -21); c.quadraticCurveTo(6, -28, 8, -20); c.quadraticCurveTo(16, -19, 16, -9); c.quadraticCurveTo(12, -13, 9, -9); c.quadraticCurveTo(6, -14, 3, -9.5); c.quadraticCurveTo(-1, -14, -4, -9); c.quadraticCurveTo(-9, -14, -14, -9); c.closePath(); }, "#ffffff", 2.6, () => mancha(c, "rgba(120,110,90,0.14)", () => c.rect(-20, -13, 40, 6)));
     if (!atras) orelha(c, r, r.orelha, true, solta, el);
     olhos(c, r, o.humor, (t + (o.pisca || 0)) % 3.4 < 0.12);
     mancha(c, "rgba(240,110,120,0.35)", () => { oval(c, -10, 6, 3.6, 2.4); });
@@ -215,10 +229,11 @@ const Bichos = (function () {
     c.save(); c.lineCap = "round";
     for (const [x, y, s] of [[9, 10, 1], [9, -10, -1], [-comp + 5, 10, -1], [-comp + 5, -10, 1]]) massa(c, () => oval(c, x + s * anda * 8, y, 7, 4.6), r.claro, 2.4);
     c.save(); c.translate(-comp, 0); c.rotate(Math.sin(t * 12) * 0.5);
-    if (el === "fogo") chama(c, 2, 0, 24, 14, t, 1, -Math.PI / 2); else if (el === "agua") gota(c, 0, 0, 26, 15, t, 1, -Math.PI / 2); else massa(c, () => oval(c, -9, 0, 12, r.rabo === "pluma" ? 6 : 3.6), r.cor, 2.6);
+    if (el === "fogo") chama(c, 2, 0, 24, 14, t, 1, -Math.PI / 2); else if (el === "agua") gota(c, 0, 0, 26, 15, t, 1, -Math.PI / 2); else massa(c, () => oval(c, -9, 0, 12, r.rabo === "pluma" ? 6 : 3.6), r.marca === "shihtzu" ? r.orelha : r.cor, 2.6);
     c.restore();
     massa(c, () => r.pelo && el !== "agua" ? tufos(c, -5, 0, comp + 1, 14.5, 14, 0.08, r.pelo === "cacho" ? 0 : 1) : oval(c, -5, 0, comp, 13), r.cor, 3, () => {
       if (r.marca === "sela") mancha(c, "#2f2a2a", () => oval(c, -9, 0, comp * 0.7, 11));
+      if (r.marca === "shihtzu") mancha(c, r.orelha, () => oval(c, -14, 0, comp * 0.55, 13));
       if (r.marca === "pintas") for (const [x, y] of [[-20, 5], [-12, -5], [-3, 6], [-24, -4], [2, -4]]) mancha(c, "#2b2b2f", () => oval(c, x, y, 3.2, 2.8));
       mancha(c, "rgba(255,255,255,0.35)", () => oval(c, -6, -5, comp * 0.6, 3));
     });
@@ -228,6 +243,7 @@ const Bichos = (function () {
     massa(c, () => oval(c, 32, 0, 9 * r.foc, 6.6), r.marca === "mascara" ? "#4a403c" : r.claro, 2.6);
     massa(c, () => oval(c, 20, 0, 14.5, 14.5), r.marca === "sela" ? "#b56a33" : r.cor);
     for (const s of [-1, 1]) massa(c, () => oval(c, 16 - Math.sin(fase * 2) * corre * 2, s * 14, 10, 5.4, s * 0.45), r.orelha, 2.6);
+    if (r.marca === "shihtzu") { c.save(); c.translate(17, 0); c.rotate(Math.PI / 2); laco(c, 0, 0, 0.9); c.restore(); }
     mancha(c, TINTA, () => { oval(c, 38 * (0.62 + r.foc * 0.38), 0, 3, 3.2); });
     mancha(c, TINTA, () => oval(c, 28, -6, 2, 2.4)); mancha(c, TINTA, () => oval(c, 28, 6, 2, 2.4));
     c.restore();
