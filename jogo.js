@@ -2213,6 +2213,8 @@
 
   // defesa: a bola desenhada encostou no goleiro, é dele
   function defender(g) {
+    // do pé de um companheiro ele não toma: colado nele, a bola ia e voltava sem fim, com os adversários recuados
+    if (bola.dono && bola.dono !== g && bola.dono.time === g.time) return;
     const cy = bola.y - RAIO_BOLA - bola.z;
     if (bola.dono !== g && bola.livreDe !== g && !bola.fora && !bola.noGol &&
         Math.abs(bola.x - g.x) < (g.turbo > 0 || (g.brilho > 0 && bola.super && bola.super !== g.time) ? DEFESA.alcance : corpoDe(g).largo + gorda) && cy > g.y - corpoDe(g).alto - gorda && cy < g.y + 6 + gorda) {
