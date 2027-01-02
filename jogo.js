@@ -136,7 +136,7 @@
   const reforcos = [["franja", "#e0b04a"], ["cacheado", "#231a16"], ["curto", "#4a2c17"], ["espetado", "#231a16"], ["topete", "#c4501f"], ["franja", "#231a16"], ["cacheado", "#8a5426"], ["curto", "#e0b04a"],
     ["espetado", "#8a5426"], ["topete", "#231a16"], ["franja", "#4a2c17"], ["curto", "#c4501f"], ["curto", "#231a16"], ["franja", "#8a5426"], ["topete", "#e0b04a"], ["cacheado", "#4a2c17"]]
     .map(([tipo, cor], i) => pessoa(i % 2 ? "vermelho" : "azul", "atacante", i % 2 ? "vermelho" : "azul", "", { tipo, cor }));
-  const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito", "Nico", "Gael", "Bento", "Otto", "Ravi", "Luan", "Hugo", "Yuri"];
+  const NOMES = ["Léo", "Dudu", "Caio", "Davi", "Enzo", "Theo", "Rafa", "Pedro", "Lucas", "Igor", "Breno", "Tito", "Nico", "Gael", "Bento", "Otto", "Ravi", "Luan", "Hugo", "Yuri", "Gabriel", "Gugu"];
   // posição de cada um: o atacante corre mais e o zagueiro, menos. No 1 x 1 não há posição
   const RITMO = { atacante: 1.06, meia: 1, volante: 0.97, zagueiro: 0.93 };
   // de 4 em diante cada um tem o seu lugar: posição, avanço (0 é o próprio gol, 1 é o do adversário) e lado (-1 é em cima, 1 é embaixo)
