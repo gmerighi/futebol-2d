@@ -425,13 +425,79 @@
     ["JAP", "Japão", "lisa", ["#1a3fb5"], "#1a3fb5", "#1a3fb5"],
     ["MEX", "México", "lisa", ["#0b7a3b"], "#ffffff", "#d81920"],
     ["EUA", "Estados Unidos", "lisa", ["#ffffff"], "#1d3f94", "#d81920"],
+    ["ITA", "Itália", "lisa", ["#1657b8"], "#ffffff", "#1657b8"],
+    ["DIN", "Dinamarca", "lisa", ["#c8102e"], "#ffffff", "#c8102e"],
+    ["SUE", "Suécia", "lisa", ["#ffd91a"], "#1657b8", "#ffd91a"],
+    ["NOR", "Noruega", "lisa", ["#c8102e"], "#ffffff", "#1d3f94"],
+    ["POL", "Polônia", "lisa", ["#ffffff"], "#d81920", "#ffffff"],
+    ["AUT", "Áustria", "lisa", ["#d81920"], "#ffffff", "#d81920"],
+    ["TCH", "Tchéquia", "lisa", ["#c8102e"], "#ffffff", "#1d3f94"],
+    ["ESC", "Escócia", "lisa", ["#16265c"], "#ffffff", "#d81920"],
+    ["GAL", "País de Gales", "lisa", ["#d81920"], "#d81920", "#d81920"],
+    ["SER", "Sérvia", "lisa", ["#c8102e"], "#1d3f94", "#ffffff"],
+    ["UCR", "Ucrânia", "lisa", ["#ffd91a"], "#1657b8", "#ffd91a"],
+    ["TUR", "Turquia", "lisa", ["#d81920"], "#ffffff", "#d81920"],
+    ["GRC", "Grécia", "lisa", ["#1657b8"], "#1657b8", "#1657b8"],
+    ["HUN", "Hungria", "lisa", ["#c8102e"], "#ffffff", "#0b7a3b"],
+    ["ROM", "Romênia", "lisa", ["#ffd91a"], "#ffd91a", "#ffd91a"],
+    ["IRL", "Irlanda", "lisa", ["#0f9d4a"], "#ffffff", "#0f9d4a"],
+    ["ISL", "Islândia", "lisa", ["#1746a2"], "#1746a2", "#1746a2"],
+    ["SVK", "Eslováquia", "lisa", ["#1657b8"], "#ffffff", "#ffffff"],
+    ["SVN", "Eslovênia", "lisa", ["#ffffff"], "#ffffff", "#0f9d4a"],
+    ["FIN", "Finlândia", "lisa", ["#ffffff"], "#1657b8", "#ffffff"],
+    ["ALB", "Albânia", "lisa", ["#d81920"], "#262626", "#d81920"],
+    ["BUL", "Bulgária", "lisa", ["#ffffff"], "#0b7a3b", "#d81920"],
+    ["GEO", "Geórgia", "lisa", ["#ffffff"], "#c8102e", "#ffffff"],
+    ["CHI", "Chile", "lisa", ["#d81920"], "#1d3f94", "#ffffff"],
+    ["CLB", "Colômbia", "lisa", ["#ffd91a"], "#1d3f94", "#d81920"],
+    ["PRU", "Peru", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["EQU", "Equador", "lisa", ["#ffd91a"], "#1657b8", "#d81920"],
+    ["PAR", "Paraguai", "lisa", ["#d81920"], "#1d3f94", "#1d3f94"],
+    ["BOL", "Bolívia", "lisa", ["#0b7a3b"], "#ffffff", "#0b7a3b"],
+    ["VEN", "Venezuela", "lisa", ["#7a1f3d"], "#7a1f3d", "#7a1f3d"],
+    ["CAN", "Canadá", "lisa", ["#d81920"], "#d81920", "#d81920"],
+    ["CRC", "Costa Rica", "lisa", ["#c8102e"], "#1d3f94", "#ffffff"],
+    ["PAN", "Panamá", "lisa", ["#d81920"], "#1d3f94", "#d81920"],
+    ["JAM", "Jamaica", "lisa", ["#ffd91a"], "#0b7a3b", "#ffd91a"],
+    ["HON", "Honduras", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["GUA", "Guatemala", "lisa", ["#8cc8ee"], "#8cc8ee", "#ffffff"],
+    ["SAL", "El Salvador", "lisa", ["#1746a2"], "#1746a2", "#1746a2"],
+    ["HAI", "Haiti", "lisa", ["#1746a2"], "#d81920", "#d81920"],
+    ["CUB", "Cuba", "lisa", ["#d81920"], "#1d3f94", "#ffffff"],
+    ["TRI", "Trinidad e Tobago", "lisa", ["#d81920"], "#262626", "#d81920"],
+    ["NIC", "Nicarágua", "lisa", ["#1657b8"], "#ffffff", "#1657b8"],
+    ["CUR", "Curaçao", "lisa", ["#1746a2"], "#1746a2", "#1746a2"],
+    ["RDO", "República Dominicana", "lisa", ["#1d3f94"], "#ffffff", "#d81920"],
+    ["KOR", "Coreia do Sul", "lisa", ["#d81920"], "#262626", "#d81920"],
+    ["AUS", "Austrália", "lisa", ["#ffd91a"], "#0b7a3b", "#ffffff"],
+    ["CAT", "Catar", "lisa", ["#7a1f3d"], "#ffffff", "#7a1f3d"],
+    ["SEN", "Senegal", "lisa", ["#ffffff"], "#ffffff", "#0f9d4a"],
+    ["NGA", "Nigéria", "lisa", ["#0f9d4a"], "#ffffff", "#0f9d4a"],
+    ["EGI", "Egito", "lisa", ["#d81920"], "#ffffff", "#262626"],
+    ["CMR", "Camarões", "lisa", ["#0b7a3b"], "#d81920", "#ffd91a"],
+    ["GAN", "Gana", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["CDM", "Costa do Marfim", "lisa", ["#f58220"], "#ffffff", "#0f9d4a"],
+    ["ASA", "Arábia Saudita", "lisa", ["#0b7a3b"], "#ffffff", "#0b7a3b"],
+    ["NZL", "Nova Zelândia", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    ["TUN", "Tunísia", "lisa", ["#d81920"], "#ffffff", "#d81920"],
+    ["AGL", "Argélia", "lisa", ["#ffffff"], "#ffffff", "#ffffff"],
+    // inventados, da Liga Europa
+    ["FAR", "Atlético Farol", "listras", ["#f58220", "#262626"], "#262626", "#262626"],
+    ["RMO", "Real Montanha", "faixa", ["#ffffff", "#0b7a3b"], "#ffffff", "#0b7a3b"],
+    ["TRV", "Sporting Trovão", "peito", ["#262626", "#ffd91a", "#ffd91a"], "#262626", "#262626"],
+    ["CMT", "União Cometa", "lisa", ["#7c3aed"], "#ffffff", "#7c3aed"],
+    ["LOB", "Lobos da Serra", "aros", ["#6b7280", "#262626"], "#262626", "#262626"],
+    ["TUB", "Tubarões", "lisa", ["#0e7490"], "#ffffff", "#0e7490"],
+    ["VUL", "Vulcânicos", "faixa", ["#262626", "#f97316"], "#262626", "#f97316"],
+    ["FAL", "Falcões", "listras", ["#7a4a24", "#ffffff"], "#ffffff", "#7a4a24"],
   ].map(([sigla, nome, desenho, cores, calcao, meia]) => ({ sigla, nome, desenho, cores, calcao, meia }));
   const DO_MODO_TIME = 26; // os primeiros da lista
   const porSigla = (s) => TIMES.find((u) => u.sigla === s);
   let modoTime = false, meuTime = TIMES[0], rival = TIMES[1];
 
   // ---------- competição ----------
-  // três jogos no grupo, passam os dois primeiros, semifinal e final. As taças são desenhos nossos, não as de verdade
+  // três jogos no grupo, passam os dois primeiros e segue o mata-mata até a final: com 2 grupos começa na semifinal,
+  // com 8 começa nas oitavas. As taças são desenhos nossos, não as de verdade
   const COPAS = [
     ["europa", "Champions League", "alcas", ["#e6ebf2", "#a9b4c4"], "RMA BAR ATM MCI MUN CHE LIV ARS PSG BAY DOR JUV MIL INM PFC"],
     ["america", "Libertadores", "larga", ["#d7dde6", "#8f9bad"], "PAL FLA COR SAO FLU BOT CRU INT GRE CAM BOC RIV RAC PEN NAC COL LDU OLI PFC"],
@@ -446,11 +512,19 @@
     ["supercopa", "Supercopa do Brasil", "alcas", ["#ffd84d", "#1746a2"], "PAL FLA COR VAS SAN BOT CRU CAM CAP GRE INT SAO BAH FLU PFC", 2],
     ["recopa", "Recopa", "larga", ["#e6ebf2", "#c98f12"], "PAL FLA FLU BOT SAO INT GRE CAM CRU BOC RIV RAC PEN NAC COL LDU OLI LAN IND SLO EST IDV ANL PFC", 2],
     ["mundial", "Mundial de Clubes", "estrela", ["#ffd84d", "#c98f12"], "PAL FLA COR SAO FLU BOC RIV PEN RMA BAR ATM MCI CHE LIV PSG BAY JUV INM HIL NAS URA AHL PFC", 2],
+    // os torneios de 8 grupos: 32 times em cada um, e o computador joga mais forte (DURO)
+    ["eurocopa", "Eurocopa", "alcas", ["#cfe3ff", "#1657b8"], "FRA ALE ESP ING POR HOL BEL CRO SUI ITA DIN SUE NOR POL AUT TCH ESC GAL SER UCR TUR GRC HUN ROM IRL ISL SVK SVN FIN ALB BUL GEO", 2, null, 8],
+    ["copaamerica", "Copa América", "larga", ["#ffe9a8", "#0b7a3b"], "BRA ARG URU CHI CLB PRU EQU PAR BOL VEN MEX EUA CAN CRC PAN JAM HON GUA SAL HAI CUB TRI NIC CUR RDO JAP KOR AUS CAT MAR ESP POR", 2, null, 8],
+    ["confederacoes", "Copa das Confederações", "estrela", ["#ffc2c2", "#b3122b"], "BRA ARG URU MEX EUA CAN CHI CLB FRA ALE ESP ING ITA POR HOL BEL CRO MAR SEN NGA EGI CMR GAN CDM TUN AGL JAP KOR AUS ASA NZL CAT", 2, null, 8],
+    ["ligaeuropa", "Liga Europa", "bola", ["#ffb46b", "#c2560c"], "RMA BAR ATM MCI MUN CHE LIV ARS TOT NEW AVL EVE SEV VAL BET ATH RSO PSG BAY DOR JUV MIL INM PFC FAR RMO TRV CMT LOB TUB VUL FAL", 2, null, 8],
     // fora das etapas (null): já nasce aberta e não conta para abrir as outras nem para os finais secretos. Cada jogo é num campo, e a final tem a bola gigante
     ["maluca", "Copa Maluca", "maluca", ["#ffd84d", "#7c3aed"], "PAL FLA COR VAS SAN BOT CRU CAM CAP CHA REM GRE INT MIR RMA BAR ATM MCI MUN CHE LIV ARS PSG BAY PFC", null, ["rua", "gelo", "mar", "vulcao", "estadio"]],
-  ].map(([id, nome, forma, metal, times, etapa = 0, campos]) => ({ id, nome, forma, metal, etapa, campos, times: times.split(" ").map(porSigla) }));
+  ].map(([id, nome, forma, metal, times, etapa = 0, campos, grupos = 2]) => ({ id, nome, forma, metal, etapa, campos, grupos, times: times.split(" ").map(porSigla) }));
   const RODADAS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]]; // eu sou sempre o 0 do grupo A
-  const SEMI = 3, FINAL = 4;
+  const MATA = 3; // a fase em que acaba o grupo e começa o mata-mata
+  const ultima = (grupos) => MATA + Math.log2(grupos); // a fase da final: 4 com 2 grupos, 6 com 8
+  const LETRAS = "ABCDEFGH";
+  const nomeDaFase = (jogos) => ({ 8: "Oitavas", 4: "Quartas", 2: "Semifinal", 1: "Final" })[jogos];
   let naCopa = false, copaEscolhida = COPAS[0];
   let copa = null; // a competição em andamento: { id, meu, quem, torcida, grupos, jogos: [fase, a, b, gols a, gols b], fase, fim }
   let trofeus = {}; // quantas vezes ganhei cada uma
@@ -476,33 +550,34 @@
       const c = m.copa, gol = (n) => Number.isInteger(n) && n >= 0;
       if (gol(m.gols)) gols = m.gols;
       if (Array.isArray(m.vistos)) vistos = FINAIS.map((f) => f.id).filter((id) => m.vistos.includes(id));
-      if (c && COPAS.some((k) => k.id === c.id && liberada(k)) && c.fase >= 0 && c.fase <= FINAL && Number.isInteger(c.fase) && elenco[c.quem]
-        && c.grupos.length === 2 && c.grupos.every((g) => g.length === 4 && g.every(porSigla)) && c.grupos[0][0] === c.meu
-        && c.jogos.every((g) => porSigla(g[1]) && porSigla(g[2]) && (gol(g[3]) || g[0] >= SEMI))) copa = c;
-      if (copa && copa.fase >= SEMI && !jogoDaVez()) copa = null;
+      if (c && COPAS.some((k) => k.id === c.id && liberada(k)) && c.fase >= 0 && c.fase <= ultima(COPAS.find((k) => k.id === c.id).grupos) && Number.isInteger(c.fase) && elenco[c.quem]
+        && c.grupos.length === COPAS.find((k) => k.id === c.id).grupos && c.grupos.every((g) => g.length === 4 && g.every(porSigla)) && c.grupos[0][0] === c.meu
+        && c.jogos.every((g) => porSigla(g[1]) && porSigla(g[2]) && (gol(g[3]) || g[0] >= MATA))) copa = c;
+      if (copa && copa.fase >= MATA && !jogoDaVez()) copa = null;
     } catch (e) { copa = null; }
   }
   const copaAtual = () => COPAS.find((c) => c.id === copa.id);
   const campoDaCopa = () => { const l = copaAtual().campos; return l ? CAMPOS.find((c) => c.id === l[copa.fase]) : CAMPOS[0]; };
-  const bolaGigante = () => naCopa && !!copaAtual().campos && copa.fase === FINAL;
+  const bolaGigante = () => naCopa && !!copaAtual().campos && copa.fase === ultima(copa.grupos.length);
   const sortear = (l) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [r[i], r[k]] = [r[k], r[i]]; } return r; };
   function novaCopa() {
-    const outros = sortear(copaEscolhida.times.filter((u) => u !== meuTime)).slice(0, 7).map((u) => u.sigla);
+    const n = copaEscolhida.grupos, outros = sortear(copaEscolhida.times.filter((u) => u !== meuTime)).slice(0, n * 4 - 1).map((u) => u.sigla);
+    const todos = [meuTime.sigla, ...outros];
     copa = { id: copaEscolhida.id, meu: meuTime.sigla, quem: elenco.indexOf(eu), torcida: convidado ? convidado.id : null,
-      grupos: [[meuTime.sigla, ...outros.slice(0, 3)], outros.slice(3)], jogos: [], fase: 0, fim: "" };
+      grupos: Array.from({ length: n }, (_, i) => todos.slice(i * 4, i * 4 + 4)), jogos: [], fase: 0, fim: "" };
     guardarCopa();
   }
   // empate em pontos favorece a criança: com duas vitórias, ela sempre passa
   function tabela(grupo) {
     const l = grupo.map((s) => ({ s, p: 0, saldo: 0 })), de = (s) => l.find((k) => k.s === s);
     for (const [f, a, b, ga, gb] of copa.jogos) {
-      if (f >= SEMI || !de(a) || !de(b)) continue;
+      if (f >= MATA || !de(a) || !de(b)) continue;
       de(a).p += ga > gb ? 3 : ga === gb ? 1 : 0; de(b).p += gb > ga ? 3 : ga === gb ? 1 : 0;
       de(a).saldo += ga - gb; de(b).saldo += gb - ga;
     }
     return l.sort((x, y) => y.p - x.p || (y.s === copa.meu) - (x.s === copa.meu) || y.saldo - x.saldo);
   }
-  const jogoDaVez = () => copa.fase < SEMI ? [copa.fase, copa.meu, copa.grupos[0][copa.fase + 1]] : copa.jogos.find((g) => g[0] === copa.fase && (g[1] === copa.meu || g[2] === copa.meu));
+  const jogoDaVez = () => copa.fase < MATA ? [copa.fase, copa.meu, copa.grupos[0][copa.fase + 1]] : copa.jogos.find((g) => g[0] === copa.fase && (g[1] === copa.meu || g[2] === copa.meu));
   const adversario = () => { const [, a, b] = jogoDaVez(); return porSigla(a === copa.meu ? b : a); };
   const golsAoAcaso = () => [0, 0, 1, 1, 1, 2, 2, 3][Math.floor(Math.random() * 8)];
   function simular(semEmpate) {
@@ -510,36 +585,54 @@
     if (semEmpate && r[0] === r[1]) r[Math.random() < 0.5 ? 0 : 1]++;
     return r;
   }
-  // semifinal e final não terminam empatadas: o jogo segue até sair um gol
-  const desempate = () => (modoBolinha || (naCopa && copa.fase >= SEMI)) && estado.gols.azul === estado.gols.vermelho;
+  // o mata-mata não termina empatado: o jogo segue até sair um gol
+  const desempate = () => (modoBolinha || (naCopa && copa.fase >= MATA)) && estado.gols.azul === estado.gols.vermelho;
+  const daFase = (f) => copa.jogos.filter((g) => g[0] === f);
+  const vencedor = (g) => g[3] > g[4] ? g[1] : g[2];
+  // os confrontos da fase seguinte: os vencedores, dois a dois, na ordem da chave
+  function proximaFase(f) {
+    const v = daFase(f).map(vencedor);
+    for (let i = 0; i < v.length; i += 2) copa.jogos.push([f + 1, v[i], v[i + 1], null, null]);
+  }
+  // o primeiro de um grupo pega o segundo do grupo vizinho (A com B, C com D...), e quem é do mesmo grupo só se reencontra na final
+  function montarMata() {
+    const t = copa.grupos.map((g) => tabela(g).map((k) => k.s));
+    for (const [p, q] of [[0, 1], [1, 0]]) for (let i = 0; i < t.length; i += 2) copa.jogos.push([MATA, t[i + p][0], t[i + q][1], null, null]);
+  }
+  // joga sozinho o que falta da chave, a partir da fase f: quem saiu vê quem eliminou quem, até o campeão
+  function jogarResto(f) {
+    const fim = ultima(copa.grupos.length);
+    for (; f <= fim; f++) {
+      for (const g of daFase(f)) if (g[3] === null) [g[3], g[4]] = simular(true);
+      if (f < fim && !daFase(f + 1).length) proximaFase(f);
+    }
+  }
   // guarda o placar, joga as outras partidas da rodada e anda a competição. Devolve o que aparece no fim do jogo
   function registrarJogo(meus, deles) {
-    const f = copa.fase;
+    const f = copa.fase, n = copa.grupos.length;
     let aviso = "";
     gols += meus;
-    if (f < SEMI) {
-      const [a, b] = copa.grupos;
+    if (f < MATA) {
+      const a = copa.grupos[0];
       copa.jogos.push([f, copa.meu, a[f + 1], meus, deles]);
       const par = (g, [x, y]) => copa.jogos.push([f, g[x], g[y], ...simular()]);
-      par(a, RODADAS[f][1]); RODADAS[f].forEach((r) => par(b, r));
-      if (f === SEMI - 1) {
-        const ta = tabela(a), tb = tabela(b);
-        if (ta[0].s === copa.meu || ta[1].s === copa.meu) {
-          copa.jogos.push([SEMI, ta[0].s, tb[1].s, null, null], [SEMI, tb[0].s, ta[1].s, null, null]);
-          aviso = "Classificado!";
-        } else copa.fim = "fora";
+      par(a, RODADAS[f][1]); RODADAS[f].forEach((r) => copa.grupos.slice(1).forEach((g) => par(g, r)));
+      if (f === MATA - 1) {
+        const ta = tabela(a), passei = ta[0].s === copa.meu || ta[1].s === copa.meu;
+        if (passei || n > 2) montarMata(); // nos de 8 grupos a chave segue mesmo sem mim
+        if (passei) aviso = "Classificado!";
+        else { copa.fim = "fora"; if (n > 2) jogarResto(MATA); }
       }
     } else {
       const meu = jogoDaVez();
       [meu[3], meu[4]] = meu[1] === copa.meu ? [meus, deles] : [deles, meus];
-      if (f === SEMI) {
-        const outro = copa.jogos.find((g) => g[0] === SEMI && g !== meu);
-        [outro[3], outro[4]] = simular(true);
-        const [x, y] = copa.jogos.filter((g) => g[0] === SEMI).map((g) => g[3] > g[4] ? g[1] : g[2]);
-        copa.jogos.push([FINAL, x, y, null, null]);
-        if (meus > deles) aviso = "Classificado!";
-        else { copa.fim = "fora"; [copa.jogos[copa.jogos.length - 1][3], copa.jogos[copa.jogos.length - 1][4]] = simular(true); }
-      } else if (meus > deles) {
+      for (const g of daFase(f)) if (g !== meu) [g[3], g[4]] = simular(true);
+      const ganhei = meus > deles;
+      if (f < ultima(n)) {
+        proximaFase(f);
+        if (ganhei) aviso = "Classificado!";
+        else { copa.fim = "fora"; jogarResto(f + 1); }
+      } else if (ganhei) {
         copa.fim = "campeao"; aviso = "Campeão!";
         trofeus[copa.id] = (trofeus[copa.id] || 0) + 1;
       } else copa.fim = "fora";
@@ -2035,13 +2128,16 @@
   // vantagem no placar, do segundo gol em diante. Quem passa raspando continua no jogo de sempre, quem está perdendo ganha
   // um alívio, e fora da competição nada muda. 0 é o jogo de sempre, 1 é o mais difícil
   const APERTO = { normal: 2.5, folga: 0.4, teto: 0.85, taca: 0.07, tacas: 4, gol: 0.2, gols: 3, vel: 70, bote: 1.4, rouba: 1.4, chute: 200, boa: 0.2, minha: 0.35, goleiro: 1, tonto: 0.6 };
+  // nos torneios de 8 grupos o computador já começa mais forte e aperta um pouco a cada fase, até a final
+  const DURO = { base: 0.15, fase: 0.05 };
   function aperto() {
     if (!naCopa || !copa) return 0;
+    const duro = copa.grupos.length > 2 ? DURO.base + DURO.fase * copa.fase : 0;
     const vantagem = estado.gols[eu.time] - estado.gols[eu.time === "azul" ? "vermelho" : "azul"];
     const goleada = Math.max(0, ...copa.jogos.filter((g) => g[0] < copa.fase).map(([, a, b, ga, gb]) => a === copa.meu ? ga - gb : b === copa.meu ? gb - ga : 0));
     const tacas = Object.values(trofeus).reduce((s, n) => s + n, 0);
     return limitar(limitar((goleada - APERTO.normal) * APERTO.folga, 0, APERTO.teto) + Math.min(tacas, APERTO.tacas) * APERTO.taca
-      + (vantagem > 0 ? Math.min(vantagem - 1, APERTO.gols) : vantagem) * APERTO.gol, 0, 1);
+      + (vantagem > 0 ? Math.min(vantagem - 1, APERTO.gols) : vantagem) * APERTO.gol + duro, 0, 1);
   }
   const NIVEL = {
     rival: { vel: 80, salto: 130, reflexo: 0.2, erro: 80 },
@@ -4089,7 +4185,11 @@
     $("copa-quadro").hidden = campeao; $("copa-taca").hidden = !campeao;
     $("copa-jogar").textContent = copa.fim ? "Jogar de novo" : "Jogar";
     $("copa-confronto").hidden = !!copa.fim;
-    $("copa-fase").textContent = copa.fim ? "Eliminado" : copa.fase < SEMI ? `Jogo ${copa.fase + 1} de 3` : copa.fase === SEMI ? "Semifinal" : "Final";
+    const muitos = copa.grupos.length > 2, noGrupo = copa.fase < MATA;
+    $("copa-fase").textContent = copa.fim ? "Eliminado" : noGrupo ? `Jogo ${copa.fase + 1} de 3` : nomeDaFase(daFase(copa.fase).length);
+    $("copa-botoes").hidden = !muitos;
+    $("copa-chave").disabled = !daFase(MATA).length;
+    $("copa").classList.toggle("muitos", muitos);
     if (campeao) {
       const x = $("copa-taca").getContext("2d"), par = eu.parceiro || (eu.time === "azul" ? azul : vermelho);
       uniformeCarta = pintarUniforme(meuTime);
@@ -4100,22 +4200,53 @@
       return;
     }
     const l = $("copa-tabela"); l.replaceChildren();
-    if (copa.fase < SEMI) {
+    if (noGrupo) {
       const topo = no("div", "linha topo"); topo.append(no("span", "", "Grupo A"), no("span", "", "Pontos")); l.append(topo);
       tabela(copa.grupos[0]).forEach(({ s, p }, i) => {
         const r = no("div", "linha" + (s === copa.meu ? " eu" : "") + (i < 2 && copa.jogos.length ? " passa" : ""));
         r.append(camisa(porSigla(s)), no("span", "", s), no("b", "", p)); l.append(r);
       });
-    } else for (const [f, nome] of [[SEMI, "Semifinal"], [FINAL, "Final"]]) {
-      l.append(no("div", "linha topo", nome));
-      const js = copa.jogos.filter((g) => g[0] === f);
-      for (const [, a, b, ga, gb] of js.length ? js : [[f, "", "", null, null]]) {
-        const r = no("div", "linha chave" + (a === copa.meu || b === copa.meu ? " eu" : ""));
-        r.append(a ? camisa(porSigla(a)) : no("i"), no("span", "", a), no("b", "", ga === null ? "x" : `${ga} x ${gb}`), no("span", "", b), b ? camisa(porSigla(b)) : no("i")); l.append(r);
+    } else {
+      // com 2 grupos cabem a semifinal e a final; com 8 fica só o meu jogo, e o resto está em "Chave"
+      const fases = muitos ? [copa.fase] : [MATA, MATA + 1];
+      for (const f of fases) {
+        const js = daFase(f).filter((g) => !muitos || g[1] === copa.meu || g[2] === copa.meu);
+        l.append(no("div", "linha topo", nomeDaFase(muitos ? daFase(f).length : f === MATA ? 2 : 1)));
+        for (const [, a, b, ga, gb] of js.length ? js : [[f, "", "", null, null]]) {
+          const r = no("div", "linha chave" + (a === copa.meu || b === copa.meu ? " eu" : ""));
+          r.append(a ? camisa(porSigla(a)) : no("i"), no("span", "", a), no("b", "", ga === null ? "x" : `${ga} x ${gb}`), no("span", "", b), b ? camisa(porSigla(b)) : no("i")); l.append(r);
+        }
       }
     }
     if (!copa.fim) { rival = adversario(); desenharDuelo(); }
   }
+  // todos os grupos de uma vez, com quem passa marcado
+  function mostrarGrupos() {
+    const l = $("copa-grupos"); l.replaceChildren();
+    copa.grupos.forEach((g, i) => {
+      const q = no("div", "grupo"); q.append(no("div", "topo", `Grupo ${LETRAS[i]}`));
+      tabela(g).forEach(({ s, p }, k) => {
+        const r = no("div", "linha" + (s === copa.meu ? " eu" : "") + (k < 2 && copa.jogos.length ? " passa" : ""));
+        r.append(no("span", "", s), no("b", "", p)); q.append(r);
+      });
+      l.append(q);
+    });
+  }
+  // o mata-mata inteiro, uma coluna por fase: quem perdeu fica apagado, e assim se vê quem eliminou quem
+  function mostrarChave() {
+    const l = $("copa-grupos"); l.replaceChildren();
+    for (let f = MATA, n = copa.grupos.length; f <= ultima(copa.grupos.length); f++, n /= 2) {
+      const q = no("div", "coluna"), js = daFase(f); q.append(no("div", "topo", nomeDaFase(n)));
+      const lista = no("div", "jogos"); q.append(lista);
+      for (let i = 0; i < n; i++) {
+        const [, a, b, ga, gb] = js[i] || [f, "", "", null, null], feito = ga !== null;
+        const r = no("div", "jogo" + (a === copa.meu || b === copa.meu ? " eu" : ""));
+        r.append(no("span", feito && ga < gb ? "saiu" : "", a), no("b", "", feito ? `${ga} x ${gb}` : "x"), no("span", feito && gb < ga ? "saiu" : "", b)); lista.append(r);
+      }
+      l.append(q);
+    }
+  }
+  for (const [id, passo] of [["copa-ver-grupos", "grupos"], ["copa-chave", "chave"]]) $(id).addEventListener("click", () => { Som.tocar("toque"); irPara(passo); });
   $("copa-jogar").addEventListener("click", () => { if (!copa.fim) { comecar(); return; } Som.tocar("toque"); copa = null; irPara("copas"); });
 
   let passoMenu = "titulo"; // titulo | campos | estilos | modo | tamanho | time | rival | personagem | copas | copa | final
@@ -4149,11 +4280,14 @@
     $("sala").hidden = passo !== "sala";
     const escolhendoTime = passo === "time" || passo === "rival";
     $("times").hidden = $("confronto").hidden = !escolhendoTime;
-    $("titulo").hidden = escolhendoTime || ["copas", "copa", "final", "tamanho", "boneco", "sala"].includes(passo);
+    $("titulo").hidden = escolhendoTime || ["copas", "copa", "grupos", "chave", "final", "tamanho", "boneco", "sala"].includes(passo);
     $("final").hidden = passo !== "final";
     $("copas").hidden = $("gols-total").hidden = passo !== "copas";
     $("gols-total").lastElementChild.textContent = gols; $("gols-total").setAttribute("aria-label", `Gols: ${gols}`);
     $("copa").hidden = passo !== "copa";
+    const vendo = passo === "grupos" || passo === "chave";
+    $("copa-grupos").hidden = !vendo;
+    if (vendo) { $("copa-grupos").className = passo; (passo === "grupos" ? mostrarGrupos : mostrarChave)(); }
     if (escolhendoTime) { if (!disponiveis().includes(meuTime)) marcarTime(disponiveis()[0]); atualizarTimes(); }
     if (passo === "copas") { marcarCopa(emAndamento() ? copaAtual() : copaEscolhida); desenharCopas(); }
     uniformeCarta = modoTime && passo === "personagem" ? pintarUniforme(meuTime) : null;
@@ -4172,6 +4306,7 @@
     if (passoMenu === "boneco") return "personagem";
     if (passoMenu === "bolinhas") return "fases";
     if (passoMenu === "final") return depoisDoFinal;
+    if (passoMenu === "grupos" || passoMenu === "chave") return "copa";
     if (passoMenu === "copa") return emAndamento() || copa.fim ? "copas" : "personagem"; // antes do primeiro jogo ainda dá para trocar
     if (passoMenu === "time") return naCopa ? "copas" : "modo";
     if (passoMenu === "sala") return "amigos";
@@ -4902,12 +5037,12 @@
     const [lado, baixo] = naEstante ? [3, 1] : [1, passoMenu === "tamanho" ? 3 : colunas];
     const seta = { ArrowRight: lado, ArrowLeft: -lado, ArrowDown: baixo, ArrowUp: -baixo }[e.key] || 0;
     const confirma = e.key === "Enter" || e.key === " ";
-    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia, #ajustes, #personalizar, #boneco, #amigos, #sala")) return; // o botão focado responde
+    if (confirma && document.activeElement && document.activeElement.closest("#voltar, #tela-cheia, #copa-botoes, #ajustes, #personalizar, #boneco, #amigos, #sala")) return; // o botão focado responde
     if (e.key === "Escape") { voltar(); return; }
     if (!seta && !confirma) return;
     e.preventDefault();
     if (e.repeat) return;
-    if (passoMenu === "amigos" || passoMenu === "sala") return;
+    if (["amigos", "sala", "grupos", "chave"].includes(passoMenu)) return;
     if (estado.tela === "fim" || ["titulo", "copa", "final", "boneco"].includes(passoMenu)) { if (confirma) $(estado.tela === "fim" ? "de-novo" : { titulo: "jogar", copa: "copa-jogar", final: "final-continuar", boneco: "boneco-jogar" }[passoMenu]).click(); return; }
     const opcoes = passoMenu === "copas" ? cartasCopa.filter((k) => !k.b.disabled) : passoMenu === "modo" ? modos : passoMenu === "fases" ? cartasFase.filter((k) => !k.b.disabled) : passoMenu === "bolinhas" ? cartasBolinha.filter((k) => !k.b.hidden) : passoMenu === "campos" ? cartasCampo : passoMenu === "estilos" ? cartasEstilo : passoMenu === "tamanho" ? tamanhos : naGrade ? cartasTime.filter((k) => !k.b.disabled && !k.b.hidden) : cartas.filter((k) => !k.b.hidden);
     const i = opcoes.findIndex((k) => k.b.classList.contains("escolhida"));
@@ -4927,7 +5062,7 @@
   });
 
   // gancho para o teste automático (só com #teste na URL)
-  if (location.hash === "#teste") window.__teste = { REPLAY, replay, pularReplay, replayNaTela, get fita() { return fita; }, gravar, GIGANTE, get gorda() { return gorda; }, set gorda(n) { gorda = n; medirGol(); }, SEGURA, avanco, get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
+  if (location.hash === "#teste") window.__teste = { REPLAY, replay, pularReplay, replayNaTela, get fita() { return fita; }, gravar, GIGANTE, get gorda() { return gorda; }, set gorda(n) { gorda = n; medirGol(); }, SEGURA, avanco, get mundo() { return { L, ALT, A, grande, MEIO_GOL, CENTRO }; }, medirCampo, moverTeste: mover, get online() { return online; }, abrirSala, jogarSala, retrato: fotografar, humano, roupas, meusBonecos, abrirBoneco, bonecoSeguro, get convidado() { return convidado; }, RITMO, BICI, FOLEGO, get confete() { return confete; }, CURVA, CAVADINHA, cavar, FINTA, fingir, darCurva, aberturaDaCurva, get estilo() { return estilo; }, escolherEstilo, foraDaArea, reforcos, SAIDA, companheiros, paraQuem, passar, lancar, LANCE, LEGENDA, APERTO, DURO, aperto, DEFESA, RASTEIRA, INVASAO, invasao, juiz, cao, darRasteira, superDefesa, invadir, trocarVisao, elenco, get eu() { return eu; }, get saindo() { return saindo; }, get cima() { return cima(); }, superDe: superChute, armarSuper, arma, BOMBA, lente, estado, bola, azul, joao, vermelho, tharcisio, gAzul, gVermelho, todos, CAMPO, atualizar, desenhar, luzia, chutar, comecar, escolher, escolherTamanho, get linha() { return linha; }, SUPER, raio, superChute, show, ritmo, get rastro() { return rastro; }, camera, get VISTA() { return VISTA; }, VAO, mira, PRESSAO, PULO, MARCA, SOZINHO, DRIBLE, FALTA, get NATAL() { return natal; }, CAMPOS, get piso() { return piso; }, escolherCampo, LAVA, ONDA, onda, get pocas() { return pocas; }, abrirPoca, queimar, marcarFalta, marcarGol, FLASH, flash, TIMES, uniformes, parecidos, uniformeDoRival, receberTorcida, get times() { return { modoTime, meuTime, rival, eu }; }, set times(v) { [meuTime, rival] = v; }, COPAS, DO_MODO_TIME, tabela, registrarJogo, terminar, novaCopa, irPara, get copa() { return copa; }, set copa(v) { copa = v; }, get trofeus() { return trofeus; }, FINAIS, get gols() { return gols; }, get vistos() { return vistos; } };
 
   if (window.__teste) Object.defineProperties(window.__teste, Object.getOwnPropertyDescriptors({ FASES, pato, chamarPato, entrarNoBolinha, marcarFase, vencerFase, irPara, corpoDe, get modoBolinha() { return modoBolinha; }, get bolasGanhas() { return bolasGanhas; }, set bolasGanhas(l) { bolasGanhas = l; }, set elemento(e) { elementoDoBolinha = e; }, set novaBolinha(v) { bolinhaNova = v; } }));
 

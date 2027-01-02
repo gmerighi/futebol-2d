@@ -297,12 +297,12 @@
     #times .carta canvas { height: clamp(38px, 12 * var(--lh), 92px); }
     #times .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); }
     #times .carta:disabled { filter: grayscale(1) brightness(0.7); cursor: default; }
-    #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três: as seis primeiras, as da segunda etapa e as da terceira; a Copa Maluca fica sozinha na última */
-    #copas .carta:nth-child(13) { grid-row: 1 / span 3; align-self: center; }
-    /* --vao: entre as colunas; --carta: o que sobra ao lado do botão de voltar, dividido por cinco. Na tela mais estreita a grade anda para a direita */
-    #copas { --vao: clamp(6px, 1.1 * var(--lw), 18px); --carta: clamp(84px, (100 * var(--lw) - 196px - var(--esq) - var(--dir) - 4 * var(--vao)) / 5, 250px); }
+    #copas { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; } /* em colunas de três, na ordem das etapas; a Copa Maluca é a última */
+    #copas .carta:nth-child(16) { grid-row: 2; } /* a última coluna começa na segunda linha: o canto de cima é do botão de tela cheia */
+    /* --vao: entre as colunas; --carta: o que sobra ao lado do botão de voltar, dividido por seis. Na tela mais estreita a grade anda para a direita */
+    #copas { --vao: clamp(6px, 1.1 * var(--lw), 18px); --carta: clamp(64px, (100 * var(--lw) - 196px - var(--esq) - var(--dir) - 5 * var(--vao)) / 6, 220px); }
     #copas { gap: clamp(5px, 1.6 * var(--lh), 16px) var(--vao); translate: max(0px, (660px - 100 * var(--lw)) * 0.2) 0; }
-    #copas .carta { width: var(--carta); padding-inline: 0; padding-block: clamp(2px, 0.8 * var(--lh), 8px); font-size: clamp(8.5px, min(0.095 * var(--carta), 3.4 * var(--lh)), 25px); white-space: nowrap; }
+    #copas .carta { width: var(--carta); padding-inline: 0; padding-block: clamp(2px, 0.8 * var(--lh), 8px); font-size: clamp(8px, min(0.095 * var(--carta), 3.4 * var(--lh)), 25px); line-height: 1.05; text-wrap: balance; }
     #copas .carta canvas { height: clamp(48px, 19 * var(--lh), 180px); }
     #copas .carta:disabled { cursor: default; }
     #copas .carta.escolhida { color: var(--tinta); background: var(--goleiro-azul); transform: scale(1.04); }
@@ -333,6 +333,26 @@
     #copa-fase { padding: 4px 18px; border-radius: 999px; background: var(--tinta); color: var(--creme); font-size: clamp(17px, 2.4 * var(--lw), 28px); }
     #copa-confronto { height: clamp(90px, 28 * var(--lh), 230px); width: auto; }
     .festa #copa-fase { display: none; }
+    /* torneios de 8 grupos: botões "Grupos" e "Chave", e as duas telas que eles abrem */
+    #copa-botoes { display: flex; gap: 10px; }
+    #copa-botoes[hidden], #jogo #copa-grupos[hidden] { display: none; }
+    #jogo #copa-botoes .acao { min-width: 0; height: clamp(40px, 10 * var(--lh), 60px); padding: 0 18px; font-size: clamp(16px, 2.2 * var(--lw), 26px); }
+    #copa-botoes .acao:disabled { filter: grayscale(1) brightness(0.7); cursor: default; }
+    #copa.muitos { gap: clamp(4px, 1.6 * var(--lh), 16px); }
+    #copa.muitos #copa-confronto { height: clamp(70px, 22 * var(--lh), 190px); }
+    #copa.muitos #copa-taca { height: clamp(120px, 40 * var(--lh), 360px); }
+    #copa-grupos { color: var(--tinta); font-size: clamp(11px, min(1.8 * var(--lw), 3.4 * var(--lh)), 26px); line-height: 1.15; }
+    #copa-grupos.grupos { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; }
+    #copa-grupos.chave { display: flex; gap: 8px; }
+    #copa-grupos .grupo, #copa-grupos .coluna { display: flex; flex-direction: column; padding: 4px 6px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--creme); }
+    #copa-grupos .grupo { min-width: 6.4em; }
+    #copa-grupos .jogos { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 2px; }
+    #copa-grupos .topo { text-align: center; font-size: 0.85em; }
+    #copa-grupos .linha { display: flex; justify-content: space-between; gap: 8px; padding: 0 5px; border-left: 4px solid transparent; border-radius: 6px; }
+    #copa-grupos .passa { border-left-color: var(--grama-clara); }
+    #copa-grupos .jogo { display: grid; grid-template-columns: 2.6em 2.8em 2.6em; justify-items: center; border-radius: 6px; }
+    #copa-grupos .saiu { opacity: 0.4; }
+    #copa-grupos .eu { background: var(--goleiro-azul); }
     #fim [hidden] { display: none; }
     #confronto { height: clamp(80px, 22 * var(--lh), 190px); width: auto; }
     .siglas { position: absolute; top: 100%; left: 0; right: 0; display: flex; justify-content: space-around; margin-top: 2px; }
@@ -513,9 +533,11 @@
               <span id="copa-fase"></span>
               <canvas id="copa-confronto" width="400" height="200" aria-hidden="true"></canvas>
               <button id="copa-jogar" class="acao" type="button">Jogar</button>
+              <div id="copa-botoes" hidden><button id="copa-ver-grupos" class="acao" type="button">Grupos</button><button id="copa-chave" class="acao" type="button">Chave</button></div>
             </div>
           </div>
         </div>
+        <div id="copa-grupos" hidden></div>
       </div>
       <div id="gols-total" role="img" hidden><img src="design/ancoras/bola.png" alt=""><span></span></div>
       <button id="voltar" type="button" aria-label="Voltar" hidden>
