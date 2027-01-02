@@ -41,6 +41,9 @@ section[id] { position: relative; scroll-margin-top: 4.6rem; }
 @media (display-mode: fullscreen) and (pointer: coarse), (display-mode: standalone) and (pointer: coarse) { #apk { display: none; } }
 .botao.vazado { background: var(--creme); }
 .botao.vazado:hover { background: #fff; }
+/* na abertura, "Jogar" é o único botão principal */
+.capa .botao:not(.vazado) { font-size: 1.35em; }
+.capa .botao.vazado { align-self: center; font-size: 1em; }
 a:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset: 4px; }
 .acoes { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
 
@@ -192,6 +195,8 @@ footer a { color: var(--creme); text-underline-offset: .3em; text-decoration-col
 footer a:hover { color: var(--goleiro-azul); }
 footer p { flex-basis: 100%; text-align: center; color: var(--creme); font-size: .85em; }
 footer span { white-space: nowrap; }
+footer .glam { flex-basis: 100%; display: flex; justify-content: center; margin-top: .4rem; }
+footer .glam img { width: 8.5rem; height: auto; }
 @media (max-width: 44rem) { footer span { display: block; } footer i { display: none; } }
 
 @media (max-width: 60rem) {
@@ -218,4 +223,9 @@ footer span { white-space: nowrap; }
   .capa .acoes { gap: .7rem; }
   .capa .botao { font-size: 1rem; padding: .5em 1em .55em; }
   .craque { max-width: 21rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .botao:hover, .botao:active { transform: none; }
 }
